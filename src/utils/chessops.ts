@@ -261,9 +261,7 @@ export function formatMoveSan(
         if (!from || !to) return "--";
         const pieceLetter = roleToChar(piece.role).toUpperCase();
         const suffix = /[+#]+$/.exec(san)?.[0] ?? "";
-        const promotion = move.promotion
-            ? `=${roleToChar(move.promotion).toUpperCase()}`
-            : "";
+        const promotion = move.promotion ? `=${roleToChar(move.promotion).toUpperCase()}` : "";
         return `${pieceLetter}${from}${san.includes("x") ? "x" : "-"}${to}${promotion}${suffix}`;
     }
     return san;
@@ -370,10 +368,7 @@ export function getCastlingSquare(setup: Setup, color: "w" | "b", side: "q" | "k
     return rookSquares.first();
 }
 
-export function getLegalCastlingSide(
-    pos: Chess,
-    move: Move,
-): "king" | "queen" | null {
+export function getLegalCastlingSide(pos: Chess, move: Move): "king" | "queen" | null {
     if (!isNormal(move)) return null;
     const piece = pos.board.get(move.from);
     if (!piece || piece.role !== "king") return null;

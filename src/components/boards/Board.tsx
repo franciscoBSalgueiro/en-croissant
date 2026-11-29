@@ -132,12 +132,7 @@ function Board({
   const headers = useStore(store, (s) => s.headers);
   const currentNode = useStore(store, (s) => s.currentNode());
 
-  const enginePosition = getEngineSearchPosition(
-    rootFen,
-    currentNode.fen,
-    moves,
-    hasIllegalMoves,
-  );
+  const enginePosition = getEngineSearchPosition(rootFen, currentNode.fen, moves, hasIllegalMoves);
   const arrows = useAtomValue(
     bestMovesFamily({
       fen: enginePosition.fen,
@@ -598,9 +593,7 @@ function Board({
                           }
 
                           const move = { from, to };
-                          const castleSide = allowIllegal
-                            ? getLegalCastlingSide(pos, move)
-                            : null;
+                          const castleSide = allowIllegal ? getLegalCastlingSide(pos, move) : null;
                           if (castleSide) {
                             setPendingCastleMove({ move, side: castleSide });
                             return;
@@ -716,9 +709,7 @@ function Board({
             </Button>
             <Button variant="default" onClick={() => chooseCastleMove(true)}>
               {t("Board.CastlingChoice.MoveNormally", {
-                square: pendingCastleMove
-                  ? makeSquare(pendingCastleMove.move.to)
-                  : "",
+                square: pendingCastleMove ? makeSquare(pendingCastleMove.move.to) : "",
               })}
             </Button>
             <Button onClick={() => chooseCastleMove(false)}>
