@@ -1,7 +1,13 @@
 import { Chess, parseSquare, parseUci } from "chessops";
 import { parseFen } from "chessops/fen";
 import { expect, test } from "vitest";
-import { formatMoveSan, getCastlingSquare, playMove, positionFromFen } from "../chessops";
+import {
+    formatMoveSan,
+    getCastlingSquare,
+    getLegalCastlingSide,
+    playMove,
+    positionFromFen,
+} from "../chessops";
 
 test("should get the correct castling square in the starting position", () => {
     const setup = parseFen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1").unwrap();
@@ -80,6 +86,25 @@ test("illegal king moves onto a rook square do not become castling", () => {
     expect(position!.board.get(parseSquare("h1")!)?.role).toBe("king");
     expect(position!.board.get(parseSquare("f1")!)).toBeUndefined();
     expect(position!.turn).toBe("black");
+});
+
+test("legal castling destinations can also be recorded as direct king moves", () => {
+    const [position] = positionFromFen("4k3/8/8/8/8/8/8/4K2R w K - 0 1");
+    const move = parseUci("e1g1")!;
+
+    expect(getLegalCastlingSide(position!, move)).toBe("king");
+    expect(formatMoveSan(position!, move, true)).toBe("O-O");
+    expect(formatMoveSan(position!, move, true, true)).toBe("Kg1");
+    expect(playMove(position!, move, true, true)).toBe(true);
+    expect(position!.board.get(parseSquare("g1")!)?.role).toBe("king");
+    expect(position!.board.get(parseSquare("h1")!)?.role).toBe("rook");
+});
+
+test("illegal SAN disambiguates multiple same-color pieces by their source square", () => {
+    const position = Chess.default();
+
+    expect(formatMoveSan(position, parseUci("b1e7")!, true)).toBe("Nb1xe7");
+    expect(formatMoveSan(position, parseUci("g1e7")!, true)).toBe("Ng1xe7");
 });
 
 test("positions with both kings in check remain usable", () => {

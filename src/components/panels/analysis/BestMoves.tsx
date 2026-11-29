@@ -60,6 +60,7 @@ interface BestMovesProps {
   engine: Engine;
   fen: string;
   moves: string[];
+  hasIllegalMoves: boolean;
   halfMoves: number;
   dragHandleProps: any;
   orientation: "white" | "black";
@@ -70,6 +71,7 @@ function BestMovesComponent({
   engine,
   fen,
   moves,
+  hasIllegalMoves,
   halfMoves,
   dragHandleProps,
   orientation,
@@ -132,7 +134,7 @@ function BestMovesComponent({
     }
   }
 
-  const isGameOver = pos?.isEnd() ?? false;
+  const isGameOver = !hasIllegalMoves && (pos?.isEnd() ?? false);
   const isCheck = pos?.isCheck() ?? false;
   const effectiveThreat = threat && !isCheck;
   const finalFen = useMemo(() => (pos ? makeFen(pos.toSetup()) : null), [pos]);

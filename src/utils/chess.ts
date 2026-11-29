@@ -214,6 +214,15 @@ export function getVariationLine(
     return moves;
 }
 
+export function getEngineSearchPosition(
+    rootFen: string,
+    currentFen: string,
+    moves: string[],
+    hasIllegalMoves: boolean,
+) {
+    return hasIllegalMoves ? { fen: currentFen, moves: [] } : { fen: rootFen, moves };
+}
+
 /** Highest rating representable by the database `SMALLINT` rating columns. */
 const MAX_RATING = 32767;
 

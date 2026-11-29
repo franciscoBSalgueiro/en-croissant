@@ -16,7 +16,7 @@ import {
   firstEngineWithLinesFamily,
   tabEngineSettingsFamily,
 } from "@/state/atoms";
-import { getVariationLine } from "@/utils/chess";
+import { getEngineSearchPosition, getVariationLine } from "@/utils/chess";
 import { getBestMoves as chessdbGetBestMoves } from "@/utils/chessdb/api";
 import { positionFromFen, swapMove } from "@/utils/chessops";
 import { hasIllegalMoveOnPath } from "@/utils/treeReducer";
@@ -35,6 +35,7 @@ function EvalListener() {
   const threat = useAtomValue(currentThreatAtom);
   const store = useContext(TreeStateContext)!;
   const fen = useStore(store, (s) => s.root.fen);
+  const currentFen = useStore(store, (s) => s.currentNode().fen);
 
   const moves = useStore(
     store,
@@ -42,7 +43,7 @@ function EvalListener() {
   );
   const hasIllegalMoves = useStore(store, (s) => hasIllegalMoveOnPath(s.root, s.position));
 
-  const [pos, error] = positionFromFen(fen);
+  const [pos, error] = positionFromFen(hasIllegalMoves ? currentFen : fen);
   if (pos && !hasIllegalMoves) {
     for (const uci of moves) {
       const move = parseUci(uci);
@@ -54,10 +55,17 @@ function EvalListener() {
     }
   }
 
-  const isGameOver = hasIllegalMoves || (pos?.isEnd() ?? false);
+  const isGameOver = !hasIllegalMoves && (pos?.isEnd() ?? false);
   const isCheck = pos?.isCheck() ?? false;
   const effectiveThreat = (threat as boolean) && !isCheck;
-  const finalFen = useMemo(() => (pos ? makeFen(pos.toSetup()) : null), [pos]);
+  const finalFen = useMemo(
+    () => (hasIllegalMoves ? currentFen : pos ? makeFen(pos.toSetup()) : null),
+    [currentFen, hasIllegalMoves, pos],
+  );
+  const enginePosition = useMemo(
+    () => getEngineSearchPosition(fen, currentFen, moves, hasIllegalMoves),
+    [fen, currentFen, moves, hasIllegalMoves],
+  );
 
   const { searchingFen, searchingMoves } = useMemo(
     () =>
@@ -67,11 +75,11 @@ function EvalListener() {
           searchingMoves: [],
         }))
         .with(false, () => ({
-          searchingFen: fen,
-          searchingMoves: moves,
+          searchingFen: enginePosition.fen,
+          searchingMoves: enginePosition.moves,
         }))
         .exhaustive(),
-    [fen, moves, effectiveThreat, finalFen],
+    [effectiveThreat, enginePosition, finalFen],
   );
 
   const firstEngineWithLines = useAtomValue(

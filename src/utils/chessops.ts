@@ -241,11 +241,32 @@ export function formatMoveSan(
         const to = makeSquare(move.to);
         const target = pos.board.get(move.to);
         if (!to) return "--";
-        if (piece.role === "king" && target?.role === "rook" && target.color === piece.color) {
-            return `Kx${to}`;
+        if (piece.role === "king") {
+            const suffix = /[+#]+$/.exec(makeSan(pos, move))?.[0] ?? "";
+            return `K${target ? "x" : ""}${to}${suffix}`;
         }
     }
-    return makeSan(pos, move);
+    const san = makeSan(pos, move);
+    const sameRoleSquares = Array.from(pos.board)
+        .filter(
+            ([square, candidate]) =>
+                square !== move.from &&
+                candidate.color === piece.color &&
+                candidate.role === piece.role,
+        )
+        .map(([square]) => square);
+    if (!pos.isLegal(move) && piece.role !== "pawn" && sameRoleSquares.length > 0) {
+        const from = makeSquare(move.from);
+        const to = makeSquare(move.to);
+        if (!from || !to) return "--";
+        const pieceLetter = roleToChar(piece.role).toUpperCase();
+        const suffix = /[+#]+$/.exec(san)?.[0] ?? "";
+        const promotion = move.promotion
+            ? `=${roleToChar(move.promotion).toUpperCase()}`
+            : "";
+        return `${pieceLetter}${from}${san.includes("x") ? "x" : "-"}${to}${promotion}${suffix}`;
+    }
+    return san;
 }
 
 export function playMove(
@@ -347,4 +368,32 @@ export function getCastlingSquare(setup: Setup, color: "w" | "b", side: "q" | "k
         .intersect(possibleRookSquares);
 
     return rookSquares.first();
+}
+
+export function getLegalCastlingSide(
+    pos: Chess,
+    move: Move,
+): "king" | "queen" | null {
+    if (!isNormal(move)) return null;
+    const piece = pos.board.get(move.from);
+    if (!piece || piece.role !== "king") return null;
+
+    const rank = piece.color === "white" ? 0 : 7;
+    const home = squareFromCoords(4, rank);
+    if (home === undefined || move.from !== home) return null;
+
+    const kingSide = squareFromCoords(6, rank);
+    const queenSide = squareFromCoords(2, rank);
+    const side = move.to === kingSide ? "king" : move.to === queenSide ? "queen" : null;
+    if (!side) return null;
+
+    const rookSquare = squareFromCoords(side === "king" ? 7 : 0, rank);
+    if (
+        rookSquare === undefined ||
+        !pos.castles.castlingRights.has(rookSquare) ||
+        !pos.isLegal(move)
+    ) {
+        return null;
+    }
+    return side;
 }

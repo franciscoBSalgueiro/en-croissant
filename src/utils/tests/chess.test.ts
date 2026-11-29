@@ -4,6 +4,7 @@ import { parseSquare } from "chessops";
 import type { GameHeaders } from "../treeReducer";
 import {
     getMoveDestination,
+    getEngineSearchPosition,
     getPGN,
     hasMorePriority,
     headersToPGN,
@@ -120,6 +121,39 @@ test("illegal moves survive PGN export and import with SAN notation", () => {
             extraMarkups: false,
         }),
     ).toContain("{[%ec-illegal e1h1]} 1. Kxh1");
+});
+
+test("PGN identifies the source knight for an ambiguous illegal move", () => {
+    const tree = innerParsePGN([
+        { type: "Comment", value: "[%ec-illegal b1e7]" },
+        { type: "San", value: "Nb1xe7" },
+        { type: "Outcome", value: "*" },
+    ]);
+
+    expect(tree.root.children[0].san).toBe("Nb1xe7");
+    const pgn = getPGN(tree.root, {
+        headers: null,
+        glyphs: false,
+        comments: false,
+        variations: true,
+        extraMarkups: false,
+    });
+    expect(pgn).toContain("{[%ec-illegal b1e7]} 1. Nb1xe7");
+});
+
+test("engine search uses only the current FEN after an illegal move", () => {
+    const rootFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    const currentFen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+    const moves = ["e2e4"];
+
+    expect(getEngineSearchPosition(rootFen, currentFen, moves, true)).toEqual({
+        fen: currentFen,
+        moves: [],
+    });
+    expect(getEngineSearchPosition(rootFen, currentFen, moves, false)).toEqual({
+        fen: rootFen,
+        moves,
+    });
 });
 
 test("unusable PGN rating tags become unrated", async () => {
