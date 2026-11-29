@@ -62,6 +62,7 @@ import {
   storedEnginesDirAtom,
   storedPuzzlesDirAtom,
   telemetryEnabledAtom,
+  allowIllegalMoves,
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import FileInput from "../common/FileInput";
@@ -428,6 +429,14 @@ export default function Page() {
         description: t("Settings.Anarchy.ForcedEnCroissant.Desc"),
         keywords: ["en passant", "forced", "croissant"],
         render: () => <SettingsSwitch atom={forcedEnPassantAtom} />,
+      },
+      {
+        id: "allow-illegal-moves",
+        category: "anarchy",
+        title: t("Settings.Anarchy.AllowIllegalMoves"),
+        description: t("Settings.Anarchy.AllowIllegalMoves.Desc"),
+        keywords: ["allow", "illegal", "moves"],
+        render: () => <SettingsSwitch atom={allowIllegalMoves} />,
       },
       // Appearance settings
       {

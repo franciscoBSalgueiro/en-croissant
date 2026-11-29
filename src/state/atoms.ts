@@ -223,6 +223,7 @@ export const defaultPanelTabAtom = atomWithStorage<"analysis" | "database" | "an
     { getOnInit: true },
 );
 export const forcedEnPassantAtom = atomWithStorage<boolean>("forced-ep", false);
+export const allowIllegalMoves = atomWithStorage<boolean>("allow-illegals", false);
 export const showCoordinatesAtom = atomWithStorage<"no" | "edge" | "all">(
     "show-coordinates-v2",
     "no",
