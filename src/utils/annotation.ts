@@ -177,16 +177,12 @@ export const ANNOTATION_INFO: Record<Annotation, AnnotationInfo> = {
     "↑": { name: "Initiative", translationKey: "Initiative", nag: 36 },
     "→": { name: "Attack", translationKey: "Attack", nag: 40 },
     "⇆": { name: "Counterplay", translationKey: "Counterplay", nag: 132 },
-    "=∞": {
-        name: "With compensation",
-        translationKey: "WithCompensation",
-        nag: 44,
-    },
+    "=∞": { name: "With compensation", translationKey: "WithCompensation", nag: 44 },
     "⊕": { name: "Time Trouble", translationKey: "TimeTrouble", nag: 138 },
     "∆": { name: "With the idea", translationKey: "WithIdea", nag: 140 },
     "□": { name: "Only move", translationKey: "OnlyMove", nag: 7 },
     "⨀": { name: "Zugzwang", translationKey: "Zugzwang", nag: 22 },
-    "⊗": { name: "Miss", color: "red", nag: 9 },
+    "⊗": { name: "Miss", translationKey: "Miss", color: "red", nag: 9 },
 };
 
 export function isBasicAnnotation(
