@@ -1,7 +1,7 @@
 import type { DrawShape } from "@lichess-org/chessground/draw";
 import { isNormal, type Move, parseUci } from "chessops";
 import { INITIAL_FEN, makeFen } from "chessops/fen";
-import { makeSan, parseSan } from "chessops/san";
+import { makeSan } from "chessops/san";
 import { type Draft, produce } from "immer";
 import { createStore, type StateCreator } from "zustand";
 import { persist } from "zustand/middleware";
@@ -9,7 +9,7 @@ import type { BestMoves, Outcome, Score } from "@/bindings";
 import { createDebouncedSessionStorage } from "./debouncedStorage";
 import { ANNOTATION_INFO, type Annotation } from "@/utils/annotation";
 import { getPGN } from "@/utils/chess";
-import { parseSanOrUci, positionFromFen } from "@/utils/chessops";
+import { formatMoveSan, parseMoveNotation, playMove, positionFromFen } from "@/utils/chessops";
 import { isPrefix } from "@/utils/misc";
 import { getAnnotation } from "@/utils/score";
 import { playSound } from "@/utils/sound";
@@ -43,6 +43,8 @@ export interface TreeStoreState extends TreeState {
 
     makeMove: (args: {
         payload: string | Move;
+        allowIllegal?: boolean;
+        forceIllegal?: boolean;
         changePosition?: boolean;
         mainline?: boolean;
         clock?: number;
@@ -51,7 +53,12 @@ export interface TreeStoreState extends TreeState {
 
     appendMove: (args: { payload: Move; clock?: number }) => void;
 
-    makeMoves: (args: { payload: string[]; mainline?: boolean; changeHeaders?: boolean }) => void;
+    makeMoves: (args: {
+        payload: string[];
+        allowIllegal?: boolean;
+        mainline?: boolean;
+        changeHeaders?: boolean;
+    }) => void;
     deleteMove: (path?: number[]) => void;
     promoteVariation: (path: number[]) => void;
     promoteToMainline: (path: number[]) => void;
@@ -183,7 +190,15 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                 }),
             ),
 
-        makeMove: ({ payload, changePosition, mainline, clock, changeHeaders = true }) => {
+        makeMove: ({
+            payload,
+            allowIllegal = false,
+            forceIllegal = false,
+            changePosition,
+            mainline,
+            clock,
+            changeHeaders = true,
+        }) => {
             set(
                 produce((state) => {
                     if (typeof payload === "string") {
@@ -191,13 +206,15 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                         if (!node) return;
                         const [pos] = positionFromFen(node.fen);
                         if (!pos) return;
-                        const move = parseSan(pos, payload);
+                        const move = parseMoveNotation(pos, payload);
                         if (!move) return;
                         payload = move;
                     }
                     makeMove({
                         state,
                         move: payload,
+                        allowIllegal,
+                        forceIllegal,
                         last: false,
                         changePosition,
                         changeHeaders,
@@ -215,7 +232,7 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                 }),
             ),
 
-        makeMoves: ({ payload, mainline, changeHeaders = true }) =>
+        makeMoves: ({ payload, allowIllegal = false, mainline, changeHeaders = true }) =>
             set(
                 produce((state) => {
                     state.dirty = true;
@@ -223,12 +240,13 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     const [pos] = positionFromFen(node.fen);
                     if (!pos) return;
                     for (const [i, move] of payload.entries()) {
-                        const m = parseSanOrUci(pos, move);
+                        const m = parseMoveNotation(pos, move);
                         if (!m) return;
-                        pos.play(m);
+                        if (!playMove(pos, m, allowIllegal)) return;
                         makeMove({
                             state,
                             move: m,
+                            allowIllegal,
                             last: false,
                             mainline,
                             sound: i === payload.length - 1,
@@ -528,6 +546,8 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
 function makeMove({
     state,
     move,
+    allowIllegal,
+    forceIllegal,
     last,
     changePosition = true,
     changeHeaders = true,
@@ -537,6 +557,8 @@ function makeMove({
 }: {
     state: TreeState;
     move: Move;
+    allowIllegal?: boolean;
+    forceIllegal?: boolean;
     last: boolean;
     changePosition?: boolean;
     changeHeaders?: boolean;
@@ -550,13 +572,14 @@ function makeMove({
     if (!moveNode) return;
     const [pos] = positionFromFen(moveNode.fen);
     if (!pos) return;
-    const san = makeSan(pos, move);
+    const legal = !forceIllegal && pos.isLegal(move);
+    const san = formatMoveSan(pos, move, allowIllegal, forceIllegal);
     if (san === "--") return; // invalid move
-    pos.play(move);
+    if (!playMove(pos, move, allowIllegal, forceIllegal)) return;
     if (sound) {
         playSound(san.includes("x"), san.includes("+"));
     }
-    if (changeHeaders && pos.isEnd()) {
+    if (legal && changeHeaders && pos.isEnd()) {
         if (pos.isCheckmate()) {
             state.headers.result = pos.turn === "white" ? "0-1" : "1-0";
         }
@@ -567,11 +590,14 @@ function makeMove({
 
     const newFen = makeFen(pos.toSetup());
 
-    if ((changeHeaders && isThreeFoldRepetition(state, newFen)) || is50MoveRule(newFen)) {
+    if (
+        legal &&
+        ((changeHeaders && isThreeFoldRepetition(state, newFen)) || is50MoveRule(newFen))
+    ) {
         state.headers.result = "1/2-1/2";
     }
 
-    const i = moveNode.children.findIndex((n) => n.san === san);
+    const i = moveNode.children.findIndex((n) => n.san === san && sameMove(n.move, move));
     if (i !== -1) {
         if (changePosition) {
             if (state.position === position) {
@@ -586,6 +612,7 @@ function makeMove({
             fen: newFen,
             move,
             san,
+            illegalMove: !legal,
             halfMoves: moveNode.halfMoves + 1,
             clock,
         });
@@ -606,6 +633,19 @@ function makeMove({
             }
         }
     }
+}
+
+function sameMove(left: Move | null, right: Move): boolean {
+    if (!left) return false;
+    if ("from" in left && "from" in right) {
+        return (
+            left.from === right.from && left.to === right.to && left.promotion === right.promotion
+        );
+    }
+    if ("role" in left && "role" in right) {
+        return left.role === right.role && left.to === right.to;
+    }
+    return false;
 }
 
 function getBoardState(fen: string): string {

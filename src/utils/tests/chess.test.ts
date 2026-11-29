@@ -2,7 +2,14 @@ import { expect, test, vi } from "vitest";
 import { ANNOTATION_INFO, type Annotation, NAG_INFO } from "../annotation";
 import { parseSquare } from "chessops";
 import type { GameHeaders } from "../treeReducer";
-import { getMoveDestination, hasMorePriority, headersToPGN, parsePGN } from "../chess";
+import {
+    getMoveDestination,
+    getPGN,
+    hasMorePriority,
+    headersToPGN,
+    innerParsePGN,
+    parsePGN,
+} from "../chess";
 
 const { lexPgn } = vi.hoisted(() => ({
     lexPgn: vi.fn<(pgn: string) => Promise<{ status: "ok"; data: unknown[] }>>(),
@@ -74,6 +81,45 @@ test("castling destination ignores a check or mate suffix", () => {
     expect(black("O-O")).toBe(parseSquare("g8"));
     expect(black("O-O+")).toBe(parseSquare("g8"));
     expect(getMoveDestination({ san: "Nf3+", halfMoves: 1, move: { from: 6, to: 21 } })).toBe(21);
+});
+
+test("illegal moves survive PGN export and import with SAN notation", () => {
+    const tree = innerParsePGN([
+        { type: "Comment", value: "[%ec-illegal e2e5]" },
+        { type: "San", value: "e5" },
+        { type: "Outcome", value: "*" },
+    ]);
+
+    expect(tree.root.children[0].san).toBe("e5");
+    expect(tree.root.children[0].illegalMove).toBe(true);
+    expect(tree.root.children[0].fen).toContain("4P3");
+
+    const pgn = getPGN(tree.root, {
+        headers: null,
+        glyphs: false,
+        comments: false,
+        variations: true,
+        extraMarkups: false,
+    });
+    expect(pgn).toContain("{[%ec-illegal e2e5]} 1. e5");
+
+    const selfCapture = innerParsePGN([
+        { type: "Comment", value: "[%ec-illegal e1h1]" },
+        { type: "San", value: "Kxh1" },
+        { type: "Outcome", value: "*" },
+    ]);
+    expect(selfCapture.root.children[0].san).toBe("Kxh1");
+    expect(selfCapture.root.children[0].illegalMove).toBe(true);
+    expect(selfCapture.root.children[0].fen).toContain("RNBQ1BNK");
+    expect(
+        getPGN(selfCapture.root, {
+            headers: null,
+            glyphs: false,
+            comments: false,
+            variations: true,
+            extraMarkups: false,
+        }),
+    ).toContain("{[%ec-illegal e1h1]} 1. Kxh1");
 });
 
 test("unusable PGN rating tags become unrated", async () => {

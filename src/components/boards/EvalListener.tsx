@@ -19,6 +19,7 @@ import {
 import { getVariationLine } from "@/utils/chess";
 import { getBestMoves as chessdbGetBestMoves } from "@/utils/chessdb/api";
 import { positionFromFen, swapMove } from "@/utils/chessops";
+import { hasIllegalMoveOnPath } from "@/utils/treeReducer";
 import {
   type Engine,
   type LocalEngine,
@@ -39,9 +40,10 @@ function EvalListener() {
     store,
     useShallow((s) => getVariationLine(s.root, s.position)),
   );
+  const hasIllegalMoves = useStore(store, (s) => hasIllegalMoveOnPath(s.root, s.position));
 
   const [pos, error] = positionFromFen(fen);
-  if (pos) {
+  if (pos && !hasIllegalMoves) {
     for (const uci of moves) {
       const move = parseUci(uci);
       if (!move) {
@@ -52,7 +54,7 @@ function EvalListener() {
     }
   }
 
-  const isGameOver = pos?.isEnd() ?? false;
+  const isGameOver = hasIllegalMoves || (pos?.isEnd() ?? false);
   const isCheck = pos?.isCheck() ?? false;
   const effectiveThreat = (threat as boolean) && !isCheck;
   const finalFen = useMemo(() => (pos ? makeFen(pos.toSetup()) : null), [pos]);

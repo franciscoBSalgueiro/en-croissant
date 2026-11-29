@@ -549,6 +549,8 @@
     "Settings.Anarchy.Desc": "趣味选项",
     "Settings.Anarchy.ForcedEnCroissant": "强制 En Croissant",
     "Settings.Anarchy.ForcedEnCroissant.Desc": "如果 En Croissant 是合法着法，则强制您走这一步",
+    "Settings.Anarchy.AllowIllegalMoves": "允许不合法着法",
+    "Settings.Anarchy.AllowIllegalMoves.Desc": "允许走出不合法的着法",
     "Settings.Appearance": "外观",
     "Settings.Appearance.3DMode": "3D 模式",
     "Settings.Appearance.3DMode.Desc": "使用 3D 风格的棋子和棋盘纹理",

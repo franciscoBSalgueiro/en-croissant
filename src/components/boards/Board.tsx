@@ -14,7 +14,6 @@ import {
 } from "chessops";
 import { chessgroundDests, chessgroundMove } from "chessops/compat";
 import { makeFen, parseFen } from "chessops/fen";
-import { makeSan } from "chessops/san";
 import { useAtom, useAtomValue } from "jotai";
 import { memo, useCallback, useContext, useMemo, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -25,6 +24,7 @@ import { useShallow } from "zustand/react/shallow";
 import { Chessground, type ChessgroundRef } from "@/chessground/Chessground";
 import {
   autoPromoteAtom,
+  allowIllegalMoves,
   bestMovesFamily,
   currentEvalOpenAtom,
   currentShowCommentsAtom,
@@ -51,7 +51,7 @@ import { keyMapAtom } from "@/state/keybinds";
 import classes from "@/styles/Chessboard.module.css";
 import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { getMoveDestination, getVariationLine } from "@/utils/chess";
-import { chessopsError, forceEnPassant, positionFromFen } from "@/utils/chessops";
+import { chessopsError, forceEnPassant, formatMoveSan, positionFromFen } from "@/utils/chessops";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
 import ShowMaterial from "../common/ShowMaterial";
 import { TreeStateContext } from "../common/TreeStateContext";
@@ -69,6 +69,27 @@ const LARGE_BRUSH = 11;
 const MEDIUM_BRUSH = 7.5;
 const SMALL_BRUSH = 4;
 const BAR_HEIGHT = "1.9rem";
+
+function getIllegalDests(pos: NonNullable<ReturnType<typeof positionFromFen>[0]>) {
+  const squares = Array.from({ length: 64 }, (_, square) => makeSquare(square)).filter(
+    (square): square is SquareName => square !== undefined,
+  );
+  const dests = new Map<SquareName, SquareName[]>();
+
+  for (const [from, piece] of pos.board) {
+    if (piece.color !== pos.turn) continue;
+    const fromName = makeSquare(from);
+    if (!fromName) continue;
+    dests.set(
+      fromName,
+      squares.filter((square) => {
+        const to = parseSquare(square);
+        return to !== from && pos.board.get(to)?.role !== "king";
+      }),
+    );
+  }
+  return dests;
+}
 
 interface ChessboardProps {
   editingMode: boolean;
@@ -134,6 +155,7 @@ function Board({
   const [blackFideOpen, setBlackFideOpen] = useState(false);
 
   const moveInput = useAtomValue(moveInputAtom);
+  const allowIllegal = useAtomValue(allowIllegalMoves) && !practicing && !onMove && !viewOnly;
   const showDests = useAtomValue(showDestsAtom);
   const moveHighlight = useAtomValue(moveHighlightAtom);
   const showArrows = useAtomValue(showArrowsAtom);
@@ -142,11 +164,16 @@ function Board({
   const eraseDrawablesOnClick = useAtomValue(eraseDrawablesOnClickAtom);
   const autoPromote = useAtomValue(autoPromoteAtom);
   const forcedEP = useAtomValue(forcedEnPassantAtom);
+  const allowNonLegalMove = allowIllegal || (forcedEP && !practicing);
   const showCoordinates = useAtomValue(showCoordinatesAtom);
   const materialDisplay = useAtomValue(materialDisplayAtom);
 
-  let dests: Map<SquareName, SquareName[]> = pos ? chessgroundDests(pos) : new Map();
-  if (forcedEP && pos) {
+  let dests: Map<SquareName, SquareName[]> = pos
+    ? allowIllegal
+      ? getIllegalDests(pos)
+      : chessgroundDests(pos)
+    : new Map();
+  if (forcedEP && pos && !allowIllegal) {
     dests = forceEnPassant(dests, pos);
   }
 
@@ -178,9 +205,10 @@ function Board({
   const [sessionStats, setSessionStats] = useAtom(practiceSessionStatsAtom);
   const cardStartTime = useAtomValue(practiceCardStartTimeAtom);
 
-  async function makeMove(move: NormalMove) {
+  async function makeMove(move: NormalMove, forceIllegal = false) {
     if (!pos) return;
-    const san = makeSan(pos, move);
+    const san = formatMoveSan(pos, move, allowNonLegalMove, forceIllegal);
+    if (san === "--") return;
     if (practicing) {
       const c = deck.positions.find((c) => c.fen === currentNode.fen);
       if (!c) {
@@ -230,6 +258,8 @@ function Board({
     } else {
       storeMakeMove({
         payload: move,
+        allowIllegal: allowNonLegalMove,
+        forceIllegal,
         clock: pos.turn === "white" ? whiteTime : blackTime,
       });
       setPendingMove(null);
@@ -516,6 +546,7 @@ function Board({
                 orientation={orientation}
                 fen={currentNode.fen}
                 animation={{ enabled: !editingMode }}
+                autoCastle={!allowIllegal}
                 coordinates={showCoordinates !== "no"}
                 coordinatesOnSquares={showCoordinates === "all"}
                 movable={{
@@ -527,12 +558,19 @@ function Board({
                       : disableVariations && currentNode.children.length > 0
                         ? undefined
                         : dests,
-                  showDests,
+                  showDests: showDests && !allowIllegal,
                   events: {
                     after(orig, dest, metadata) {
                       if (!editingMode) {
                         const from = parseSquare(orig)!;
                         const to = parseSquare(dest)!;
+                        const piece = pos?.board.get(from);
+                        const target = pos?.board.get(to);
+                        const forceIllegal =
+                          allowIllegal &&
+                          piece?.role === "king" &&
+                          target?.role === "rook" &&
+                          target.color === piece.color;
 
                         if (pos) {
                           if (
@@ -541,22 +579,19 @@ function Board({
                               (dest[1] === "1" && turn === "black"))
                           ) {
                             if (autoPromote && !metadata.ctrlKey) {
-                              makeMove({
-                                from,
-                                to,
-                                promotion: "queen",
-                              });
+                              makeMove(
+                                {
+                                  from,
+                                  to,
+                                  promotion: "queen",
+                                },
+                                forceIllegal,
+                              );
                             } else {
-                              setPendingMove({
-                                from,
-                                to,
-                              });
+                              setPendingMove({ from, to });
                             }
                           } else {
-                            makeMove({
-                              from,
-                              to,
-                            });
+                            makeMove({ from, to }, forceIllegal);
                           }
                         }
                       }

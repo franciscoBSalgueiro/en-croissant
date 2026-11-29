@@ -18,6 +18,7 @@ import {
 } from "@/state/atoms";
 import { getVariationLine } from "@/utils/chess";
 import { positionFromFen, swapMove } from "@/utils/chessops";
+import { hasIllegalMoveOnPath } from "@/utils/treeReducer";
 import type { EngineSettings } from "@/utils/engines";
 import ScoreBubble from "../panels/analysis/ScoreBubble";
 import { TreeStateContext } from "./TreeStateContext";
@@ -65,6 +66,7 @@ const DetachedEvalInner = memo(function DetachedEvalInner({
     store,
     useShallow((s) => getVariationLine(s.root, s.position)),
   );
+  const hasIllegalMoves = useStore(store, (s) => hasIllegalMoveOnPath(s.root, s.position));
   const theme = useMantineTheme();
 
   const [settings, setSettings] = useAtom(
@@ -79,14 +81,14 @@ const DetachedEvalInner = memo(function DetachedEvalInner({
   const ev = useAtomValue(engineMovesFamily({ engine: engineId, tab: activeTab! }));
 
   const [pos] = positionFromFen(rootFen);
-  if (pos) {
+  if (pos && !hasIllegalMoves) {
     for (const uci of moves) {
       const move = parseUci(uci);
       if (!move) break;
       pos.play(move);
     }
   }
-  const isGameOver = pos?.isEnd() ?? false;
+  const isGameOver = hasIllegalMoves || (pos?.isEnd() ?? false);
   const isCheck = pos?.isCheck() ?? false;
   const effectiveThreat = threat && !isCheck;
   const finalFen = useMemo(() => (pos ? makeFen(pos.toSetup()) : null), [pos]);
