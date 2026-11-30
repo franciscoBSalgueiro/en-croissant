@@ -10,16 +10,3 @@ export const tooltipCursorStyle = {
     strokeWidth: 1,
     strokeDasharray: "5 5",
 };
-
-export const linearGradientProps = {
-    id: "colorRating",
-    x1: "0",
-    y1: "0",
-    x2: "0",
-    y2: "1",
-};
-
-export const gradientStops = [
-    { offset: "5%", stopColor: "#1971c2", stopOpacity: 1 },
-    { offset: "95%", stopColor: "#1971c2", stopOpacity: 0.1 },
-];
