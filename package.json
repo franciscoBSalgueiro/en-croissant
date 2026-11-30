@@ -12,6 +12,8 @@
     "tauri": "tauri",
     "format": "oxfmt",
     "test": "vitest run",
+    "test:mutation:tabs": "stryker run",
+    "test:mutation:rust": "node scripts/mutate-rust.mjs",
     "lint": "tsc --noEmit && oxlint",
     "lint:ci": "tsc --noEmit && oxfmt --check && oxlint --format=github && i18next-cli extract --ci",
     "lint:fix": "oxlint --fix",
@@ -90,6 +92,8 @@
     "zustand": "^5.0.16"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@tanstack/router-plugin": "^1.168.48",
     "@tauri-apps/cli": "2.12.4",
     "@types/lodash": "^4.17.0",

@@ -185,9 +185,25 @@ test("should reject persisted file origins that are missing file metadata", () =
     expect(parsed.success).toBe(false);
 });
 
+test.each([
+    makeTab({ type: "new" }),
+    makeTab({ type: "play", gameOrigin: { kind: "file", file: makeFile(), gameNumber: 2 } }),
+    makeTab({
+        type: "puzzles",
+        gameOrigin: { kind: "temp_file", file: makeFile(), gameNumber: 4 },
+    }),
+])("should restore a persisted $type tab with its origin", (tab) => {
+    expect(tabSchema.safeParse(tab)).toEqual({ success: true, data: tab });
+});
+
 test("should normalize separators and case when checking temp paths", async () => {
-    mocks.tempDir.mockResolvedValue("C:\\Temp");
+    mocks.tempDir.mockResolvedValue("C:\\\\Temp");
     expect(await isInTempDir("c:/temp/game.pgn")).toBe(true);
+});
+
+test("should keep distinct temp path components after case normalization", async () => {
+    mocks.tempDir.mockResolvedValue("C:\\Temp\\Straße");
+    expect(await isInTempDir("C:/Temp/STRASSE/game.pgn")).toBe(false);
 });
 
 test("should reject sibling directories that only share the temp prefix", async () => {
@@ -323,6 +339,32 @@ test("should honor an explicit move path when creating a PGN tab without headers
     expect(tree.position).toEqual([0]);
 });
 
+test("should preserve all existing tabs when the first of multiple tabs is a placeholder", async () => {
+    const original = [makeTab({ value: "placeholder", type: "new" }), makeTab({ value: "game" })];
+    const { setTabs, getTabs } = createSetTabs(original);
+    await createTab({
+        tab: { name: "New game", type: "analysis" },
+        setTabs,
+        setActiveTab: vi.fn<SetActiveTab>(),
+    });
+    expect(getTabs().slice(0, 2)).toEqual(original);
+});
+
+test("should preserve comments, board markings, glyphs and variations when saving PGN", async () => {
+    const store = storeWithE4();
+    store.getState().setComment("Center control");
+    store.getState().setAnnotation("!");
+    store.getState().setShapes([{ orig: "e4", dest: "e5", brush: "green" }]);
+    store.getState().goToMove([]);
+    store.getState().makeMoves({ payload: ["d4"] });
+    const tab = makeTab({ gameOrigin: { kind: "file", file: makeFile(), gameNumber: 0 } });
+
+    await saveToFile({ dir: "/docs", tab, setTabs: vi.fn<SetTabs>(), store });
+
+    const pgn = mocks.writeGame.mock.calls[0][2];
+    expect(pgn).toMatch(/1\. e4 \$1 \{\[%cal Ge4e5\]Center control\}\s+\(1\. d4\s*\)/);
+});
+
 test("should write database games with their database id and save the store", async () => {
     const store = storeWithE4();
     const tab = makeTab({
@@ -404,6 +446,22 @@ test("should sanitize player names in the suggested filename", async () => {
         isUserSave: true,
     });
     expect(mocks.save.mock.calls[0][0]?.defaultPath).toBe("/docs/2024.01.02_Alice Bob - C.pgn");
+});
+
+test("should trim the date and collapse whitespace in a suggested filename", async () => {
+    const store = createTreeStore();
+    store.getState().setHeaders({
+        ...defaultTree().headers,
+        date: " 2024.01.02 ",
+        event: "  Club   night  ",
+    });
+
+    await saveToFile({ dir: "/docs", tab: makeTab(), setTabs: vi.fn<SetTabs>(), store });
+
+    expect(mocks.save).toHaveBeenCalledExactlyOnceWith({
+        defaultPath: "/docs/2024.01.02_Club night.pgn",
+        filters: [{ name: "PGN", extensions: ["pgn"] }],
+    });
 });
 
 test("should use a date-only filename when player names are unusable", async () => {
@@ -535,6 +593,8 @@ test("should promote a manually saved temporary file by copying before writing",
             path: "/docs/promoted.pgn",
             numGames: 5,
             name: "/docs/promoted.pgn",
+            type: "file",
+            metadata: { type: "game", tags: [] },
             lastModified: Date.parse(savedAt),
         }),
     });

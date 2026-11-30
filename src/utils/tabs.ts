@@ -195,7 +195,7 @@ export async function saveToFile({
         filePath = fileOrigin.file.path;
     } else {
         const headers = store.getState().headers;
-        const suggestedName = getDefaultGameFilename(headers) || "Game";
+        const suggestedName = getDefaultGameFilename(headers);
         const defaultPath = await resolve(dir, `${suggestedName}.pgn`);
         const userChoice = await save({
             defaultPath,
