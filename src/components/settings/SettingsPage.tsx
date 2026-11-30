@@ -98,6 +98,175 @@ interface SettingItem {
   render: () => React.ReactNode;
 }
 
+const CATEGORY_LABELS: Record<SettingCategory, string> = {
+  board: "Settings.Board",
+  inputs: "Settings.Inputs",
+  anarchy: "Settings.Anarchy",
+  appearance: "Settings.Appearance",
+  sound: "Settings.Sound",
+  keybinds: "Settings.Keybinds",
+  directories: "Settings.Directories",
+  repertoire: "Settings.Repertoire",
+  privacy: "Settings.Privacy",
+};
+
+const CATEGORY_IDS: SettingCategory[] = [
+  "board",
+  "inputs",
+  "anarchy",
+  "appearance",
+  "sound",
+  "keybinds",
+  "directories",
+  "repertoire",
+  "privacy",
+];
+
+const CATEGORY_ICONS: Record<SettingCategory, React.ReactNode> = {
+  board: <IconChess size="1rem" />,
+  inputs: <IconMouse size="1rem" />,
+  anarchy: <IconFlag size="1rem" />,
+  appearance: <IconBrush size="1rem" />,
+  sound: <IconVolume size="1rem" />,
+  keybinds: <IconKeyboard size="1rem" />,
+  directories: <IconFolder size="1rem" />,
+  repertoire: <IconBook size="1rem" />,
+  privacy: <IconShield size="1rem" />,
+};
+
+function useCategoryInfo(): Record<
+  SettingCategory,
+  { title: string; description: string; icon: React.ReactNode }
+> {
+  const { t } = useTranslation();
+  return useMemo(() => {
+    const info = {} as Record<
+      SettingCategory,
+      { title: string; description: string; icon: React.ReactNode }
+    >;
+    for (const id of CATEGORY_IDS) {
+      info[id] = {
+        title: t(CATEGORY_LABELS[id]),
+        description: t(`${CATEGORY_LABELS[id]}.Desc`),
+        icon: CATEGORY_ICONS[id],
+      };
+    }
+    return info;
+  }, [t]);
+}
+
+function filterSettings(
+  settings: SettingItem[],
+  searchQuery: string,
+  categoryInfo: Record<SettingCategory, { title: string }>,
+): SettingItem[] | null {
+  if (!searchQuery.trim()) return null;
+  const query = searchQuery.toLowerCase();
+  return settings.filter(
+    (setting) =>
+      setting.title.toLowerCase().includes(query) ||
+      setting.description.toLowerCase().includes(query) ||
+      categoryInfo[setting.category].title.toLowerCase().includes(query) ||
+      setting.id.toLowerCase().includes(query) ||
+      setting.keywords?.some((kw) => kw.toLowerCase().includes(query)),
+  );
+}
+
+function selectSetting(opts: {
+  id: string;
+  category: SettingCategory;
+  title: string;
+  description: string;
+  keywords: string[];
+  data: { label: string; value: string }[];
+  value: string;
+  onChange: (val: string | null) => void;
+}): SettingItem {
+  return {
+    id: opts.id,
+    category: opts.category,
+    title: opts.title,
+    description: opts.description,
+    keywords: opts.keywords,
+    render: () => (
+      <Select
+        data={opts.data}
+        allowDeselect={false}
+        value={opts.value}
+        onChange={(val) => opts.onChange(val)}
+      />
+    ),
+  };
+}
+
+function directorySetting(opts: {
+  id: string;
+  title: string;
+  description: string;
+  keywords: string[];
+  directory: string;
+  setDirectory: (dir: string) => void;
+}): SettingItem {
+  return {
+    id: opts.id,
+    category: "directories",
+    title: opts.title,
+    description: opts.description,
+    keywords: opts.keywords,
+    render: () => (
+      <FileInput
+        onClick={async () => {
+          const selected = await open({
+            multiple: false,
+            directory: true,
+          });
+          if (!selected || typeof selected !== "string") return;
+          opts.setDirectory(selected);
+        }}
+        filename={opts.directory || null}
+      />
+    ),
+  };
+}
+
+function getTitleBarSetting(
+  t: ReturnType<typeof useTranslation>["t"],
+  isNative: boolean,
+  setIsNative: (value: boolean) => void,
+): SettingItem | null {
+  if (import.meta.env.VITE_PLATFORM !== "win32" && import.meta.env.VITE_PLATFORM !== "linux") {
+    return null;
+  }
+  return {
+    id: "title-bar",
+    category: "appearance",
+    title: t("Settings.Appearance.TitleBar"),
+    description: t("Settings.Appearance.TitleBar.Desc"),
+    keywords: ["title", "bar", "native", "custom"],
+    render: () => (
+      <Select
+        allowDeselect={false}
+        data={[
+          { value: "Native", label: t("Settings.Appearance.TitleBar.Native") },
+          { value: "Custom", label: t("Settings.Appearance.TitleBar.Custom") },
+        ]}
+        value={isNative ? "Native" : "Custom"}
+        onChange={(val) => setIsNative(val === "Native")}
+      />
+    ),
+  };
+}
+
+function renderCategorySettings(settings: SettingItem[], category: SettingCategory) {
+  return settings
+    .filter((s) => s.category === category)
+    .map((setting) => (
+      <SettingRow key={setting.id} title={setting.title} description={setting.description}>
+        {setting.render()}
+      </SettingRow>
+    ));
+}
+
 function SettingRow({
   title,
   description,
@@ -153,13 +322,218 @@ function TelemetrySwitch() {
   );
 }
 
-export default function Page() {
-  const { t, i18n } = useTranslation();
-  const [searchQuery, setSearchQuery] = useState("");
-  const searchInputRef = useRef<HTMLInputElement>(null);
+function SearchBox({
+  searchQuery,
+  onSearch,
+  inputRef,
+}: {
+  searchQuery: string;
+  onSearch: (value: string) => void;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Group px="md" pt="md" pb="sm">
+      <TextInput
+        ref={inputRef}
+        placeholder={t("Common.Search")}
+        leftSection={<IconSearch size="1rem" />}
+        value={searchQuery}
+        onChange={(e) => onSearch(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "f" && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+          }
+          if (e.key === "Escape") {
+            onSearch("");
+            inputRef.current?.blur();
+          }
+        }}
+        style={{ flex: 1, maxWidth: 400 }}
+      />
+    </Group>
+  );
+}
 
+function SearchResults({
+  filteredSettings,
+  searchQuery,
+  categoryInfo,
+}: {
+  filteredSettings: SettingItem[];
+  searchQuery: string;
+  categoryInfo: Record<
+    SettingCategory,
+    { title: string; description: string; icon: React.ReactNode }
+  >;
+}) {
+  if (filteredSettings.length === 0) {
+    return (
+      <Card withBorder p="lg" className={classes.card} w="100%">
+        <Text c="dimmed" ta="center">
+          No settings found for "{searchQuery}"
+        </Text>
+      </Card>
+    );
+  }
+
+  // Group filtered settings by category
+  const groupedSettings = filteredSettings.reduce(
+    (acc, setting) => {
+      if (!acc[setting.category]) {
+        acc[setting.category] = [];
+      }
+      acc[setting.category].push(setting);
+      return acc;
+    },
+    {} as Record<SettingCategory, SettingItem[]>,
+  );
+
+  return (
+    <Card withBorder p="lg" className={classes.card} w="100%">
+      {Object.entries(groupedSettings).map(([category, categorySettings]) => (
+        <div key={category}>
+          <Group gap="xs" mt="md" mb="xs">
+            {categoryInfo[category as SettingCategory].icon}
+            <Text fw={500} size="sm" c="dimmed">
+              {categoryInfo[category as SettingCategory].title}
+            </Text>
+          </Group>
+          {categorySettings.map((setting) => (
+            <SettingRow key={setting.id} title={setting.title} description={setting.description}>
+              {setting.render()}
+            </SettingRow>
+          ))}
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+function CategoryPanel({
+  category,
+  children,
+}: {
+  category: SettingCategory;
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  const label = CATEGORY_LABELS[category];
+  return (
+    <Tabs.Panel value={category}>
+      <Text size="lg" fw={500} className={classes.title}>
+        {t(label)}
+      </Text>
+      <Text size="xs" c="dimmed" mt={3} mb="lg">
+        {t(`${label}.Desc`)}
+      </Text>
+      {children}
+    </Tabs.Panel>
+  );
+}
+
+function KeybindsPanel() {
+  const { t } = useTranslation();
   const [keyMap, setKeyMap] = useAtom(keyMapAtom);
-  const [isNative, setIsNative] = useAtom(nativeBarAtom);
+  return (
+    <Tabs.Panel value="keybinds">
+      <Group>
+        <Text size="lg" fw={500} className={classes.title}>
+          {t("Settings.Keybinds")}
+        </Text>
+        <Tooltip label={t("Common.Reset")}>
+          <ActionIcon onClick={() => setKeyMap(RESET)}>
+            <IconReload size="1rem" />
+          </ActionIcon>
+        </Tooltip>
+      </Group>
+      <Text size="xs" c="dimmed" mt={3} mb="lg">
+        {t("Settings.Keybinds.Desc")}
+      </Text>
+      <Table>
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>{t("Common.Description")}</Table.Th>
+            <Table.Th>{t("Settings.Key")}</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {Object.entries(keyMap).map(([action, keybind]) => {
+            return (
+              <Table.Tr key={action}>
+                <Table.Td>
+                  {t(`Settings.Keybinds.Actions.${action}`, {
+                    defaultValue: keybind.name,
+                  })}
+                </Table.Td>
+                <Table.Td>
+                  <KeybindInput action={action} keybind={keybind} />
+                </Table.Td>
+              </Table.Tr>
+            );
+          })}
+        </Table.Tbody>
+      </Table>
+    </Tabs.Panel>
+  );
+}
+
+function SettingsTabs({
+  settings,
+  categoryInfo,
+  version,
+}: {
+  settings: SettingItem[];
+  categoryInfo: Record<
+    SettingCategory,
+    { title: string; description: string; icon: React.ReactNode }
+  >;
+  version: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Tabs
+      defaultValue="board"
+      orientation="vertical"
+      flex={1}
+      style={{ overflow: "hidden" }}
+      styles={{
+        tabLabel: {
+          textAlign: "left",
+        },
+      }}
+    >
+      <Tabs.List h="100%">
+        {CATEGORY_IDS.map((category) => (
+          <Tabs.Tab key={category} value={category} leftSection={categoryInfo[category].icon}>
+            {t(CATEGORY_LABELS[category])}
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+      <Stack flex={1} px="md">
+        <ScrollArea>
+          <Card withBorder p="lg" className={classes.card} w="100%">
+            {CATEGORY_IDS.map((category) =>
+              category === "keybinds" ? (
+                <KeybindsPanel key={category} />
+              ) : (
+                <CategoryPanel key={category} category={category}>
+                  {renderCategorySettings(settings, category)}
+                </CategoryPanel>
+              ),
+            )}
+          </Card>
+        </ScrollArea>
+        <Text size="xs" c="dimmed" ta="right">
+          En Croissant v{version}
+        </Text>
+      </Stack>
+    </Tabs>
+  );
+}
+
+function useSettings(): { settings: SettingItem[]; version: string } {
+  const { t, i18n } = useTranslation();
   const {
     dirs: {
       documentDir,
@@ -169,14 +543,16 @@ export default function Page() {
     },
     version,
   } = useLoaderData({ from: "/settings" });
-  let [filesDirectory, setFilesDirectory] = useAtom(storedDocumentDirAtom);
-  filesDirectory = filesDirectory || documentDir;
-  let [databasesDirectory, setDatabasesDirectory] = useAtom(storedDatabasesDirAtom);
-  databasesDirectory = databasesDirectory || defaultDatabasesDir;
-  let [enginesDirectory, setEnginesDirectory] = useAtom(storedEnginesDirAtom);
-  enginesDirectory = enginesDirectory || defaultEnginesDir;
-  let [puzzlesDirectory, setPuzzlesDirectory] = useAtom(storedPuzzlesDirAtom);
-  puzzlesDirectory = puzzlesDirectory || defaultPuzzlesDir;
+
+  const [isNative, setIsNative] = useAtom(nativeBarAtom);
+  const [filesDirectory, setFilesDirectory] = useAtom(storedDocumentDirAtom);
+  const [databasesDirectory, setDatabasesDirectory] = useAtom(storedDatabasesDirAtom);
+  const [enginesDirectory, setEnginesDirectory] = useAtom(storedEnginesDirAtom);
+  const [puzzlesDirectory, setPuzzlesDirectory] = useAtom(storedPuzzlesDirAtom);
+  const filesDir = filesDirectory || documentDir;
+  const databasesDir = databasesDirectory || defaultDatabasesDir;
+  const enginesDir = enginesDirectory || defaultEnginesDir;
+  const puzzlesDir = puzzlesDirectory || defaultPuzzlesDir;
 
   const [moveMethod, setMoveMethod] = useAtom(moveMethodAtom);
   const [pieceAnimation, setPieceAnimation] = useAtom(pieceAnimationAtom);
@@ -186,8 +562,9 @@ export default function Page() {
   const [defaultPanelTab, setDefaultPanelTab] = useAtom(defaultPanelTabAtom);
   const [practiceAutoDifficulty, setPracticeAutoDifficulty] = useAtom(practiceAutoDifficultyAtom);
 
-  const settings: SettingItem[] = useMemo(
-    () => [
+  const settings: SettingItem[] = useMemo(() => {
+    const titleBarSetting = getTitleBarSetting(t, isNative, setIsNative);
+    return [
       // Board settings
       {
         id: "piece-dest",
@@ -221,64 +598,49 @@ export default function Page() {
         keywords: ["arrows", "variations", "alternative"],
         render: () => <SettingsSwitch atom={showVariationArrowsAtom} />,
       },
-      {
+      selectSetting({
         id: "move-notation",
         category: "board",
         title: t("Settings.MoveNotation"),
         description: t("Settings.MoveNotation.Desc"),
         keywords: ["notation", "letters", "symbols", "pieces"],
-        render: () => (
-          <Select
-            data={[
-              { label: t("Settings.MoveNotation.Letters"), value: "letters" },
-              { label: t("Settings.MoveNotation.Symbols"), value: "symbols" },
-              { label: "LAN (Large Algebraic Notation)", value: "lan" },
-            ]}
-            allowDeselect={false}
-            value={moveNotationType}
-            onChange={(val) => setMoveNotationType(val as "letters" | "symbols" | "lan")}
-          />
-        ),
-      },
-      {
+        data: [
+          { label: t("Settings.MoveNotation.Letters"), value: "letters" },
+          { label: t("Settings.MoveNotation.Symbols"), value: "symbols" },
+          { label: "LAN (Large Algebraic Notation)", value: "lan" },
+        ],
+        value: moveNotationType,
+        onChange: (val) => setMoveNotationType(val as "letters" | "symbols" | "lan"),
+      }),
+      selectSetting({
         id: "move-method",
         category: "board",
         title: t("Settings.MoveMethod"),
         description: t("Settings.MoveMethod.Desc"),
         keywords: ["drag", "click", "move", "pieces"],
-        render: () => (
-          <Select
-            data={[
-              { label: t("Settings.MoveMethod.Drag"), value: "drag" },
-              { label: t("Settings.MoveMethod.Click"), value: "select" },
-              { label: t("Settings.MoveMethod.Both"), value: "both" },
-            ]}
-            allowDeselect={false}
-            value={moveMethod}
-            onChange={(val) => setMoveMethod(val as "drag" | "select" | "both")}
-          />
-        ),
-      },
-      {
+        data: [
+          { label: t("Settings.MoveMethod.Drag"), value: "drag" },
+          { label: t("Settings.MoveMethod.Click"), value: "select" },
+          { label: t("Settings.MoveMethod.Both"), value: "both" },
+        ],
+        value: moveMethod,
+        onChange: (val) => setMoveMethod(val as "drag" | "select" | "both"),
+      }),
+      selectSetting({
         id: "piece-animation",
         category: "board",
         title: t("Settings.PieceAnimation"),
         description: t("Settings.PieceAnimation.Desc"),
         keywords: ["animation", "speed", "pieces", "move", "fast", "slow"],
-        render: () => (
-          <Select
-            data={[
-              { label: t("Settings.PieceAnimation.None"), value: "none" },
-              { label: t("Settings.PieceAnimation.Fast"), value: "fast" },
-              { label: t("Settings.PieceAnimation.Normal"), value: "normal" },
-              { label: t("Settings.PieceAnimation.Slow"), value: "slow" },
-            ]}
-            allowDeselect={false}
-            value={pieceAnimation}
-            onChange={(val) => setPieceAnimation(val as "none" | "fast" | "normal" | "slow")}
-          />
-        ),
-      },
+        data: [
+          { label: t("Settings.PieceAnimation.None"), value: "none" },
+          { label: t("Settings.PieceAnimation.Fast"), value: "fast" },
+          { label: t("Settings.PieceAnimation.Normal"), value: "normal" },
+          { label: t("Settings.PieceAnimation.Slow"), value: "slow" },
+        ],
+        value: pieceAnimation,
+        onChange: (val) => setPieceAnimation(val as "none" | "fast" | "normal" | "slow"),
+      }),
       {
         id: "snap-arrows",
         category: "board",
@@ -311,25 +673,20 @@ export default function Page() {
         keywords: ["promote", "queen", "pawn"],
         render: () => <SettingsSwitch atom={autoPromoteAtom} />,
       },
-      {
+      selectSetting({
         id: "coordinates",
         category: "board",
         title: t("Settings.Coordinates"),
         description: t("Settings.Coordinates.Desc"),
         keywords: ["coordinates", "a-h", "1-8"],
-        render: () => (
-          <Select
-            data={[
-              { label: t("Settings.Coordinates.None"), value: "no" },
-              { label: t("Settings.Coordinates.Edge"), value: "edge" },
-              { label: t("Settings.Coordinates.All"), value: "all" },
-            ]}
-            allowDeselect={false}
-            value={showCoordinates}
-            onChange={(val) => setShowCoordinates(val as "no" | "edge" | "all")}
-          />
-        ),
-      },
+        data: [
+          { label: t("Settings.Coordinates.None"), value: "no" },
+          { label: t("Settings.Coordinates.Edge"), value: "edge" },
+          { label: t("Settings.Coordinates.All"), value: "all" },
+        ],
+        value: showCoordinates,
+        onChange: (val) => setShowCoordinates(val as "no" | "edge" | "all"),
+      }),
       {
         id: "auto-save",
         category: "board",
@@ -362,47 +719,35 @@ export default function Page() {
         keywords: ["scroll", "moves", "wheel"],
         render: () => <SettingsSwitch atom={enableBoardScrollAtom} />,
       },
-      {
+      selectSetting({
         id: "material-display",
         category: "board",
         title: t("Settings.MaterialDisplay"),
         description: t("Settings.MaterialDisplay.Desc"),
         keywords: ["material", "captured", "pieces", "difference"],
-        render: () => (
-          <Select
-            data={[
-              { label: t("Settings.MaterialDisplay.Diff"), value: "diff" },
-              { label: t("Settings.MaterialDisplay.All"), value: "all" },
-              { label: t("Settings.MaterialDisplay.None"), value: "none" },
-            ]}
-            allowDeselect={false}
-            value={materialDisplay}
-            onChange={(val) => setMaterialDisplay(val as "diff" | "all" | "none")}
-          />
-        ),
-      },
-      {
+        data: [
+          { label: t("Settings.MaterialDisplay.Diff"), value: "diff" },
+          { label: t("Settings.MaterialDisplay.All"), value: "all" },
+          { label: t("Settings.MaterialDisplay.None"), value: "none" },
+        ],
+        value: materialDisplay,
+        onChange: (val) => setMaterialDisplay(val as "diff" | "all" | "none"),
+      }),
+      selectSetting({
         id: "default-panel-tab",
         category: "board",
         title: t("Settings.DefaultPanelTab"),
         description: t("Settings.DefaultPanelTab.Desc"),
         keywords: ["default", "panel", "tab", "open", "analysis", "database", "annotate", "info"],
-        render: () => (
-          <Select
-            data={[
-              { label: t("Board.Tabs.Analysis"), value: "analysis" },
-              { label: t("Board.Tabs.Database"), value: "database" },
-              { label: t("Board.Tabs.Annotate"), value: "annotate" },
-              { label: t("Board.Tabs.Info"), value: "info" },
-            ]}
-            allowDeselect={false}
-            value={defaultPanelTab}
-            onChange={(val) =>
-              setDefaultPanelTab(val as "analysis" | "database" | "annotate" | "info")
-            }
-          />
-        ),
-      },
+        data: [
+          { label: t("Board.Tabs.Analysis"), value: "analysis" },
+          { label: t("Board.Tabs.Database"), value: "database" },
+          { label: t("Board.Tabs.Annotate"), value: "annotate" },
+          { label: t("Board.Tabs.Info"), value: "info" },
+        ],
+        value: defaultPanelTab,
+        onChange: (val) => setDefaultPanelTab(val as "analysis" | "database" | "annotate" | "info"),
+      }),
       // Input settings
       {
         id: "text-input",
@@ -472,34 +817,7 @@ export default function Page() {
           />
         ),
       },
-      ...(import.meta.env.VITE_PLATFORM === "win32" || import.meta.env.VITE_PLATFORM === "linux"
-        ? [
-            {
-              id: "title-bar",
-              category: "appearance" as SettingCategory,
-              title: t("Settings.Appearance.TitleBar"),
-              description: t("Settings.Appearance.TitleBar.Desc"),
-              keywords: ["title", "bar", "native", "custom"],
-              render: () => (
-                <Select
-                  allowDeselect={false}
-                  data={[
-                    {
-                      value: "Native",
-                      label: t("Settings.Appearance.TitleBar.Native"),
-                    },
-                    {
-                      value: "Custom",
-                      label: t("Settings.Appearance.TitleBar.Custom"),
-                    },
-                  ]}
-                  value={isNative ? "Native" : "Custom"}
-                  onChange={(val) => setIsNative(val === "Native")}
-                />
-              ),
-            },
-          ]
-        : []),
+      ...(titleBarSetting ? [titleBarSetting] : []),
       {
         id: "font-size",
         category: "appearance",
@@ -553,27 +871,22 @@ export default function Page() {
         keywords: ["repertoire", "depth", "games", "min"],
         render: () => <RepertoireMinGamesSetting />,
       },
-      {
+      selectSetting({
         id: "repertoire-auto-difficulty",
         category: "repertoire",
         title: t("Settings.Repertoire.AutoDifficulty"),
         description: t("Settings.Repertoire.AutoDifficulty.Desc"),
         keywords: ["repertoire", "auto", "difficulty", "select", "anki"],
-        render: () => (
-          <Select
-            allowDeselect={false}
-            data={[
-              { label: t("Settings.Repertoire.AutoDifficulty.None"), value: "none" },
-              { label: t("Board.Practice.Again"), value: "1" },
-              { label: t("Board.Practice.Hard"), value: "2" },
-              { label: t("Board.Practice.Good"), value: "3" },
-              { label: t("Board.Practice.Easy"), value: "4" },
-            ]}
-            value={practiceAutoDifficulty}
-            onChange={(val) => setPracticeAutoDifficulty(val as "none" | "1" | "2" | "3" | "4")}
-          />
-        ),
-      },
+        data: [
+          { label: t("Settings.Repertoire.AutoDifficulty.None"), value: "none" },
+          { label: t("Board.Practice.Again"), value: "1" },
+          { label: t("Board.Practice.Hard"), value: "2" },
+          { label: t("Board.Practice.Good"), value: "3" },
+          { label: t("Board.Practice.Easy"), value: "4" },
+        ],
+        value: practiceAutoDifficulty,
+        onChange: (val) => setPracticeAutoDifficulty(val as "none" | "1" | "2" | "3" | "4"),
+      }),
       // Sound settings
       {
         id: "volume",
@@ -592,86 +905,38 @@ export default function Page() {
         render: () => <SoundSelect />,
       },
       // Directories settings
-      {
+      directorySetting({
         id: "files-directory",
-        category: "directories",
         title: t("Settings.Directories.Files"),
         description: t("Settings.Directories.Files.Desc"),
         keywords: ["files", "directory", "folder", "path"],
-        render: () => (
-          <FileInput
-            onClick={async () => {
-              const selected = await open({
-                multiple: false,
-                directory: true,
-              });
-              if (!selected || typeof selected !== "string") return;
-              setFilesDirectory(selected);
-            }}
-            filename={filesDirectory || null}
-          />
-        ),
-      },
-      {
+        directory: filesDir,
+        setDirectory: setFilesDirectory,
+      }),
+      directorySetting({
         id: "databases-directory",
-        category: "directories",
         title: t("Settings.Directories.Databases"),
         description: t("Settings.Directories.Databases.Desc"),
         keywords: ["databases", "directory", "folder", "path"],
-        render: () => (
-          <FileInput
-            onClick={async () => {
-              const selected = await open({
-                multiple: false,
-                directory: true,
-              });
-              if (!selected || typeof selected !== "string") return;
-              setDatabasesDirectory(selected);
-            }}
-            filename={databasesDirectory || null}
-          />
-        ),
-      },
-      {
+        directory: databasesDir,
+        setDirectory: setDatabasesDirectory,
+      }),
+      directorySetting({
         id: "engines-directory",
-        category: "directories",
         title: t("Settings.Directories.Engines"),
         description: t("Settings.Directories.Engines.Desc"),
         keywords: ["engines", "directory", "folder", "path"],
-        render: () => (
-          <FileInput
-            onClick={async () => {
-              const selected = await open({
-                multiple: false,
-                directory: true,
-              });
-              if (!selected || typeof selected !== "string") return;
-              setEnginesDirectory(selected);
-            }}
-            filename={enginesDirectory || null}
-          />
-        ),
-      },
-      {
+        directory: enginesDir,
+        setDirectory: setEnginesDirectory,
+      }),
+      directorySetting({
         id: "puzzles-directory",
-        category: "directories",
         title: t("Settings.Directories.Puzzles"),
         description: t("Settings.Directories.Puzzles.Desc"),
         keywords: ["puzzles", "directory", "folder", "path"],
-        render: () => (
-          <FileInput
-            onClick={async () => {
-              const selected = await open({
-                multiple: false,
-                directory: true,
-              });
-              if (!selected || typeof selected !== "string") return;
-              setPuzzlesDirectory(selected);
-            }}
-            filename={puzzlesDirectory || null}
-          />
-        ),
-      },
+        directory: puzzlesDir,
+        setDirectory: setPuzzlesDirectory,
+      }),
       // Privacy settings
       {
         id: "telemetry",
@@ -681,359 +946,66 @@ export default function Page() {
         keywords: ["telemetry", "privacy", "analytics", "tracking"],
         render: () => <TelemetrySwitch />,
       },
-    ],
-    [
-      t,
-      i18n,
-      moveNotationType,
-      moveMethod,
-      pieceAnimation,
-      setPieceAnimation,
-      isNative,
-      showCoordinates,
-      materialDisplay,
-      filesDirectory,
-      databasesDirectory,
-      enginesDirectory,
-      puzzlesDirectory,
-      setMoveNotationType,
-      setMoveMethod,
-      setIsNative,
-      setFilesDirectory,
-      setDatabasesDirectory,
-      setEnginesDirectory,
-      setPuzzlesDirectory,
-      setShowCoordinates,
-      setMaterialDisplay,
-      defaultPanelTab,
-      setDefaultPanelTab,
-      practiceAutoDifficulty,
-      setPracticeAutoDifficulty,
-    ],
-  );
+    ];
+  }, [
+    t,
+    i18n,
+    moveNotationType,
+    moveMethod,
+    pieceAnimation,
+    setPieceAnimation,
+    isNative,
+    showCoordinates,
+    materialDisplay,
+    filesDir,
+    databasesDir,
+    enginesDir,
+    puzzlesDir,
+    setMoveNotationType,
+    setMoveMethod,
+    setIsNative,
+    setFilesDirectory,
+    setDatabasesDirectory,
+    setEnginesDirectory,
+    setPuzzlesDirectory,
+    setShowCoordinates,
+    setMaterialDisplay,
+    defaultPanelTab,
+    setDefaultPanelTab,
+    practiceAutoDifficulty,
+    setPracticeAutoDifficulty,
+  ]);
 
+  return { settings, version };
+}
+
+export default function Page() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const { settings, version } = useSettings();
+  const categoryInfo = useCategoryInfo();
+  const filteredSettings = useMemo(
+    () => filterSettings(settings, searchQuery, categoryInfo),
+    [settings, searchQuery, categoryInfo],
+  );
   useHotkeys([["mod+f", () => searchInputRef.current?.focus()]]);
-
-  const categoryInfo: Record<
-    SettingCategory,
-    { title: string; description: string; icon: React.ReactNode }
-  > = useMemo(
-    () => ({
-      board: {
-        title: t("Settings.Board"),
-        description: t("Settings.Board.Desc"),
-        icon: <IconChess size="1rem" />,
-      },
-      inputs: {
-        title: t("Settings.Inputs"),
-        description: t("Settings.Inputs.Desc"),
-        icon: <IconMouse size="1rem" />,
-      },
-      anarchy: {
-        title: t("Settings.Anarchy"),
-        description: t("Settings.Anarchy.Desc"),
-        icon: <IconFlag size="1rem" />,
-      },
-      appearance: {
-        title: t("Settings.Appearance"),
-        description: t("Settings.Appearance.Desc"),
-        icon: <IconBrush size="1rem" />,
-      },
-      sound: {
-        title: t("Settings.Sound"),
-        description: t("Settings.Sound.Desc"),
-        icon: <IconVolume size="1rem" />,
-      },
-      keybinds: {
-        title: t("Settings.Keybinds"),
-        description: t("Settings.Keybinds.Desc"),
-        icon: <IconKeyboard size="1rem" />,
-      },
-      directories: {
-        title: t("Settings.Directories"),
-        description: t("Settings.Directories.Desc"),
-        icon: <IconFolder size="1rem" />,
-      },
-      repertoire: {
-        title: t("Settings.Repertoire"),
-        description: t("Settings.Repertoire.Desc"),
-        icon: <IconBook size="1rem" />,
-      },
-      privacy: {
-        title: t("Settings.Privacy"),
-        description: t("Settings.Privacy.Desc"),
-        icon: <IconShield size="1rem" />,
-      },
-    }),
-    [t],
-  );
-
-  const filteredSettings = useMemo(() => {
-    if (!searchQuery.trim()) return null;
-    const query = searchQuery.toLowerCase();
-    return settings.filter(
-      (setting) =>
-        setting.title.toLowerCase().includes(query) ||
-        setting.description.toLowerCase().includes(query) ||
-        categoryInfo[setting.category].title.toLowerCase().includes(query) ||
-        setting.id.toLowerCase().includes(query) ||
-        setting.keywords?.some((kw) => kw.toLowerCase().includes(query)),
-    );
-  }, [searchQuery, settings, categoryInfo]);
-
-  const renderSearchResults = () => {
-    if (!filteredSettings) return null;
-
-    if (filteredSettings.length === 0) {
-      return (
-        <Card withBorder p="lg" className={classes.card} w="100%">
-          <Text c="dimmed" ta="center">
-            No settings found for "{searchQuery}"
-          </Text>
-        </Card>
-      );
-    }
-
-    // Group filtered settings by category
-    const groupedSettings = filteredSettings.reduce(
-      (acc, setting) => {
-        if (!acc[setting.category]) {
-          acc[setting.category] = [];
-        }
-        acc[setting.category].push(setting);
-        return acc;
-      },
-      {} as Record<SettingCategory, SettingItem[]>,
-    );
-
-    return (
-      <Card withBorder p="lg" className={classes.card} w="100%">
-        {Object.entries(groupedSettings).map(([category, categorySettings]) => (
-          <div key={category}>
-            <Group gap="xs" mt="md" mb="xs">
-              {categoryInfo[category as SettingCategory].icon}
-              <Text fw={500} size="sm" c="dimmed">
-                {categoryInfo[category as SettingCategory].title}
-              </Text>
-            </Group>
-            {categorySettings.map((setting) => (
-              <SettingRow key={setting.id} title={setting.title} description={setting.description}>
-                {setting.render()}
-              </SettingRow>
-            ))}
-          </div>
-        ))}
-      </Card>
-    );
-  };
-
-  const renderCategorySettings = (category: SettingCategory) => {
-    const categorySettings = settings.filter((s) => s.category === category);
-    return categorySettings.map((setting) => (
-      <SettingRow key={setting.id} title={setting.title} description={setting.description}>
-        {setting.render()}
-      </SettingRow>
-    ));
-  };
 
   return (
     <Stack h="100%" gap={0}>
-      <Group px="md" pt="md" pb="sm">
-        <TextInput
-          ref={searchInputRef}
-          placeholder={t("Common.Search")}
-          leftSection={<IconSearch size="1rem" />}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key === "f" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-            }
-            if (e.key === "Escape") {
-              setSearchQuery("");
-              searchInputRef.current?.blur();
-            }
-          }}
-          style={{ flex: 1, maxWidth: 400 }}
-        />
-      </Group>
+      <SearchBox searchQuery={searchQuery} onSearch={setSearchQuery} inputRef={searchInputRef} />
       {filteredSettings ? (
         <ScrollArea flex={1} px="md">
-          {renderSearchResults()}
+          <SearchResults
+            filteredSettings={filteredSettings}
+            searchQuery={searchQuery}
+            categoryInfo={categoryInfo}
+          />
           <Text size="xs" c="dimmed" ta="right" py="md">
             En Croissant v{version}
           </Text>
         </ScrollArea>
       ) : (
-        <Tabs
-          defaultValue="board"
-          orientation="vertical"
-          flex={1}
-          style={{ overflow: "hidden" }}
-          styles={{
-            tabLabel: {
-              textAlign: "left",
-            },
-          }}
-        >
-          <Tabs.List h="100%">
-            <Tabs.Tab value="board" leftSection={<IconChess size="1rem" />}>
-              {t("Settings.Board")}
-            </Tabs.Tab>
-            <Tabs.Tab value="inputs" leftSection={<IconMouse size="1rem" />}>
-              {t("Settings.Inputs")}
-            </Tabs.Tab>
-            <Tabs.Tab value="anarchy" leftSection={<IconFlag size="1rem" />}>
-              {t("Settings.Anarchy")}
-            </Tabs.Tab>
-            <Tabs.Tab value="appearance" leftSection={<IconBrush size="1rem" />}>
-              {t("Settings.Appearance")}
-            </Tabs.Tab>
-            <Tabs.Tab value="sound" leftSection={<IconVolume size="1rem" />}>
-              {t("Settings.Sound")}
-            </Tabs.Tab>
-            <Tabs.Tab value="keybinds" leftSection={<IconKeyboard size="1rem" />}>
-              {t("Settings.Keybinds")}
-            </Tabs.Tab>
-            <Tabs.Tab value="directories" leftSection={<IconFolder size="1rem" />}>
-              {t("Settings.Directories")}
-            </Tabs.Tab>
-            <Tabs.Tab value="repertoire" leftSection={<IconBook size="1rem" />}>
-              {t("Settings.Repertoire")}
-            </Tabs.Tab>
-            <Tabs.Tab value="privacy" leftSection={<IconShield size="1rem" />}>
-              {t("Settings.Privacy")}
-            </Tabs.Tab>
-          </Tabs.List>
-          <Stack flex={1} px="md">
-            <ScrollArea>
-              <Card withBorder p="lg" className={classes.card} w="100%">
-                <Tabs.Panel value="board">
-                  <Text size="lg" fw={500} className={classes.title}>
-                    {t("Settings.Board")}
-                  </Text>
-                  <Text size="xs" c="dimmed" mt={3} mb="lg">
-                    {t("Settings.Board.Desc")}
-                  </Text>
-                  {renderCategorySettings("board")}
-                </Tabs.Panel>
-
-                <Tabs.Panel value="inputs">
-                  <Text size="lg" fw={500} className={classes.title}>
-                    {t("Settings.Inputs")}
-                  </Text>
-                  <Text size="xs" c="dimmed" mt={3} mb="lg">
-                    {t("Settings.Inputs.Desc")}
-                  </Text>
-                  {renderCategorySettings("inputs")}
-                </Tabs.Panel>
-
-                <Tabs.Panel value="anarchy">
-                  <Text size="lg" fw={500} className={classes.title}>
-                    {t("Settings.Anarchy")}
-                  </Text>
-                  <Text size="xs" c="dimmed" mt={3} mb="lg">
-                    {t("Settings.Anarchy.Desc")}
-                  </Text>
-                  {renderCategorySettings("anarchy")}
-                </Tabs.Panel>
-
-                <Tabs.Panel value="appearance">
-                  <Text size="lg" fw={500} className={classes.title}>
-                    {t("Settings.Appearance")}
-                  </Text>
-                  <Text size="xs" c="dimmed" mt={3} mb="lg">
-                    {t("Settings.Appearance.Desc")}
-                  </Text>
-                  {renderCategorySettings("appearance")}
-                </Tabs.Panel>
-
-                <Tabs.Panel value="sound">
-                  <Text size="lg" fw={500} className={classes.title}>
-                    {t("Settings.Sound")}
-                  </Text>
-                  <Text size="xs" c="dimmed" mt={3} mb="lg">
-                    {t("Settings.Sound.Desc")}
-                  </Text>
-                  {renderCategorySettings("sound")}
-                </Tabs.Panel>
-
-                <Tabs.Panel value="keybinds">
-                  <Group>
-                    <Text size="lg" fw={500} className={classes.title}>
-                      {t("Settings.Keybinds")}
-                    </Text>
-                    <Tooltip label={t("Common.Reset")}>
-                      <ActionIcon onClick={() => setKeyMap(RESET)}>
-                        <IconReload size="1rem" />
-                      </ActionIcon>
-                    </Tooltip>
-                  </Group>
-                  <Text size="xs" c="dimmed" mt={3} mb="lg">
-                    {t("Settings.Keybinds.Desc")}
-                  </Text>
-                  <Table>
-                    <Table.Thead>
-                      <Table.Tr>
-                        <Table.Th>{t("Common.Description")}</Table.Th>
-                        <Table.Th>{t("Settings.Key")}</Table.Th>
-                      </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                      {Object.entries(keyMap).map(([action, keybind]) => {
-                        return (
-                          <Table.Tr key={action}>
-                            <Table.Td>
-                              {t(`Settings.Keybinds.Actions.${action}`, {
-                                defaultValue: keybind.name,
-                              })}
-                            </Table.Td>
-                            <Table.Td>
-                              <KeybindInput action={action} keybind={keybind} />
-                            </Table.Td>
-                          </Table.Tr>
-                        );
-                      })}
-                    </Table.Tbody>
-                  </Table>
-                </Tabs.Panel>
-
-                <Tabs.Panel value="directories">
-                  <Text size="lg" fw={500} className={classes.title}>
-                    {t("Settings.Directories")}
-                  </Text>
-                  <Text size="xs" c="dimmed" mt={3} mb="lg">
-                    {t("Settings.Directories.Desc")}
-                  </Text>
-                  {renderCategorySettings("directories")}
-                </Tabs.Panel>
-
-                <Tabs.Panel value="repertoire">
-                  <Text size="lg" fw={500} className={classes.title}>
-                    {t("Settings.Repertoire")}
-                  </Text>
-                  <Text size="xs" c="dimmed" mt={3} mb="lg">
-                    {t("Settings.Repertoire.Desc")}
-                  </Text>
-                  {renderCategorySettings("repertoire")}
-                </Tabs.Panel>
-
-                <Tabs.Panel value="privacy">
-                  <Text size="lg" fw={500} className={classes.title}>
-                    {t("Settings.Privacy")}
-                  </Text>
-                  <Text size="xs" c="dimmed" mt={3} mb="lg">
-                    {t("Settings.Privacy.Desc")}
-                  </Text>
-                  {renderCategorySettings("privacy")}
-                </Tabs.Panel>
-              </Card>
-            </ScrollArea>
-            <Text size="xs" c="dimmed" ta="right">
-              En Croissant v{version}
-            </Text>
-          </Stack>
-        </Tabs>
+        <SettingsTabs settings={settings} categoryInfo={categoryInfo} version={version} />
       )}
     </Stack>
   );
