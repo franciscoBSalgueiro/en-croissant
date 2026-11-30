@@ -1,4 +1,3 @@
-import type { Color } from "@lichess-org/chessground/types";
 import { notifications } from "@mantine/notifications";
 import { IconX } from "@tabler/icons-react";
 import { resolve } from "@tauri-apps/api/path";
@@ -358,22 +357,6 @@ export async function getMasterGames(
   });
   if (!res.ok) {
     throw new Error(`Failed to fetch master games: ${res.status} ${res.statusText}`);
-  }
-  return await res.json();
-}
-
-export async function getPlayerGames(fen: string, player: string, color: Color, token?: string) {
-  const res = await fetch(`${explorerURL}/player?fen=${fen}&player=${player}&color=${color}`, {
-    headers: apiHeaders(
-      token
-        ? {
-            Authorization: `Bearer ${token}`,
-          }
-        : undefined,
-    ),
-  });
-  if (!res.ok) {
-    throw new Error(`Failed to fetch player games: ${res.status} ${res.statusText}`);
   }
   return await res.json();
 }
