@@ -25,6 +25,7 @@ import { keyMapAtom } from "@/state/keybinds";
 import { parsePGN } from "@/utils/chess";
 import { formatNumber } from "@/utils/format";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
+import { getGameName } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import FenSearch from "./FenSearch";
 import FileInfo from "./FileInfo";
@@ -54,7 +55,12 @@ function InfoPanel({ addGame }: { addGame?: () => void }) {
       {currentTab?.gameOrigin.kind === "database" && (
         <DatabaseInfo path={currentTab.gameOrigin.database} id={currentTab.gameOrigin.gameId} />
       )}
-      <GameSelectorAccordion games={games} setGames={setGames} addGame={addGame} />
+      <GameSelectorAccordion
+        games={games}
+        setGames={setGames}
+        currentName={games.get(gameNumber) || getGameName(headers)}
+        addGame={addGame}
+      />
       <ScrollArea pb="sm">
         <FileInfo setGames={setGames} />
         <Stack px="sm" gap="xs">
@@ -130,10 +136,12 @@ function DatabaseInfo({ path, id: _id }: { path: string; id: number }) {
 function GameSelectorAccordion({
   games,
   setGames,
+  currentName,
   addGame,
 }: {
   games: Map<number, string>;
   setGames: React.Dispatch<React.SetStateAction<Map<number, string>>>;
+  currentName: string;
   addGame?: () => void;
 }) {
   const store = use(TreeStateContext)!;
@@ -147,7 +155,6 @@ function GameSelectorAccordion({
 
   const tabFile = getTabFile(currentTab);
   const gameNumber = getTabGameNumber(currentTab);
-  const currentName = games.get(gameNumber) || "Untitled";
 
   const keyMap = useAtomValue(keyMapAtom);
   const { t } = useTranslation();
