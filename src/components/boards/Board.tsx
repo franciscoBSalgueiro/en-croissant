@@ -434,20 +434,6 @@ function Board({
             }}
             gap="sm"
           >
-            {showComments &&
-              currentNode.annotations.length > 0 &&
-              currentNode.move &&
-              square !== undefined && (
-                <Box pl="2.5rem" w="100%" h="100%" pos="absolute">
-                  <Box pos="relative" w="100%" h="100%">
-                    <AnnotationHint
-                      orientation={orientation}
-                      square={square}
-                      annotation={currentNode.annotations[0]}
-                    />
-                  </Box>
-                </Box>
-              )}
             <Box
               h="100%"
               style={{
@@ -603,6 +589,16 @@ function Board({
                   },
                 }}
               />
+              {showComments &&
+                currentNode.annotations.length > 0 &&
+                currentNode.move &&
+                square !== undefined && (
+                  <AnnotationHint
+                    orientation={orientation}
+                    square={square}
+                    annotation={currentNode.annotations[0]}
+                  />
+                )}
             </Box>
           </Group>
           <BoardBar

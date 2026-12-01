@@ -20,6 +20,7 @@ export default function AnnotationHint({
     <Box
       style={{
         position: "absolute",
+        pointerEvents: "none",
         width: "12.5%",
         height: "12.5%",
         left: `${(file - 1) * 12.5}%`,
