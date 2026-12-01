@@ -532,40 +532,14 @@ function SettingsTabs({
   );
 }
 
-function useSettings(): { settings: SettingItem[]; version: string } {
-  const { t, i18n } = useTranslation();
-  const {
-    dirs: {
-      documentDir,
-      databasesDir: defaultDatabasesDir,
-      enginesDir: defaultEnginesDir,
-      puzzlesDir: defaultPuzzlesDir,
-    },
-    version,
-  } = useLoaderData({ from: "/settings" });
-
-  const [isNative, setIsNative] = useAtom(nativeBarAtom);
-  const [filesDirectory, setFilesDirectory] = useAtom(storedDocumentDirAtom);
-  const [databasesDirectory, setDatabasesDirectory] = useAtom(storedDatabasesDirAtom);
-  const [enginesDirectory, setEnginesDirectory] = useAtom(storedEnginesDirAtom);
-  const [puzzlesDirectory, setPuzzlesDirectory] = useAtom(storedPuzzlesDirAtom);
-  const filesDir = filesDirectory || documentDir;
-  const databasesDir = databasesDirectory || defaultDatabasesDir;
-  const enginesDir = enginesDirectory || defaultEnginesDir;
-  const puzzlesDir = puzzlesDirectory || defaultPuzzlesDir;
-
+function useBoardMoveSettings(): SettingItem[] {
+  const { t } = useTranslation();
   const [moveMethod, setMoveMethod] = useAtom(moveMethodAtom);
   const [pieceAnimation, setPieceAnimation] = useAtom(pieceAnimationAtom);
   const [moveNotationType, setMoveNotationType] = useAtom(moveNotationTypeAtom);
-  const [showCoordinates, setShowCoordinates] = useAtom(showCoordinatesAtom);
-  const [materialDisplay, setMaterialDisplay] = useAtom(materialDisplayAtom);
-  const [defaultPanelTab, setDefaultPanelTab] = useAtom(defaultPanelTabAtom);
-  const [practiceAutoDifficulty, setPracticeAutoDifficulty] = useAtom(practiceAutoDifficultyAtom);
 
-  const settings: SettingItem[] = useMemo(() => {
-    const titleBarSetting = getTitleBarSetting(t, isNative, setIsNative);
-    return [
-      // Board settings
+  return useMemo(
+    () => [
       {
         id: "piece-dest",
         category: "board",
@@ -673,6 +647,26 @@ function useSettings(): { settings: SettingItem[]; version: string } {
         keywords: ["promote", "queen", "pawn"],
         render: () => <SettingsSwitch atom={autoPromoteAtom} />,
       },
+    ],
+    [
+      t,
+      moveMethod,
+      setMoveMethod,
+      pieceAnimation,
+      setPieceAnimation,
+      moveNotationType,
+      setMoveNotationType,
+    ],
+  );
+}
+
+function useBoardDisplaySettings(): SettingItem[] {
+  const { t } = useTranslation();
+  const [showCoordinates, setShowCoordinates] = useAtom(showCoordinatesAtom);
+  const [materialDisplay, setMaterialDisplay] = useAtom(materialDisplayAtom);
+  const [defaultPanelTab, setDefaultPanelTab] = useAtom(defaultPanelTabAtom);
+  return useMemo(
+    () => [
       selectSetting({
         id: "coordinates",
         category: "board",
@@ -748,7 +742,23 @@ function useSettings(): { settings: SettingItem[]; version: string } {
         value: defaultPanelTab,
         onChange: (val) => setDefaultPanelTab(val as "analysis" | "database" | "annotate" | "info"),
       }),
-      // Input settings
+    ],
+    [
+      t,
+      showCoordinates,
+      setShowCoordinates,
+      materialDisplay,
+      setMaterialDisplay,
+      defaultPanelTab,
+      setDefaultPanelTab,
+    ],
+  );
+}
+
+function useInputSettings(): SettingItem[] {
+  const { t } = useTranslation();
+  return useMemo(
+    () => [
       {
         id: "text-input",
         category: "inputs",
@@ -774,7 +784,17 @@ function useSettings(): { settings: SettingItem[]; version: string } {
         keywords: ["en passant", "forced", "croissant"],
         render: () => <SettingsSwitch atom={forcedEnPassantAtom} />,
       },
-      // Appearance settings
+    ],
+    [t],
+  );
+}
+
+function useAppearanceSettings(): SettingItem[] {
+  const { t, i18n } = useTranslation();
+  const [isNative, setIsNative] = useAtom(nativeBarAtom);
+  return useMemo(() => {
+    const titleBarSetting = getTitleBarSetting(t, isNative, setIsNative);
+    return [
       {
         id: "theme",
         category: "appearance",
@@ -862,7 +882,15 @@ function useSettings(): { settings: SettingItem[]; version: string } {
           </div>
         ),
       },
-      // Repertoire settings
+    ];
+  }, [t, i18n, isNative, setIsNative]);
+}
+
+function useRepertoireAndSoundSettings(): SettingItem[] {
+  const { t } = useTranslation();
+  const [practiceAutoDifficulty, setPracticeAutoDifficulty] = useAtom(practiceAutoDifficultyAtom);
+  return useMemo(
+    () => [
       {
         id: "repertoire-depth",
         category: "repertoire",
@@ -904,7 +932,24 @@ function useSettings(): { settings: SettingItem[]; version: string } {
         keywords: ["sound", "collection", "audio", "effects"],
         render: () => <SoundSelect />,
       },
-      // Directories settings
+    ],
+    [t, practiceAutoDifficulty, setPracticeAutoDifficulty],
+  );
+}
+
+function useDirectorySettings(): SettingItem[] {
+  const { t } = useTranslation();
+  const { dirs } = useLoaderData({ from: "/settings" });
+  const [filesDirectory, setFilesDirectory] = useAtom(storedDocumentDirAtom);
+  const [databasesDirectory, setDatabasesDirectory] = useAtom(storedDatabasesDirAtom);
+  const [enginesDirectory, setEnginesDirectory] = useAtom(storedEnginesDirAtom);
+  const [puzzlesDirectory, setPuzzlesDirectory] = useAtom(storedPuzzlesDirAtom);
+  const filesDir = filesDirectory || dirs.documentDir;
+  const databasesDir = databasesDirectory || dirs.databasesDir;
+  const enginesDir = enginesDirectory || dirs.enginesDir;
+  const puzzlesDir = puzzlesDirectory || dirs.puzzlesDir;
+  return useMemo(
+    () => [
       directorySetting({
         id: "files-directory",
         title: t("Settings.Directories.Files"),
@@ -937,7 +982,38 @@ function useSettings(): { settings: SettingItem[]; version: string } {
         directory: puzzlesDir,
         setDirectory: setPuzzlesDirectory,
       }),
-      // Privacy settings
+    ],
+    [
+      t,
+      filesDir,
+      databasesDir,
+      enginesDir,
+      puzzlesDir,
+      setFilesDirectory,
+      setDatabasesDirectory,
+      setEnginesDirectory,
+      setPuzzlesDirectory,
+    ],
+  );
+}
+
+function useSettings(): { settings: SettingItem[]; version: string } {
+  const { t } = useTranslation();
+  const { version } = useLoaderData({ from: "/settings" });
+  const moves = useBoardMoveSettings();
+  const display = useBoardDisplaySettings();
+  const inputs = useInputSettings();
+  const appearance = useAppearanceSettings();
+  const repertoireAndSound = useRepertoireAndSoundSettings();
+  const directories = useDirectorySettings();
+  const settings = useMemo<SettingItem[]>(
+    () => [
+      ...moves,
+      ...display,
+      ...inputs,
+      ...appearance,
+      ...repertoireAndSound,
+      ...directories,
       {
         id: "telemetry",
         category: "privacy",
@@ -946,35 +1022,9 @@ function useSettings(): { settings: SettingItem[]; version: string } {
         keywords: ["telemetry", "privacy", "analytics", "tracking"],
         render: () => <TelemetrySwitch />,
       },
-    ];
-  }, [
-    t,
-    i18n,
-    moveNotationType,
-    moveMethod,
-    pieceAnimation,
-    setPieceAnimation,
-    isNative,
-    showCoordinates,
-    materialDisplay,
-    filesDir,
-    databasesDir,
-    enginesDir,
-    puzzlesDir,
-    setMoveNotationType,
-    setMoveMethod,
-    setIsNative,
-    setFilesDirectory,
-    setDatabasesDirectory,
-    setEnginesDirectory,
-    setPuzzlesDirectory,
-    setShowCoordinates,
-    setMaterialDisplay,
-    defaultPanelTab,
-    setDefaultPanelTab,
-    practiceAutoDifficulty,
-    setPracticeAutoDifficulty,
-  ]);
+    ],
+    [t, moves, display, inputs, appearance, repertoireAndSound, directories],
+  );
 
   return { settings, version };
 }
