@@ -121,9 +121,9 @@ export async function createTab({
                 ...headers,
                 other: { ...tree.headers.other, ...headers.other },
             };
-            if (position) {
-                tree.position = position;
-            }
+        }
+        if (position !== undefined) {
+            tree.position = position;
         }
         sessionStorage.setItem(id, JSON.stringify({ version: 0, state: tree }));
     }
@@ -149,7 +149,10 @@ export async function createTab({
 export async function isInTempDir(filePath: string): Promise<boolean> {
     const tmp = await tempDir();
     const normalize = (p: string) => p.replace(/[\\/]+/g, "/").toLowerCase();
-    return normalize(filePath).startsWith(normalize(tmp));
+    const directory = normalize(tmp);
+    const path = normalize(filePath);
+    const directoryPrefix = directory.endsWith("/") ? directory : `${directory}/`;
+    return path === directory || path.startsWith(directoryPrefix);
 }
 
 export async function saveToFile({
@@ -192,7 +195,7 @@ export async function saveToFile({
         filePath = fileOrigin.file.path;
     } else {
         const headers = store.getState().headers;
-        const suggestedName = getDefaultGameFilename(headers) || "Game";
+        const suggestedName = getDefaultGameFilename(headers);
         const defaultPath = await resolve(dir, `${suggestedName}.pgn`);
         const userChoice = await save({
             defaultPath,
