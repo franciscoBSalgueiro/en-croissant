@@ -1,35 +1,10 @@
-import {
-  Accordion,
-  ActionIcon,
-  Box,
-  Code,
-  Collapse,
-  Group,
-  Progress,
-  Skeleton,
-  Stack,
-  Table,
-  Text,
-  Tooltip,
-  useMantineTheme,
-} from "@mantine/core";
+import type { DraggableProvidedDragHandleProps } from "@hello-pangea/dnd";
+import { Accordion, Box, Code, Collapse, Group, Progress, Stack, Text, Tooltip } from "@mantine/core";
+import { useMantineTheme } from "@mantine/core";
 import { useToggle } from "@mantine/hooks";
-import {
-  IconGripVertical,
-  IconPinned,
-  IconPinnedOff,
-  IconPlayerPause,
-  IconPlayerPlay,
-  IconSettings,
-  IconTargetArrow,
-} from "@tabler/icons-react";
-import { parseUci } from "chessops";
-import { INITIAL_FEN, makeFen } from "chessops/fen";
-import equal from "fast-deep-equal";
 import { useAtom, useAtomValue } from "jotai";
-import { memo, startTransition, useCallback, useDeferredValue, useEffect, useMemo } from "react";
+import { memo, startTransition, useDeferredValue, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { match } from "ts-pattern";
 import type { BestMoves } from "@/bindings";
 import {
   activeTabAtom,
@@ -37,17 +12,17 @@ import {
   currentThreatAtom,
   engineMovesFamily,
   engineProgressFamily,
-  enginesAtom,
-  tabEngineSettingsFamily,
 } from "@/state/atoms";
-import { chessopsError, positionFromFen, swapMove } from "@/utils/chessops";
 import type { Engine } from "@/utils/engines";
 import { formatNodes } from "@/utils/format";
 import { formatScore } from "@/utils/score";
 import { arrowColors } from "../../boards/evalArrows";
-import AnalysisRow from "./AnalysisRow";
 import classes from "./BestMoves.module.css";
-import EngineSettingsForm, { type Settings } from "./EngineSettingsForm";
+import EngineSettingsForm from "./EngineSettingsForm";
+import { BestMovesTable } from "./BestMovesTable";
+import { BestMovesActions, engineColor, PlayPauseButton } from "./BestMovesToolbar";
+import { useEngineSettings } from "./useEngineSettings";
+import { usePositionAnalysis } from "./usePositionAnalysis";
 
 interface BestMovesProps {
   id: number;
@@ -55,7 +30,7 @@ interface BestMovesProps {
   fen: string;
   moves: string[];
   halfMoves: number;
-  dragHandleProps: any;
+  dragHandleProps?: DraggableProvidedDragHandleProps | null;
   orientation: "white" | "black";
 }
 
@@ -68,106 +43,37 @@ function BestMovesComponent({
   dragHandleProps,
   orientation,
 }: BestMovesProps) {
-  const { t } = useTranslation();
-
   const activeTab = useAtomValue(activeTabAtom);
   const ev = useAtomValue(engineMovesFamily({ engine: engine.id, tab: activeTab! }));
   const progress = useAtomValue(engineProgressFamily({ engine: engine.id, tab: activeTab! }));
-  const [, setEngines] = useAtom(enginesAtom);
-  const [settings, setSettings2] = useAtom(
-    tabEngineSettingsFamily({
-      engineId: engine.id,
-      defaultSettings: engine.settings ?? undefined,
-      defaultGo: engine.go ?? undefined,
-      tab: activeTab!,
-    }),
-  );
-
-  useEffect(() => {
-    if (settings.synced) {
-      setSettings2((prev) => ({
-        ...prev,
-        go: engine.go || prev.go,
-        settings: engine.settings || prev.settings,
-      }));
-    }
-  }, [engine.settings, engine.go, settings.synced, setSettings2]);
-
-  const setSettings = useCallback(
-    (fn: (prev: Settings) => Settings) => {
-      const newSettings = fn(settings);
-      setSettings2(newSettings);
-      if (newSettings.synced) {
-        setEngines(async (prev) =>
-          (await prev).map((o) =>
-            o.id === engine.id ? { ...o, settings: newSettings.settings, go: newSettings.go } : o,
-          ),
-        );
-      }
-    },
-    [engine, settings, setSettings2, setEngines],
-  );
+  const { settings, setSettings } = useEngineSettings(engine);
 
   const [settingsOn, toggleSettingsOn] = useToggle();
   const [threat, setThreat] = useAtom(currentThreatAtom);
   const [detachedEngineId, setDetachedEngineId] = useAtom(currentDetachedEngineAtom);
   const isDetached = detachedEngineId === engine.id;
   const theme = useMantineTheme();
+  const color = engineColor(id, arrowColors, theme.primaryColor);
 
-  const [pos, error] = positionFromFen(fen);
-  if (pos) {
-    for (const uci of moves) {
-      const move = parseUci(uci);
-      if (!move) {
-        console.log("Invalid move", uci);
-        break;
-      }
-      pos.play(move);
-    }
-  }
-
-  const isGameOver = pos?.isEnd() ?? false;
-  const isCheck = pos?.isCheck() ?? false;
-  const effectiveThreat = threat && !isCheck;
-  const finalFen = useMemo(() => (pos ? makeFen(pos.toSetup()) : null), [pos]);
-
-  const { searchingFen, searchingMoves } = useMemo(
-    () =>
-      match(effectiveThreat)
-        .with(true, () => ({
-          searchingFen: swapMove(finalFen || INITIAL_FEN),
-          searchingMoves: [],
-        }))
-        .with(false, () => ({
-          searchingFen: fen,
-          searchingMoves: moves,
-        }))
-        .exhaustive(),
-    [fen, moves, effectiveThreat, finalFen],
-  );
+  const analysis = usePositionAnalysis(fen, moves, threat);
+  const { isGameOver, effectiveThreat, finalFen } = analysis;
 
   const engineVariations = useDeferredValue(
     useMemo(
-      () => ev.get(`${searchingFen}:${searchingMoves.join(",")}`),
-      [ev, searchingFen, searchingMoves],
+      () => ev.get(`${analysis.searchingFen}:${analysis.searchingMoves.join(",")}`),
+      [ev, analysis.searchingFen, analysis.searchingMoves],
     ),
   );
 
   return (
     <>
-      <Box style={{ display: "flex" }}>
+      <Box className={classes.row}>
         <Stack gap={0} py="1rem">
-          <ActionIcon
-            size="md"
-            variant={settings.enabled ? "filled" : "transparent"}
-            color={id < 4 ? arrowColors[id].strong : theme.primaryColor}
-            onClick={() => {
-              setSettings((prev) => ({ ...prev, enabled: !prev.enabled }));
-            }}
-            ml={12}
-          >
-            {settings.enabled ? <IconPlayerPause size="1rem" /> : <IconPlayerPlay size="1rem" />}
-          </ActionIcon>
+          <PlayPauseButton
+            color={color}
+            enabled={settings.enabled}
+            onToggle={() => setSettings((prev) => ({ ...prev, enabled: !prev.enabled }))}
+          />
         </Stack>
         <Accordion.Control>
           <EngineTop
@@ -176,60 +82,27 @@ function BestMovesComponent({
             isGameOver={isGameOver}
             enabled={settings.enabled}
             progress={progress}
-            error={error}
+            error={analysis.error}
           />
         </Accordion.Control>
-        <ActionIcon.Group>
-          <Tooltip label="Check the opponent's threat">
-            <ActionIcon
-              size="lg"
-              onClick={() => setThreat(!threat)}
-              disabled={!settings.enabled}
-              variant="transparent"
-              mt="auto"
-              mb="auto"
-            >
-              <IconTargetArrow color={threat ? "red" : undefined} size="1rem" />
-            </ActionIcon>
-          </Tooltip>
-          <Tooltip label={isDetached ? "Unpin from notation" : "Pin above notation"}>
-            <ActionIcon
-              size="lg"
-              onClick={() =>
-                startTransition(() => {
-                  setDetachedEngineId(isDetached ? null : engine.id);
-                })
-              }
-              variant={isDetached ? "light" : "transparent"}
-              mt="auto"
-              mb="auto"
-            >
-              {isDetached ? <IconPinnedOff size="1rem" /> : <IconPinned size="1rem" />}
-            </ActionIcon>
-          </Tooltip>
-          <ActionIcon size="lg" onClick={() => toggleSettingsOn()} mt="auto" mb="auto">
-            <IconSettings size="1rem" />
-          </ActionIcon>
-          <ActionIcon
-            size="lg"
-            mr={8}
-            mt="auto"
-            mb="auto"
-            style={{
-              cursor: "grab",
-            }}
-            {...dragHandleProps}
-          >
-            <IconGripVertical size="1rem" />
-          </ActionIcon>
-        </ActionIcon.Group>
+        <BestMovesActions
+          threat={threat}
+          isDetached={isDetached}
+          onToggleThreat={() => setThreat(!threat)}
+          onToggleDetached={() =>
+            startTransition(() => setDetachedEngineId(isDetached ? null : engine.id))
+          }
+          onToggleSettings={toggleSettingsOn}
+          dragHandleProps={dragHandleProps}
+        />
       </Box>
+
       <Collapse expanded={settingsOn} px={30} pb={15}>
         <EngineSettingsForm
           engine={engine}
           settings={settings}
           setSettings={setSettings}
-          color={id < 4 ? arrowColors[id].strong : theme.primaryColor}
+          color={color}
           remote={engine.type !== "local"}
         />
       </Collapse>
@@ -239,83 +112,30 @@ function BestMovesComponent({
         animated={progress < 100 && settings.enabled && !isGameOver}
         size="xs"
         striped={progress < 100 && !settings.enabled}
-        color={id < 4 ? arrowColors[id].strong : theme.primaryColor}
+        color={color}
       />
       <Accordion.Panel pos="relative">
-        <Table>
-          <Table.Tbody>
-            {error && (
-              <Table.Tr>
-                <Table.Td>
-                  <Text ta="center" my="lg">
-                    Invalid position: {chessopsError(error)}
-                  </Text>
-                </Table.Td>
-              </Table.Tr>
-            )}
-            {isGameOver && (
-              <Table.Tr>
-                <Table.Td>
-                  <Text ta="center" my="lg">
-                    Game is over
-                  </Text>
-                </Table.Td>
-              </Table.Tr>
-            )}
-            {engineVariations && engineVariations.length === 0 && !isGameOver && (
-              <Table.Tr>
-                <Table.Td>
-                  <Text ta="center" my="lg">
-                    No analysis available
-                  </Text>
-                </Table.Td>
-              </Table.Tr>
-            )}
-            {!isGameOver &&
-              !error &&
-              !engineVariations &&
-              (settings.enabled ? (
-                [...Array(settings.settings.find((s) => s.name === "MultiPV")?.value ?? 1)].map(
-                  (_, i) => (
-                    <Table.Tr key={i}>
-                      <Table.Td>
-                        <Skeleton height={35} radius="xl" p={5} />
-                      </Table.Td>
-                    </Table.Tr>
-                  ),
-                )
-              ) : (
-                <Table.Tr>
-                  <Table.Td>
-                    <Text ta="center" my="lg">
-                      {t("Board.Analysis.InactiveEngine")}
-                    </Text>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            {!isGameOver &&
-              !error &&
-              finalFen &&
-              engineVariations &&
-              engineVariations.map((engineVariation, index) => {
-                return (
-                  <AnalysisRow
-                    key={index}
-                    engine={engine.name}
-                    moves={engineVariation.sanMoves}
-                    score={engineVariation.score}
-                    halfMoves={halfMoves}
-                    threat={effectiveThreat}
-                    fen={effectiveThreat ? swapMove(finalFen) : finalFen}
-                    orientation={orientation}
-                  />
-                );
-              })}
-          </Table.Tbody>
-        </Table>
+        <BestMovesTable
+          error={analysis.error}
+          isGameOver={isGameOver}
+          engineVariations={engineVariations}
+          enabled={settings.enabled}
+          multiPv={multiPvCount(settings.settings)}
+          finalFen={finalFen}
+          effectiveThreat={effectiveThreat}
+          halfMoves={halfMoves}
+          orientation={orientation}
+          engineName={engine.name}
+        />
       </Accordion.Panel>
     </>
   );
+}
+
+function multiPvCount(items: { name: string; value: string | number | boolean | null }[]) {
+  const value = items.find((s) => s.name === "MultiPV")?.value ?? 1;
+  const count = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(count) && count > 0 ? count : 1;
 }
 
 function EngineTop({
@@ -331,13 +151,9 @@ function EngineTop({
   isGameOver: boolean;
   enabled: boolean;
   progress: number;
-  error: any;
+  error: ReturnType<typeof usePositionAnalysis>["error"];
 }) {
-  const { t } = useTranslation();
-  const isComputed = engineVariations && engineVariations.length > 0;
-  const depth = isComputed ? engineVariations[0].depth : 0;
-  const nodes = isComputed ? formatNodes(engineVariations[0].nodes, 2) : 0;
-  const nps = isComputed ? formatNodes(engineVariations[0].nps, 1) : 0;
+  const best = engineVariations?.[0];
 
   return (
     <Group justify="space-between" wrap="nowrap">
@@ -345,50 +161,74 @@ function EngineTop({
         <Text fw="bold" fz="lg" lineClamp={1}>
           {name}
         </Text>
-        {enabled && !isGameOver && !error && !engineVariations && (
-          <Code fz="xs">{t("Common.Loading")}</Code>
-        )}
-        {progress < 100 &&
-          enabled &&
-          !isGameOver &&
-          engineVariations &&
-          engineVariations.length > 0 && (
-            <Tooltip label={t("Board.Analysis.EngineSpeedHint")}>
-              <Code fz="xs">{nps}n/s</Code>
-            </Tooltip>
-          )}
+        <EngineStatus
+          enabled={enabled}
+          isGameOver={isGameOver}
+          hasError={Boolean(error)}
+          hasVariations={Boolean(engineVariations)}
+          best={best}
+          progress={progress}
+        />
       </Group>
       <Group gap="lg" wrap="nowrap">
-        {!isGameOver && engineVariations && engineVariations.length > 0 && (
-          <>
-            <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
-                Eval
-              </Text>
-              <Text fw="bold" fz="md">
-                {formatScore(engineVariations[0].score.value, 1) ?? 0}
-              </Text>
-            </Stack>
-            <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
-                Depth
-              </Text>
-              <Text fw="bold" fz="md">
-                {depth}
-              </Text>
-            </Stack>
-            <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
-                Nodes
-              </Text>
-              <Text fw="bold" fz="md">
-                {nodes}
-              </Text>
-            </Stack>
-          </>
-        )}
+        {!isGameOver && best && <EngineStats best={best} />}
       </Group>
     </Group>
+  );
+}
+
+function EngineStatus({
+  enabled,
+  isGameOver,
+  hasError,
+  hasVariations,
+  best,
+  progress,
+}: {
+  enabled: boolean;
+  isGameOver: boolean;
+  hasError: boolean;
+  hasVariations: boolean;
+  best: BestMoves | undefined;
+  progress: number;
+}) {
+  const { t } = useTranslation();
+
+  if (!enabled || isGameOver || hasError) return null;
+
+  if (!hasVariations) {
+    return <Code fz="xs">{t("Common.Loading")}</Code>;
+  }
+
+  if (progress >= 100 || !best) return null;
+
+  return (
+    <Tooltip label={t("Board.Analysis.EngineSpeedHint")}>
+      <Code fz="xs">{formatNodes(best.nps, 1)}n/s</Code>
+    </Tooltip>
+  );
+}
+
+function EngineStats({ best }: { best: BestMoves }) {
+  return (
+    <>
+      <EngineStat label="Eval" value={formatScore(best.score.value, 1) ?? 0} />
+      <EngineStat label="Depth" value={best.depth} />
+      <EngineStat label="Nodes" value={formatNodes(best.nodes, 2)} />
+    </>
+  );
+}
+
+function EngineStat({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <Stack align="center" gap={0}>
+      <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
+        {label}
+      </Text>
+      <Text fw="bold" fz="md">
+        {value}
+      </Text>
+    </Stack>
   );
 }
 
@@ -397,8 +237,14 @@ export default memo(BestMovesComponent, (prev, next) => {
     prev.id === next.id &&
     prev.engine === next.engine &&
     prev.fen === next.fen &&
-    equal(prev.moves, next.moves) &&
+    equalMoves(prev.moves, next.moves) &&
     prev.halfMoves === next.halfMoves &&
     prev.orientation === next.orientation
   );
 });
+
+function equalMoves(a: string[], b: string[]) {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  return a.every((move, index) => move === b[index]);
+}

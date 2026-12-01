@@ -18,7 +18,9 @@ import { parseSan } from "chessops/san";
 import { squareFromCoords } from "chessops/util";
 import { match } from "ts-pattern";
 
-export function positionFromFen(fen: string): [Chess, null] | [null, FenError | PositionError] {
+export type ChessopsError = FenError | PositionError;
+
+export function positionFromFen(fen: string): [Chess, null] | [null, ChessopsError] {
     const [setup, error] = parseFen(fen).unwrap(
         (v) => [v, null],
         (e) => [null, e],
