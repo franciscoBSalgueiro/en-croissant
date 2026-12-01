@@ -21,12 +21,13 @@ import type {
 import type { ReviewLog } from "ts-fsrs";
 import { z } from "zod";
 import { commands, type BestMoves, type GoMode } from "@/bindings";
-import { DEFAULT_TIME_CONTROL, type OpponentSettings } from "@/components/boards/OpponentForm";
+import type { TimeType } from "@/components/common/TimeInput";
+import type { TimeControlField } from "@/utils/clock";
 import { type Position, positionSchema } from "@/components/files/opening";
 import type { LocalOptions } from "@/components/panels/database/DatabasePanel";
 import { positionFromFen, swapMove } from "@/utils/chessops";
 import type { SuccessDatabaseInfo } from "@/utils/db";
-import { type Engine, type EngineSettings, engineSchema } from "@/utils/engines";
+import { type Engine, type EngineSettings, type LocalEngine, engineSchema } from "@/utils/engines";
 import {
     type LichessGamesOptions,
     lichessGamesOptionsSchema,
@@ -330,6 +331,29 @@ export type GameInputColor = "white" | "random" | "black";
 
 export const gameInputColorAtom = atomWithStorage<GameInputColor>("game-input-color", "white");
 
+export type OpponentSettings =
+    | {
+          type: "human";
+          timeControl?: TimeControlField;
+          name?: string;
+          timeUnit?: TimeType;
+          incrementUnit?: TimeType;
+      }
+    | {
+          type: "engine";
+          timeControl?: TimeControlField;
+          engine: LocalEngine | null;
+          go: GoMode;
+          engineSettings?: EngineSettings;
+          timeUnit?: TimeType;
+          incrementUnit?: TimeType;
+      };
+
+export const DEFAULT_TIME_CONTROL: TimeControlField = {
+    seconds: 180_000,
+    increment: 2_000,
+};
+
 const defaultPlayerSettings: OpponentSettings = {
     type: "human",
     name: "Player",
@@ -538,7 +562,11 @@ export const deckAtomFamily = atomFamily(
                 positions: [],
                 logs: [],
             },
-            createZodStorage(practiceDataSchema, localStorage) as any as SyncStorage<PracticeData>, // TODO: fix types
+            // SAFETY: schema validates outer shape only; Card/ReviewLog internals are not zod-modeled
+            createZodStorage(
+                practiceDataSchema,
+                localStorage,
+            ) as unknown as SyncStorage<PracticeData>, // TODO: fix types
         ),
 
     (a, b) => a.file === b.file && a.game === b.game,
