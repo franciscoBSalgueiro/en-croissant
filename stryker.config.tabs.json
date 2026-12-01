@@ -16,5 +16,6 @@
   "reporters": ["clear-text", "progress", "html", "json"],
   "clearTextReporter": { "reportTests": false },
   "thresholds": { "high": 95, "low": 90 },
+  "timeoutMS": 20000,
   "concurrency": 4
 }
