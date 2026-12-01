@@ -424,6 +424,7 @@ test("should handle setFen", () => {
         root: {
             ...defaultTree().root,
             fen: "rnbq1bnr/ppppkppp/8/4p3/4P3/8/PPPPKPPP/RNBQ1BNR w - - 2 3",
+            halfMoves: 4,
         },
     });
 });
@@ -588,4 +589,16 @@ test("should handle promoteVariation", () => {
             ],
         },
     });
+});
+
+test("should keep the move number of the FEN when setting it", () => {
+    const fen = "r3r1k1/pbqn1ppp/1p1ppn2/1B4B1/3P4/2P2N2/PP3PPP/R2QR1K1 b - - 0 13";
+    store.getState().setFen(fen);
+    const root = store.getState().root;
+    expect(root.halfMoves).toBe(25);
+
+    const move = parseUci("a7a6")!;
+    store.getState().makeMove({ payload: move });
+    expect(store.getState().root.children[0].halfMoves).toBe(26);
+    expect(store.getState().root.children[0].fen.endsWith(" 14")).toBe(true);
 });
