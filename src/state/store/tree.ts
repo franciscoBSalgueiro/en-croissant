@@ -163,191 +163,161 @@ type NavigationActions = Pick<
     | "previousBranching"
 >;
 
+type StateMutator = (state: TreeStoreState) => TreeStoreState;
+
+function goToNextNode(state: TreeStoreState): TreeStoreState {
+    const { practicePath } = state;
+
+    // In practice mode, block navigation past the drill position
+    if (practicePath && state.position.length >= practicePath.length) return state;
+
+    // In practice mode, follow the drill path; otherwise take first child
+    const childIndex = practicePath ? practicePath[state.position.length] : 0;
+    const node = getNodeAtPath(state.root, state.position);
+    const child = node?.children[childIndex];
+    if (!child?.move || !child.san) return state;
+
+    playSound(child.san.includes("x"), child.san.includes("+"));
+    return { ...state, position: [...state.position, childIndex] };
+}
+
+function goToPreviousNode(state: TreeStoreState): TreeStoreState {
+    return { ...state, position: state.position.slice(0, -1) };
+}
+
+function findAnnotationPosition(
+    annotation: Annotation,
+    color: "white" | "black",
+): StateMutator {
+    return produce((state) => {
+        const colorN = color === "white" ? 1 : 0;
+        let p: number[] = state.position;
+        let node = getNodeAtPath(state.root, p);
+
+        while (true) {
+            if (node.children.length === 0) {
+                p = [];
+            } else {
+                p.push(0);
+            }
+
+            node = getNodeAtPath(state.root, p);
+
+            if (node.annotations.includes(annotation) && node.halfMoves % 2 === colorN) {
+                break;
+            }
+        }
+
+        state.position = p;
+    });
+}
+
+function goToLastNode(state: TreeStoreState): TreeStoreState {
+    return produce((draft) => {
+        const endPosition: number[] = [];
+        let currentNode = draft.root;
+        while (currentNode.children.length > 0) {
+            endPosition.push(0);
+            currentNode = currentNode.children[0];
+        }
+        draft.position = endPosition;
+    })(state);
+}
+
+function goToBranchStartNode(state: TreeStoreState): TreeStoreState {
+    return produce((draft) => {
+        while (
+            draft.position.length > 0 &&
+            draft.position[draft.position.length - 1] !== 0
+        ) {
+            draft.position = draft.position.slice(0, -1);
+        }
+
+        while (draft.position.length > 0 && draft.position[draft.position.length - 1] === 0) {
+            draft.position = draft.position.slice(0, -1);
+        }
+    })(state);
+}
+
+function goToBranchEndNode(state: TreeStoreState): TreeStoreState {
+    return produce((draft) => {
+        let currentNode = getNodeAtPath(draft.root, draft.position);
+        while (currentNode.children.length > 0) {
+            draft.position.push(0);
+            currentNode = currentNode.children[0];
+        }
+    })(state);
+}
+
+function stepBranch(state: TreeStoreState, offset: 1 | -1): TreeStoreState {
+    return produce((draft) => {
+        if (draft.position.length === 0) return;
+
+        const parent = getNodeAtPath(draft.root, draft.position.slice(0, -1));
+        const branchIndex = draft.position[draft.position.length - 1];
+        const node = parent.children[branchIndex];
+
+        // Makes the navigation more fluid and compatible with next/previous branching
+        if (node.children.length >= 2 && parent.children.length <= 1) {
+            draft.position.push(0);
+        }
+
+        draft.position = [
+            ...draft.position.slice(0, -1),
+            (branchIndex + offset + parent.children.length) % parent.children.length,
+        ];
+    })(state);
+}
+
+function stepBranchingForward(state: TreeStoreState): TreeStoreState {
+    return produce((draft) => {
+        let node = getNodeAtPath(draft.root, draft.position);
+        let branchCount = node.children.length;
+
+        if (branchCount === 0) return;
+
+        do {
+            draft.position.push(0);
+            node = node.children[0];
+            branchCount = node.children.length;
+        } while (branchCount === 1);
+    })(state);
+}
+
+function stepBranchingBackward(state: TreeStoreState): TreeStoreState {
+    return produce((draft) => {
+        if (draft.position.length === 0) return;
+
+        let node = getNodeAtPath(draft.root, draft.position);
+        if (node.children.length === 0) return;
+
+        let branchCount = node.children.length;
+
+        do {
+            draft.position = draft.position.slice(0, -1);
+            node = getNodeAtPath(draft.root, draft.position);
+            branchCount = node.children.length;
+        } while (branchCount === 1 && draft.position.length > 0);
+    })(state);
+}
+
 function navigationActions(set: TreeSet): NavigationActions {
     return {
-        goToNext: () =>
-            set((state) => {
-                const { practicePath } = state;
-
-                // In practice mode, block navigation past the drill position
-                if (practicePath && state.position.length >= practicePath.length) {
-                    return state;
-                }
-
-                // In practice mode, follow the drill path; otherwise take first child
-                const childIndex = practicePath ? practicePath[state.position.length] : 0;
-
-                const node = getNodeAtPath(state.root, state.position);
-                if (!node || !node.children[childIndex]?.move) return state;
-                const san = node.children[childIndex].san;
-                if (!san) return state;
-                playSound(san.includes("x"), san.includes("+"));
-                return {
-                    ...state,
-                    position: [...state.position, childIndex],
-                };
-            }),
-        goToPrevious: () =>
-            set((state) => ({
-                ...state,
-                position: state.position.slice(0, -1),
-            })),
-
-        goToAnnotation: (annotation, color) =>
-            set(
-                produce((state) => {
-                    const colorN = color === "white" ? 1 : 0;
-
-                    let p: number[] = state.position;
-                    let node = getNodeAtPath(state.root, p);
-                    while (true) {
-                        if (node.children.length === 0) {
-                            p = [];
-                        } else {
-                            p.push(0);
-                        }
-
-                        node = getNodeAtPath(state.root, p);
-
-                        if (
-                            node.annotations.includes(annotation) &&
-                            node.halfMoves % 2 === colorN
-                        ) {
-                            break;
-                        }
-                    }
-
-                    state.position = p;
-                }),
-            ),
-        goToEnd: () =>
-            set(
-                produce((state) => {
-                    const endPosition: number[] = [];
-                    let currentNode = state.root;
-                    while (currentNode.children.length > 0) {
-                        endPosition.push(0);
-                        currentNode = currentNode.children[0];
-                    }
-                    state.position = endPosition;
-                }),
-            ),
-        goToStart: () =>
-            set((state) => ({
-                ...state,
-                position: state.headers.start || [],
-            })),
-        goToMove: (move) =>
-            set((state) => ({
-                ...state,
-                position: move,
-            })),
-        goToBranchStart: () => {
-            set(
-                produce((state) => {
-                    if (
-                        state.position.length > 0 &&
-                        state.position[state.position.length - 1] !== 0
-                    ) {
-                        state.position = state.position.slice(0, -1);
-                    }
-
-                    while (
-                        state.position.length > 0 &&
-                        state.position[state.position.length - 1] === 0
-                    ) {
-                        state.position = state.position.slice(0, -1);
-                    }
-                }),
-            );
-        },
-
-        goToBranchEnd: () => {
-            set(
-                produce((state) => {
-                    let currentNode = getNodeAtPath(state.root, state.position);
-                    while (currentNode.children.length > 0) {
-                        state.position.push(0);
-                        currentNode = currentNode.children[0];
-                    }
-                }),
-            );
-        },
-
-        nextBranch: () =>
-            set(
-                produce((state) => {
-                    if (state.position.length === 0) return;
-
-                    const parent = getNodeAtPath(state.root, state.position.slice(0, -1));
-                    const branchIndex = state.position[state.position.length - 1];
-                    const node = parent.children[branchIndex];
-
-                    // Makes the navigation more fluid and compatible with next/previous branching
-                    if (node.children.length >= 2 && parent.children.length <= 1) {
-                        state.position.push(0);
-                    }
-
-                    state.position = [
-                        ...state.position.slice(0, -1),
-                        (branchIndex + 1) % parent.children.length,
-                    ];
-                }),
-            ),
-        previousBranch: () =>
-            set(
-                produce((state) => {
-                    if (state.position.length === 0) return;
-
-                    const parent = getNodeAtPath(state.root, state.position.slice(0, -1));
-                    const branchIndex = state.position[state.position.length - 1];
-                    const node = parent.children[branchIndex];
-
-                    // Makes the navigation more fluid and compatible with next/previous branching
-                    if (node.children.length >= 2 && parent.children.length <= 1) {
-                        state.position.push(0);
-                    }
-
-                    state.position = [
-                        ...state.position.slice(0, -1),
-                        (branchIndex + parent.children.length - 1) % parent.children.length,
-                    ];
-                }),
-            ),
-
-        nextBranching: () =>
-            set(
-                produce((state) => {
-                    let node = getNodeAtPath(state.root, state.position);
-                    let branchCount = node.children.length;
-
-                    if (branchCount === 0) return;
-
-                    do {
-                        state.position.push(0);
-                        node = node.children[0];
-                        branchCount = node.children.length;
-                    } while (branchCount === 1);
-                }),
-            ),
-
-        previousBranching: () =>
-            set(
-                produce((state) => {
-                    let node = getNodeAtPath(state.root, state.position);
-                    let branchCount = node.children.length;
-
-                    if (state.position.length === 0) return;
-
-                    do {
-                        state.position = state.position.slice(0, -1);
-                        node = getNodeAtPath(state.root, state.position);
-                        branchCount = node.children.length;
-                    } while (branchCount === 1 && state.position.length > 0);
-                }),
-            ),
+        goToNext: () => set(goToNextNode),
+        goToPrevious: () => set(goToPreviousNode),
+        goToAnnotation: (annotation, color) => set(findAnnotationPosition(annotation, color)),
+        goToEnd: () => set(goToLastNode),
+        goToStart: () => set((state) => ({ ...state, position: state.headers.start || [] })),
+        goToMove: (move) => set((state) => ({ ...state, position: move })),
+        goToBranchStart: () => set(goToBranchStartNode),
+        goToBranchEnd: () => set(goToBranchEndNode),
+        nextBranch: () => set((state) => stepBranch(state, 1)),
+        previousBranch: () => set((state) => stepBranch(state, -1)),
+        nextBranching: () => set(stepBranchingForward),
+        previousBranching: () => set(stepBranchingBackward),
     };
 }
+
 
 type MoveActions = Pick<
     TreeStoreState,
