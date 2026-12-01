@@ -1,6 +1,5 @@
 import { useSessionStorage } from "@mantine/hooks";
 import { parseUci } from "chessops";
-import { parseFen } from "chessops/fen";
 import { useAtom } from "jotai";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
@@ -18,8 +17,15 @@ import { positionFromFen } from "@/utils/chessops";
 import { getPuzzleDatabases, type Completion, type Puzzle } from "@/utils/puzzles";
 import { unwrap } from "@/utils/unwrap";
 import { TreeStateContext } from "../common/TreeStateContext";
+import {
+  findNextIncompleteIndex,
+  nextRatingRange,
+  puzzleOrientation,
+  toSessionPuzzle,
+} from "./puzzleSessionHelpers";
 
 const TIMER_TICK_MS = 100;
+const NO_SUCH_TABLE = "no such table";
 
 export function usePuzzleThemes(selectedDb: string | null) {
   const [selectedTheme, setSelectedTheme] = useAtom(puzzleThemeAtom);
@@ -44,13 +50,102 @@ export function usePuzzleThemes(selectedDb: string | null) {
 
       setAvailableThemes([]);
 
-      if (typeof res.error === "string" && res.error.includes("no such table")) {
+      if (typeof res.error === "string" && res.error.includes(NO_SUCH_TABLE)) {
         setThemesTableMissing(true);
       }
     });
   }, [selectedDb]);
 
   return { availableThemes, effectiveSelectedTheme, setSelectedTheme, themesTableMissing };
+}
+
+function usePuzzleCatalog(setSelectedDb: (updater: (current: string | null) => string | null) => void) {
+  const [puzzleDbs, setPuzzleDbs] = useState<PuzzleDatabaseInfo[]>([]);
+
+  useEffect(() => {
+    getPuzzleDatabases().then((databases) => {
+      setPuzzleDbs(databases);
+      setSelectedDb((current) =>
+        databases.some((db) => db.path === current) ? current : null,
+      );
+    });
+  }, [setSelectedDb]);
+
+  return { puzzleDbs, setPuzzleDbs };
+}
+
+function useTimerTick(enabled: boolean) {
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const displayInterval = setInterval(() => {
+      setTick((t) => t + 1);
+    }, TIMER_TICK_MS);
+    return () => clearInterval(displayInterval);
+  }, [enabled]);
+
+  return tick;
+}
+
+// Persist the elapsed time when the puzzle changes or the panel unmounts
+function useTimerPersist({
+  enabled,
+  timerStart,
+  currentPuzzle,
+  setPuzzles,
+}: {
+  enabled: boolean;
+  timerStart: number | null;
+  currentPuzzle: number;
+  setPuzzles: (updater: (prev: Puzzle[]) => Puzzle[]) => void;
+}) {
+  useEffect(() => {
+    return () => {
+      if (!enabled || timerStart === null) return;
+      const finalElapsed = Date.now() - timerStart;
+      setPuzzles((prev) => {
+        const next = [...prev];
+        if (next[currentPuzzle]) {
+          next[currentPuzzle].timeSpent = finalElapsed;
+        }
+        return next;
+      });
+    };
+  }, [enabled, timerStart, currentPuzzle, setPuzzles]);
+}
+
+function usePuzzleClock({
+  trackTime,
+  isPuzzleIncomplete,
+  timerStart,
+  setTimerStart,
+  currentPuzzle,
+  setPuzzles,
+  storedTimeSpent,
+}: {
+  trackTime: boolean;
+  isPuzzleIncomplete: boolean;
+  timerStart: number | null;
+  setTimerStart: (value: number | null) => void;
+  currentPuzzle: number;
+  setPuzzles: (updater: (prev: Puzzle[]) => Puzzle[]) => void;
+  storedTimeSpent: number;
+}) {
+  const timed = trackTime && isPuzzleIncomplete;
+  const running = timed && timerStart !== null;
+
+  useEffect(() => {
+    if (timed && timerStart === null) {
+      setTimerStart(Date.now());
+    }
+  }, [timed, timerStart, setTimerStart]);
+
+  useTimerPersist({ enabled: running, timerStart, currentPuzzle, setPuzzles });
+  const tick = useTimerTick(running);
+  const elapsedTime = running ? Date.now() - (timerStart ?? 0) : storedTimeSpent;
+
+  return { tick, elapsedTime };
 }
 
 export function usePuzzlesSession(id: string) {
@@ -64,8 +159,6 @@ export function usePuzzlesSession(id: string) {
     defaultValue: [],
   });
   const [currentPuzzle, setCurrentPuzzle] = useAtom(currentPuzzleAtom);
-
-  const [puzzleDbs, setPuzzleDbs] = useState<PuzzleDatabaseInfo[]>([]);
   const [selectedDb, setSelectedDb] = useAtom(selectedPuzzleDbAtom);
 
   const [settingsOpened, setSettingsOpened] = useState(false);
@@ -78,60 +171,32 @@ export function usePuzzlesSession(id: string) {
   const [trackTime, setTrackTime] = useAtom(trackPuzzleTimeAtom);
   const [timerStart, setTimerStart] = useAtom(currentPuzzleTimerAtom);
 
-  const [tick, setTick] = useState(0);
   const solutionAbortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    getPuzzleDatabases().then((databases) => {
-      setPuzzleDbs(databases);
-      setSelectedDb((current) => (databases.some((db) => db.path === current) ? current : null));
-    });
-  }, [setSelectedDb]);
-
+  const { puzzleDbs, setPuzzleDbs } = usePuzzleCatalog(setSelectedDb);
   const themes = usePuzzleThemes(selectedDb);
 
-  const isPuzzleIncomplete = puzzles[currentPuzzle]?.completion === "incomplete";
-  const elapsedTime =
-    timerStart && isPuzzleIncomplete && trackTime
-      ? Date.now() - timerStart
-      : puzzles[currentPuzzle]?.timeSpent || 0;
+  const activePuzzle = puzzles[currentPuzzle];
+  const isPuzzleIncomplete = activePuzzle?.completion === "incomplete";
 
-  useEffect(() => {
-    if (trackTime && isPuzzleIncomplete && timerStart === null) {
-      setTimerStart(Date.now());
-    }
-  }, [trackTime, isPuzzleIncomplete, timerStart, setTimerStart]);
+  const { tick, elapsedTime } = usePuzzleClock({
+    trackTime,
+    isPuzzleIncomplete,
+    timerStart,
+    setTimerStart,
+    currentPuzzle,
+    setPuzzles,
+    storedTimeSpent: activePuzzle?.timeSpent || 0,
+  });
 
-  useEffect(() => {
-    if (!trackTime || !isPuzzleIncomplete || timerStart === null) return;
+  const turnToMove = activePuzzle
+    ? (positionFromFen(activePuzzle.fen)[0]?.turn ?? null)
+    : null;
 
-    const displayInterval = setInterval(() => {
-      setTick((t) => t + 1);
-    }, TIMER_TICK_MS);
-
-    return () => clearInterval(displayInterval);
-  }, [trackTime, isPuzzleIncomplete, timerStart]);
-
-  // Persist the elapsed time when the puzzle changes or the panel unmounts
-  useEffect(() => {
-    return () => {
-      if (trackTime && timerStart !== null && isPuzzleIncomplete) {
-        const finalElapsed = Date.now() - timerStart;
-        setPuzzles((prev) => {
-          const newPuzzles = [...prev];
-          if (newPuzzles[currentPuzzle]) {
-            newPuzzles[currentPuzzle].timeSpent = finalElapsed;
-          }
-          return newPuzzles;
-        });
-      }
-    };
-  }, [trackTime, timerStart, currentPuzzle, isPuzzleIncomplete, setPuzzles]);
-
-  const turnToMove =
-    puzzles[currentPuzzle] !== undefined
-      ? (positionFromFen(puzzles[currentPuzzle]?.fen)[0]?.turn ?? null)
-      : null;
+  function abortSolution() {
+    solutionAbortRef.current?.abort();
+    setIsPlayingSolution(false);
+  }
 
   function setPuzzle(puzzle: { fen: string; moves: string[] }) {
     setFen(puzzle.fen);
@@ -139,8 +204,7 @@ export function usePuzzlesSession(id: string) {
   }
 
   function loadPuzzleAt(index: number) {
-    solutionAbortRef.current?.abort();
-    setIsPlayingSolution(false);
+    abortSolution();
     setCurrentPuzzle(index);
     setPuzzle(puzzles[index]);
     if (trackTime) {
@@ -148,39 +212,21 @@ export function usePuzzlesSession(id: string) {
     }
   }
 
-  function findNextIncomplete(force: boolean) {
-    let nextIndex = puzzles.findIndex((p, i) => i > currentPuzzle && p.completion === "incomplete");
-    if (nextIndex === -1) {
-      nextIndex = puzzles.findIndex((p, i) => i < currentPuzzle && p.completion === "incomplete");
-    }
-    return force ? -1 : nextIndex;
-  }
-
   async function generatePuzzle(db: string, force: boolean = false) {
-    const nextIndex = findNextIncomplete(force);
+    const nextIndex = findNextIncompleteIndex(puzzles, currentPuzzle, force);
     if (nextIndex !== -1) {
       loadPuzzleAt(nextIndex);
       return;
     }
 
-    solutionAbortRef.current?.abort();
-    setIsPlayingSolution(false);
+    abortSolution();
 
-    let range = ratingRange;
-    if (progressive) {
-      const rating = puzzles[currentPuzzle]?.rating;
-      if (rating) {
-        range = [rating + 50, rating + 100];
-        setRatingRange([rating + 50, rating + 100]);
-      }
-    }
+    const range = nextRatingRange(ratingRange, progressive, activePuzzle?.rating);
+    if (range !== ratingRange) setRatingRange(range);
+
     const res = await commands.getPuzzle(db, range[0], range[1], themes.effectiveSelectedTheme);
-    const puzzle = unwrap(res);
-    const newPuzzle: Puzzle = {
-      ...puzzle,
-      moves: puzzle.moves.split(" "),
-      completion: "incomplete",
-    };
+    const newPuzzle = toSessionPuzzle(unwrap(res));
+
     setPuzzles((prev) => [...prev, newPuzzle]);
     setCurrentPuzzle(puzzles.length);
     setPuzzle(newPuzzle);
@@ -191,7 +237,6 @@ export function usePuzzlesSession(id: string) {
 
   async function changeCompletion(completion: Completion) {
     const timeSpent = timerStart !== null ? Date.now() - timerStart : 0;
-    const puzzle = puzzles[currentPuzzle];
     setPuzzles((prev) => {
       prev[currentPuzzle].completion = completion;
       prev[currentPuzzle].timeSpent = timeSpent;
@@ -199,28 +244,26 @@ export function usePuzzlesSession(id: string) {
     });
     setTimerStart(null);
 
-    if (selectedDb && puzzle?.id) {
-      const res = await commands.getThemesForPuzzle(selectedDb, puzzle.id);
-      if (res.status === "ok") {
-        setPuzzles((prev) => {
-          prev[currentPuzzle].themes = res.data;
-          return [...prev];
-        });
-      }
-    }
+    if (!selectedDb || !activePuzzle?.id) return;
+
+    const res = await commands.getThemesForPuzzle(selectedDb, activePuzzle.id);
+    if (res.status !== "ok") return;
+    setPuzzles((prev) => {
+      prev[currentPuzzle].themes = res.data;
+      return [...prev];
+    });
   }
 
-  function selectPuzzle(i: number) {
-    if (i === currentPuzzle) return;
-    solutionAbortRef.current?.abort();
-    setIsPlayingSolution(false);
-    setCurrentPuzzle(i);
-    setPuzzle(puzzles[i]);
-    if (puzzles[i].completion === "incomplete") {
-      setTimerStart(Date.now() - (puzzles[i].timeSpent || 0));
-    } else {
-      setTimerStart(null);
-    }
+  function selectPuzzle(index: number) {
+    if (index === currentPuzzle) return;
+    abortSolution();
+    setCurrentPuzzle(index);
+    setPuzzle(puzzles[index]);
+    setTimerStart(
+      puzzles[index].completion === "incomplete"
+        ? Date.now() - (puzzles[index].timeSpent || 0)
+        : null,
+    );
   }
 
   function clearSession() {
@@ -230,35 +273,28 @@ export function usePuzzlesSession(id: string) {
     setIsPlayingSolution(false);
   }
 
-  async function deleteSelectedDatabase() {
-    if (!selectedDb) return;
-    await commands.deletePuzzleDatabase(selectedDb);
-    setPuzzleDbs((dbs) => dbs.filter((db) => db.path !== selectedDb));
-    setSelectedDb(null);
-    setPuzzles([]);
-    reset();
-    setTimerStart(null);
-    setIsPlayingSolution(false);
-  }
-
   async function confirmDelete() {
     try {
-      await deleteSelectedDatabase();
+      if (!selectedDb) return;
+      await commands.deletePuzzleDatabase(selectedDb);
+      setPuzzleDbs((dbs) => dbs.filter((db) => db.path !== selectedDb));
+      setSelectedDb(null);
+      setPuzzles([]);
+      reset();
+      setTimerStart(null);
+      setIsPlayingSolution(false);
     } finally {
       setDeleteModalOpened(false);
     }
   }
 
   function analyzePuzzle() {
-    const puzzle = puzzles[currentPuzzle];
-    return puzzle
-      ? {
-          pgn: puzzle.moves.join(" "),
-          fen: puzzle.fen,
-          orientation:
-            parseFen(puzzle.fen).unwrap().turn === "white" ? ("black" as const) : ("white" as const),
-        }
-      : null;
+    if (!activePuzzle) return null;
+    return {
+      pgn: activePuzzle.moves.join(" "),
+      fen: activePuzzle.fen,
+      orientation: puzzleOrientation(activePuzzle),
+    };
   }
 
   return {
