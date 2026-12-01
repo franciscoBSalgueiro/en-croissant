@@ -774,91 +774,18 @@ function addAnalysis(
         const [pos] = positionFromFen(cur.fen);
         if (pos && !pos.isEnd() && analysis[i].best.length > 0) {
             cur.score = analysis[i].best[0].score;
-            let prevScore = null;
-            let prevprevScore = null;
-            let prevMoves: BestMoves[] = [];
-            if (i > 0) {
-                prevScore = analysis[i - 1].best[0].score;
-                prevMoves = analysis[i - 1].best;
-            }
-            if (i > 1) {
-                prevprevScore = analysis[i - 2].best[0].score;
-            }
-            const curScore = analysis[i].best[0].score;
-            const color = cur.halfMoves % 2 === 1 ? "white" : "black";
-            const annotation = getAnnotation(
-                prevprevScore?.value || null,
-                prevScore?.value || null,
-                curScore.value,
-                color,
-                prevMoves,
-                analysis[i].is_sacrifice,
-                cur.san || "",
-            );
+            const annotation = getTrendAnnotation(analysis, i, cur);
             if (annotation) {
                 cur.annotations = [...cur.annotations, annotation];
 
-                if (
+                const showsMistakeVariation =
                     options?.showVariations &&
                     (annotation === "??" || annotation === "?" || annotation === "?!") &&
                     parent &&
                     i > 0 &&
-                    analysis[i - 1].best.length > 0
-                ) {
-                    const bestMoveUci = analysis[i - 1].best[0].uciMoves[0];
-                    const [parentPos] = positionFromFen(parent.fen);
-                    if (parentPos) {
-                        const bestMove = parseUci(bestMoveUci);
-                        if (bestMove) {
-                            const existingChild = parent.children.find(
-                                (c) =>
-                                    c.move &&
-                                    isNormal(c.move) &&
-                                    isNormal(bestMove) &&
-                                    c.move.from === bestMove.from &&
-                                    c.move.to === bestMove.to &&
-                                    c.move.promotion === bestMove.promotion,
-                            );
-
-                            if (!existingChild) {
-                                const san = makeSan(parentPos, bestMove);
-                                parentPos.play(bestMove);
-                                const newFen = makeFen(parentPos.toSetup());
-                                const variationNode = createNode({
-                                    fen: newFen,
-                                    move: bestMove,
-                                    san,
-                                    halfMoves: parent.halfMoves + 1,
-                                });
-
-                                let currentVarNode = variationNode;
-                                const currentVarPos = parentPos;
-
-                                const pv = analysis[i - 1].best[0].uciMoves;
-                                if (pv.length > 1) {
-                                    for (let j = 1; j < Math.min(pv.length, 10); j++) {
-                                        const nextMoveUci = pv[j];
-                                        const nextMove = parseUci(nextMoveUci);
-                                        if (nextMove) {
-                                            const nextSan = makeSan(currentVarPos, nextMove);
-                                            currentVarPos.play(nextMove);
-                                            const nextFen = makeFen(currentVarPos.toSetup());
-                                            const nextNode = createNode({
-                                                fen: nextFen,
-                                                move: nextMove,
-                                                san: nextSan,
-                                                halfMoves: currentVarNode.halfMoves + 1,
-                                            });
-                                            currentVarNode.children.push(nextNode);
-                                            currentVarNode = nextNode;
-                                        }
-                                    }
-                                }
-
-                                parent.children.push(variationNode);
-                            }
-                        }
-                    }
+                    analysis[i - 1].best.length > 0;
+                if (showsMistakeVariation && parent) {
+                    addBestMoveVariation(parent, analysis[i - 1].best[0]);
                 }
             }
             if (analysis[i].novelty) {
@@ -873,4 +800,88 @@ function addAnalysis(
         cur = cur.children[0];
         i++;
     }
+}
+
+type AnalysisStep = {
+    best: BestMoves[];
+    novelty: boolean;
+    is_sacrifice: boolean;
+};
+
+function getTrendAnnotation(
+    analysis: AnalysisStep[],
+    i: number,
+    cur: TreeNode,
+): ReturnType<typeof getAnnotation> {
+    let prevScore = null;
+    let prevprevScore = null;
+    let prevMoves: BestMoves[] = [];
+    if (i > 0) {
+        prevScore = analysis[i - 1].best[0].score;
+        prevMoves = analysis[i - 1].best;
+    }
+    if (i > 1) {
+        prevprevScore = analysis[i - 2].best[0].score;
+    }
+    const curScore = analysis[i].best[0].score;
+    const color = cur.halfMoves % 2 === 1 ? "white" : "black";
+    return getAnnotation(
+        prevprevScore?.value || null,
+        prevScore?.value || null,
+        curScore.value,
+        color,
+        prevMoves,
+        analysis[i].is_sacrifice,
+        cur.san || "",
+    );
+}
+
+function addBestMoveVariation(parent: TreeNode, bestMoveEntry: BestMoves) {
+    const bestMoveUci = bestMoveEntry.uciMoves[0];
+    const [parentPos] = positionFromFen(parent.fen);
+    if (!parentPos) return;
+    const bestMove = parseUci(bestMoveUci);
+    if (!bestMove) return;
+
+    const existingChild = parent.children.find(
+        (c) =>
+            c.move &&
+            isNormal(c.move) &&
+            isNormal(bestMove) &&
+            c.move.from === bestMove.from &&
+            c.move.to === bestMove.to &&
+            c.move.promotion === bestMove.promotion,
+    );
+    if (existingChild) return;
+
+    const san = makeSan(parentPos, bestMove);
+    parentPos.play(bestMove);
+    const newFen = makeFen(parentPos.toSetup());
+    const variationNode = createNode({
+        fen: newFen,
+        move: bestMove,
+        san,
+        halfMoves: parent.halfMoves + 1,
+    });
+
+    const pv = bestMoveEntry.uciMoves;
+    let currentVarNode = variationNode;
+    const currentVarPos = parentPos;
+    for (let j = 1; j < Math.min(pv.length, 10); j++) {
+        const nextMove = parseUci(pv[j]);
+        if (!nextMove) continue;
+        const nextSan = makeSan(currentVarPos, nextMove);
+        currentVarPos.play(nextMove);
+        const nextFen = makeFen(currentVarPos.toSetup());
+        const nextNode = createNode({
+            fen: nextFen,
+            move: nextMove,
+            san: nextSan,
+            halfMoves: currentVarNode.halfMoves + 1,
+        });
+        currentVarNode.children.push(nextNode);
+        currentVarNode = nextNode;
+    }
+
+    parent.children.push(variationNode);
 }
