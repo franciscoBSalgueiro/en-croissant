@@ -44,16 +44,10 @@ import { chessopsError, positionFromFen, swapMove } from "@/utils/chessops";
 import type { Engine } from "@/utils/engines";
 import { formatNodes } from "@/utils/format";
 import { formatScore } from "@/utils/score";
+import { arrowColors } from "../../boards/evalArrows";
 import AnalysisRow from "./AnalysisRow";
 import classes from "./BestMoves.module.css";
 import EngineSettingsForm, { type Settings } from "./EngineSettingsForm";
-
-export const arrowColors = [
-  { strong: "blue", pale: "paleBlue" },
-  { strong: "green", pale: "paleGreen" },
-  { strong: "red", pale: "paleRed" },
-  { strong: "yellow", pale: "yellow" }, // there's no paleYellow in chessground
-];
 
 interface BestMovesProps {
   id: number;
