@@ -281,6 +281,146 @@ type CommentItem = {
 };
 type Segment = RowItem | VariationItem | CommentItem;
 
+type TraversalStep = {
+  segments: Segment[];
+  next: TreeNode;
+  nextPath: number[];
+};
+
+type NotationOptions = { showVariations: boolean; showComments: boolean };
+
+function rowItem(
+  moveNumber: number,
+  white: TreeNode | null,
+  whitePath: number[],
+  black: TreeNode | null,
+  blackPath: number[],
+  splitRow?: boolean,
+): RowItem {
+  return { type: "row", moveNumber, white, whitePath, black, blackPath, splitRow };
+}
+
+function pushComment(segments: Segment[], include: boolean, comment: string) {
+  if (include) segments.push({ type: "comment", comment });
+}
+
+function pushVariations(
+  segments: Segment[],
+  include: boolean,
+  variations: TreeNode[],
+  childPath: number[],
+) {
+  if (include) {
+    segments.push({ type: "variations", variations, parentPath: childPath.slice(0, -1) });
+  }
+}
+
+function findBlackMove(
+  child: TreeNode,
+  childPath: number[],
+): { node: TreeNode; path: number[] } | null {
+  if (child.children.length === 0) return null;
+  const blackChild = child.children[0];
+  if (blackChild.halfMoves % 2 !== 0) return null;
+  return { node: blackChild, path: [...childPath, 0] };
+}
+
+function buildBlackStep(
+  current: TreeNode,
+  child: TreeNode,
+  childPath: number[],
+  options: NotationOptions,
+): TraversalStep {
+  const moveNum = Math.ceil(child.halfMoves / 2);
+  const variations = current.children.slice(1);
+  const hasVars = options.showVariations && variations.length > 0;
+  const hasComment = options.showComments && !!child.comment;
+
+  const segments: Segment[] = [rowItem(moveNum, null, [], child, childPath)];
+  pushComment(segments, hasComment, child.comment);
+  pushVariations(segments, hasVars, variations, childPath);
+
+  return { segments, next: child, nextPath: childPath };
+}
+
+function pushBlackMoveSegments(
+  segments: Segment[],
+  moveNum: number,
+  black: { node: TreeNode; path: number[] },
+  variations: TreeNode[],
+  options: NotationOptions,
+) {
+  const hasVars = options.showVariations && variations.length > 0;
+  const hasComment = options.showComments && !!black.node.comment;
+
+  segments.push(rowItem(moveNum, null, [], black.node, black.path));
+  pushComment(segments, hasComment, black.node.comment);
+  pushVariations(segments, hasVars, variations, black.path);
+}
+
+function buildWhiteStep(
+  current: TreeNode,
+  child: TreeNode,
+  childPath: number[],
+  options: NotationOptions,
+): TraversalStep {
+  const moveNum = Math.ceil(child.halfMoves / 2);
+  const whiteVariations = current.children.slice(1);
+  const hasWhiteVars = options.showVariations && whiteVariations.length > 0;
+  const hasWhiteComment = options.showComments && !!child.comment;
+
+  const black = findBlackMove(child, childPath);
+  const blackVariations = black ? child.children.slice(1) : [];
+  const splitWhite = hasWhiteVars || hasWhiteComment;
+
+  const segments: Segment[] = [];
+
+  if (splitWhite) {
+    segments.push(rowItem(moveNum, child, childPath, null, [], !!black));
+    pushComment(segments, hasWhiteComment, child.comment);
+    pushVariations(segments, hasWhiteVars, whiteVariations, childPath);
+    if (!black) {
+      return { segments, next: child, nextPath: childPath };
+    }
+    pushBlackMoveSegments(segments, moveNum, black, blackVariations, options);
+    return { segments, next: black.node, nextPath: black.path };
+  }
+
+  segments.push(rowItem(moveNum, child, childPath, black?.node ?? null, black?.path ?? []));
+  if (!black) {
+    return { segments, next: child, nextPath: childPath };
+  }
+  pushComment(segments, options.showComments && !!black.node.comment, black.node.comment);
+  pushVariations(
+    segments,
+    options.showVariations && blackVariations.length > 0,
+    blackVariations,
+    black.path,
+  );
+  return { segments, next: black.node, nextPath: black.path };
+}
+
+function buildNotationSegments(root: TreeNode, options: NotationOptions): Segment[] {
+  const segments: Segment[] = [];
+  let current: TreeNode = root;
+  let path: number[] = [];
+
+  while (current.children.length > 0) {
+    const child = current.children[0];
+    const childPath = [...path, 0];
+    const step =
+      child.halfMoves % 2 === 1
+        ? buildWhiteStep(current, child, childPath, options)
+        : buildBlackStep(current, child, childPath, options);
+
+    segments.push(...step.segments);
+    current = step.next;
+    path = step.nextPath;
+  }
+
+  return segments;
+}
+
 const TableNotation = memo(function TableNotation({
   targetRef,
 }: {
@@ -292,160 +432,7 @@ const TableNotation = memo(function TableNotation({
   const root = useStore(store, (s) => s.root);
   const moveNotationType = useAtomValue(moveNotationTypeAtom);
 
-  const segments: Segment[] = [];
-
-  let current = root;
-  let path: number[] = [];
-
-  while (current.children.length > 0) {
-    const child = current.children[0];
-    const childPath = [...path, 0];
-    const isWhite = child.halfMoves % 2 === 1;
-    const moveNum = Math.ceil(child.halfMoves / 2);
-    const whiteVariations = current.children.slice(1);
-
-    if (isWhite) {
-      const hasWhiteVars = showVariations && whiteVariations.length > 0;
-      const hasWhiteComment = showComments && !!child.comment;
-
-      let blackNode: TreeNode | null = null;
-      let blackPath: number[] = [];
-      let blackVariations: TreeNode[] = [];
-
-      if (child.children.length > 0) {
-        const blackChild = child.children[0];
-        const bPath = [...childPath, 0];
-        if (blackChild.halfMoves % 2 === 0) {
-          blackNode = blackChild;
-          blackPath = bPath;
-          blackVariations = child.children.slice(1);
-        }
-      }
-
-      const hasBlackVars = showVariations && blackVariations.length > 0;
-      const hasBlackComment = showComments && !!blackNode?.comment;
-      const splitWhite = hasWhiteVars || hasWhiteComment;
-
-      if (splitWhite) {
-        segments.push({
-          type: "row",
-          moveNumber: moveNum,
-          white: child,
-          whitePath: childPath,
-          black: null,
-          blackPath: [],
-          splitRow: !!blackNode,
-        });
-        if (hasWhiteComment) {
-          segments.push({ type: "comment", comment: child.comment });
-        }
-        if (hasWhiteVars) {
-          segments.push({
-            type: "variations",
-            variations: whiteVariations,
-            parentPath: childPath.slice(0, -1),
-          });
-        }
-
-        if (blackNode) {
-          if (hasBlackVars || hasBlackComment) {
-            segments.push({
-              type: "row",
-              moveNumber: moveNum,
-              white: null,
-              whitePath: [],
-              black: blackNode,
-              blackPath: blackPath,
-            });
-            if (hasBlackComment) {
-              segments.push({ type: "comment", comment: blackNode.comment });
-            }
-            if (hasBlackVars) {
-              segments.push({
-                type: "variations",
-                variations: blackVariations,
-                parentPath: blackPath.slice(0, -1),
-              });
-            }
-          } else {
-            segments.push({
-              type: "row",
-              moveNumber: moveNum,
-              white: null,
-              whitePath: [],
-              black: blackNode,
-              blackPath: blackPath,
-            });
-          }
-          current = blackNode;
-          path = blackPath;
-        } else {
-          current = child;
-          path = childPath;
-        }
-      } else if (hasBlackVars || hasBlackComment) {
-        segments.push({
-          type: "row",
-          moveNumber: moveNum,
-          white: child,
-          whitePath: childPath,
-          black: blackNode,
-          blackPath: blackPath,
-        });
-        if (hasBlackComment) {
-          segments.push({ type: "comment", comment: blackNode!.comment });
-        }
-        if (hasBlackVars) {
-          segments.push({
-            type: "variations",
-            variations: blackVariations,
-            parentPath: blackPath.slice(0, -1),
-          });
-        }
-        current = blackNode!;
-        path = blackPath;
-      } else {
-        segments.push({
-          type: "row",
-          moveNumber: moveNum,
-          white: child,
-          whitePath: childPath,
-          black: blackNode,
-          blackPath: blackPath,
-        });
-        if (blackNode) {
-          current = blackNode;
-          path = blackPath;
-        } else {
-          current = child;
-          path = childPath;
-        }
-      }
-    } else {
-      const hasBlackVars = showVariations && whiteVariations.length > 0;
-      const hasBlackComment = showComments && !!child.comment;
-      segments.push({
-        type: "row",
-        moveNumber: moveNum,
-        white: null,
-        whitePath: [],
-        black: child,
-        blackPath: childPath,
-      });
-      if (hasBlackComment) {
-        segments.push({ type: "comment", comment: child.comment });
-      }
-      if (hasBlackVars) {
-        segments.push({
-          type: "variations",
-          variations: whiteVariations,
-          parentPath: childPath.slice(0, -1),
-        });
-      }
-      current = child;
-      path = childPath;
-    }
-  }
+  const segments = buildNotationSegments(root, { showVariations, showComments });
 
   return (
     <Table layout="fixed">
