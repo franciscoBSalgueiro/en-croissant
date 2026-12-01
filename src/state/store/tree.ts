@@ -127,6 +127,44 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                 }),
             ),
 
+        ...navigationActions(set),
+        ...moveActions(set, get),
+        ...metadataActions(set),
+    });
+
+    if (id) {
+        return createStore<TreeStoreState>()(
+            persist(stateCreator, {
+                name: id,
+                storage: createDebouncedSessionStorage<TreeStoreState>(),
+            }),
+        );
+    }
+
+    return createStore<TreeStoreState>()(stateCreator);
+};
+
+type TreeSet = Parameters<StateCreator<TreeStoreState>>[0];
+type TreeGet = Parameters<StateCreator<TreeStoreState>>[1];
+
+type NavigationActions = Pick<
+    TreeStoreState,
+    | "goToNext"
+    | "goToPrevious"
+    | "goToAnnotation"
+    | "goToEnd"
+    | "goToStart"
+    | "goToMove"
+    | "goToBranchStart"
+    | "goToBranchEnd"
+    | "nextBranch"
+    | "previousBranch"
+    | "nextBranching"
+    | "previousBranching"
+>;
+
+function navigationActions(set: TreeSet): NavigationActions {
+    return {
         goToNext: () =>
             set((state) => {
                 const { practicePath } = state;
@@ -180,61 +218,6 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     }
 
                     state.position = p;
-                }),
-            ),
-
-        makeMove: ({ payload, changePosition, mainline, clock, changeHeaders = true }) => {
-            set(
-                produce((state) => {
-                    if (typeof payload === "string") {
-                        const node = getNodeAtPath(state.root, state.position);
-                        if (!node) return;
-                        const [pos] = positionFromFen(node.fen);
-                        if (!pos) return;
-                        const move = parseSan(pos, payload);
-                        if (!move) return;
-                        payload = move;
-                    }
-                    makeMove({
-                        state,
-                        move: payload,
-                        last: false,
-                        changePosition,
-                        changeHeaders,
-                        mainline,
-                        clock,
-                    });
-                }),
-            );
-        },
-
-        appendMove: ({ payload, clock }) =>
-            set(
-                produce((state) => {
-                    makeMove({ state, move: payload, last: true, clock });
-                }),
-            ),
-
-        makeMoves: ({ payload, mainline, changeHeaders = true }) =>
-            set(
-                produce((state) => {
-                    state.dirty = true;
-                    const node = getNodeAtPath(state.root, state.position);
-                    const [pos] = positionFromFen(node.fen);
-                    if (!pos) return;
-                    for (const [i, move] of payload.entries()) {
-                        const m = parseSanOrUci(pos, move);
-                        if (!m) return;
-                        pos.play(m);
-                        makeMove({
-                            state,
-                            move: m,
-                            last: false,
-                            mainline,
-                            sound: i === payload.length - 1,
-                            changeHeaders,
-                        });
-                    }
                 }),
             ),
         goToEnd: () =>
@@ -363,7 +346,77 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     } while (branchCount === 1 && state.position.length > 0);
                 }),
             ),
+    };
+}
 
+type MoveActions = Pick<
+    TreeStoreState,
+    | "makeMove"
+    | "appendMove"
+    | "makeMoves"
+    | "deleteMove"
+    | "promoteVariation"
+    | "promoteToMainline"
+    | "copyVariationPgn"
+    | "copyPgn"
+>;
+
+function moveActions(set: TreeSet, get: TreeGet): MoveActions {
+    return {
+        makeMove: ({ payload, changePosition, mainline, clock, changeHeaders = true }) => {
+            set(
+                produce((state) => {
+                    if (typeof payload === "string") {
+                        const node = getNodeAtPath(state.root, state.position);
+                        if (!node) return;
+                        const [pos] = positionFromFen(node.fen);
+                        if (!pos) return;
+                        const move = parseSan(pos, payload);
+                        if (!move) return;
+                        payload = move;
+                    }
+                    makeMove({
+                        state,
+                        move: payload,
+                        last: false,
+                        changePosition,
+                        changeHeaders,
+                        mainline,
+                        clock,
+                    });
+                }),
+            );
+        },
+
+        appendMove: ({ payload, clock }) =>
+            set(
+                produce((state) => {
+                    makeMove({ state, move: payload, last: true, clock });
+                }),
+            ),
+
+        makeMoves: ({ payload, mainline, changeHeaders = true }) =>
+            set(
+                produce((state) => {
+                    state.dirty = true;
+                    const node = getNodeAtPath(state.root, state.position);
+                    const [pos] = positionFromFen(node.fen);
+                    if (!pos) return;
+                    for (const [i, move] of payload.entries()) {
+                        const m = parseSanOrUci(pos, move);
+                        if (!m) return;
+                        pos.play(m);
+                        makeMove({
+                            state,
+                            move: m,
+                            last: false,
+                            mainline,
+                            sound: i === payload.length - 1,
+                            changeHeaders,
+                        });
+                    }
+                }),
+            ),
         deleteMove: (path) =>
             set(
                 produce((state) => {
@@ -412,6 +465,25 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
             });
             navigator.clipboard.writeText(pgn);
         },
+    };
+}
+
+type MetadataActions = Pick<
+    TreeStoreState,
+    | "setStart"
+    | "setAnnotation"
+    | "setComment"
+    | "setHeaders"
+    | "setResult"
+    | "setShapes"
+    | "setScore"
+    | "addAnalysis"
+    | "setReportInProgress"
+    | "clearShapes"
+>;
+
+function metadataActions(set: TreeSet): MetadataActions {
+    return {
         setStart: (start) =>
             set(
                 produce((state) => {
@@ -511,19 +583,8 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     }
                 }),
             ),
-    });
-
-    if (id) {
-        return createStore<TreeStoreState>()(
-            persist(stateCreator, {
-                name: id,
-                storage: createDebouncedSessionStorage<TreeStoreState>(),
-            }),
-        );
-    }
-
-    return createStore<TreeStoreState>()(stateCreator);
-};
+    };
+}
 
 function makeMove({
     state,
