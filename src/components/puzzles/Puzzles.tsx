@@ -18,7 +18,6 @@ import {
   Text,
   Tooltip,
 } from "@mantine/core";
-import { useSessionStorage } from "@mantine/hooks";
 import {
   IconAlertTriangle,
   IconFlame,
@@ -29,31 +28,24 @@ import {
   IconZoomCheck,
 } from "@tabler/icons-react";
 import { isNormal, makeSquare, makeUci, parseUci } from "chessops";
-import { parseFen } from "chessops/fen";
 import { useAtom, useSetAtom } from "jotai";
-import { useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { useContext, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
-import { commands, type PuzzleDatabaseInfo } from "@/bindings";
+import type { PuzzleDatabaseInfo } from "@/bindings";
 import {
   activeTabAtom,
-  currentPuzzleAtom,
-  currentPuzzleTimerAtom,
   hidePuzzleRatingAtom,
   jumpToNextPuzzleAtom,
   progressivePuzzlesAtom,
   puzzleRatingRangeAtom,
-  puzzleThemeAtom,
-  selectedPuzzleDbAtom,
   tabsAtom,
   trackPuzzleTimeAtom,
 } from "@/state/atoms";
-import { positionFromFen } from "@/utils/chessops";
 import { formatThemeLabel, formatTime } from "@/utils/format";
-import { type Completion, getPuzzleDatabases, type Puzzle } from "@/utils/puzzles";
+import type { Completion, Puzzle } from "@/utils/puzzles";
 import { createTab } from "@/utils/tabs";
 import { defaultTree } from "@/utils/treeReducer";
-import { unwrap } from "@/utils/unwrap";
 import ChallengeHistory from "../common/ChallengeHistory";
 import ConfirmModal from "../common/ConfirmModal";
 import GameNotation from "../common/GameNotation";
@@ -61,176 +53,15 @@ import MoveControls from "../common/MoveControls";
 import { TreeStateContext } from "../common/TreeStateContext";
 import AddPuzzle from "./AddPuzzle";
 import PuzzleBoard from "./PuzzleBoard";
+import { usePuzzlesSession, usePuzzleThemes } from "./usePuzzlesSession";
+
+const ADD_NEW_OPTION = "add";
 
 function Puzzles({ id }: { id: string }) {
-  const { t } = useTranslation();
-  const store = useContext(TreeStateContext)!;
-  const setFen = useStore(store, (s) => s.setFen);
-  const goToStart = useStore(store, (s) => s.goToStart);
-  const reset = useStore(store, (s) => s.reset);
-  const makeMove = useStore(store, (s) => s.makeMove);
-  const setShapes = useStore(store, (s) => s.setShapes);
-  const currentMove = useStore(store, (s) => s.currentNode().move);
-  const [puzzles, setPuzzles] = useSessionStorage<Puzzle[]>({
-    key: `${id}-puzzles`,
-    defaultValue: [],
-  });
-  const [currentPuzzle, setCurrentPuzzle] = useAtom(currentPuzzleAtom);
-
-  const [puzzleDbs, setPuzzleDbs] = useState<PuzzleDatabaseInfo[]>([]);
-  const [selectedDb, setSelectedDb] = useAtom(selectedPuzzleDbAtom);
-
-  const [settingsOpened, setSettingsOpened] = useState(false);
-
-  useEffect(() => {
-    getPuzzleDatabases().then((databases) => {
-      setPuzzleDbs(databases);
-      setSelectedDb((current) => (databases.some((db) => db.path === current) ? current : null));
-    });
-  }, [setSelectedDb]);
-
-  const [ratingRange, setRatingRange] = useAtom(puzzleRatingRangeAtom);
-
-  const themes = usePuzzleThemes(selectedDb);
-  function setPuzzle(puzzle: { fen: string; moves: string[] }) {
-    setFen(puzzle.fen);
-    makeMove({ payload: parseUci(puzzle.moves[0])! });
-  }
-
-  const solutionAbortRef = useRef<AbortController | null>(null);
-
-  async function generatePuzzle(db: string, force: boolean = false) {
-    let nextIndex = puzzles.findIndex((p, i) => i > currentPuzzle && p.completion === "incomplete");
-    if (nextIndex === -1) {
-      nextIndex = puzzles.findIndex((p, i) => i < currentPuzzle && p.completion === "incomplete");
-    }
-
-    if (nextIndex !== -1 && !force) {
-      solutionAbortRef.current?.abort();
-      setIsPlayingSolution(false);
-      setCurrentPuzzle(nextIndex);
-      setPuzzle(puzzles[nextIndex]);
-      if (trackTime) {
-        setTimerStart(Date.now() - (puzzles[nextIndex].timeSpent || 0));
-      }
-      return;
-    }
-
-    solutionAbortRef.current?.abort();
-    setIsPlayingSolution(false);
-
-    let range = ratingRange;
-    if (progressive) {
-      const rating = puzzles[currentPuzzle]?.rating;
-      if (rating) {
-        range = [rating + 50, rating + 100];
-        setRatingRange([rating + 50, rating + 100]);
-      }
-    }
-    const res = await commands.getPuzzle(db, range[0], range[1], themes.effectiveSelectedTheme);
-    const puzzle = unwrap(res);
-    const newPuzzle: Puzzle = {
-      ...puzzle,
-      moves: puzzle.moves.split(" "),
-      completion: "incomplete",
-    };
-    setPuzzles((puzzles) => {
-      return [...puzzles, newPuzzle];
-    });
-    setCurrentPuzzle(puzzles.length);
-    setPuzzle(newPuzzle);
-    if (trackTime) {
-      setTimerStart(Date.now());
-    }
-  }
-
-  async function changeCompletion(completion: Completion) {
-    const timeSpent = timerStart !== null ? Date.now() - timerStart : 0;
-    const puzzle = puzzles[currentPuzzle];
-    setPuzzles((puzzles) => {
-      puzzles[currentPuzzle].completion = completion;
-      puzzles[currentPuzzle].timeSpent = timeSpent;
-      return [...puzzles];
-    });
-    setTimerStart(null);
-
-    if (selectedDb && puzzle?.id) {
-      const res = await commands.getThemesForPuzzle(selectedDb, puzzle.id);
-      if (res.status === "ok") {
-        setPuzzles((puzzles) => {
-          puzzles[currentPuzzle].themes = res.data;
-          return [...puzzles];
-        });
-      }
-    }
-  }
-
-  const [addOpened, setAddOpened] = useState(false);
-  const [deleteModalOpened, setDeleteModalOpened] = useState(false);
-  const [isPlayingSolution, setIsPlayingSolution] = useState(false);
-
-  const [progressive] = useAtom(progressivePuzzlesAtom);
-  const [trackTime, setTrackTime] = useAtom(trackPuzzleTimeAtom);
-
-  const [timerStart, setTimerStart] = useAtom(currentPuzzleTimerAtom);
-  const [, setTick] = useState(0);
-  const isPuzzleIncomplete = puzzles[currentPuzzle]?.completion === "incomplete";
-  const elapsedTime =
-    timerStart && isPuzzleIncomplete && trackTime
-      ? Date.now() - timerStart
-      : puzzles[currentPuzzle]?.timeSpent || 0;
-
-  useEffect(() => {
-    if (trackTime && isPuzzleIncomplete && timerStart === null) {
-      setTimerStart(Date.now());
-    }
-  }, [trackTime, isPuzzleIncomplete, timerStart, setTimerStart]);
-
-  useEffect(() => {
-    if (!trackTime || !isPuzzleIncomplete || timerStart === null) return;
-
-    const displayInterval = setInterval(() => {
-      setTick((t) => t + 1);
-    }, 100);
-
-    return () => clearInterval(displayInterval);
-  }, [trackTime, isPuzzleIncomplete, timerStart]);
-
-  useEffect(() => {
-    return () => {
-      if (trackTime && timerStart !== null && isPuzzleIncomplete) {
-        const finalElapsed = Date.now() - timerStart;
-        setPuzzles((prev) => {
-          const newPuzzles = [...prev];
-          if (newPuzzles[currentPuzzle]) {
-            newPuzzles[currentPuzzle].timeSpent = finalElapsed;
-          }
-          return newPuzzles;
-        });
-      }
-    };
-  }, [trackTime, timerStart, currentPuzzle, isPuzzleIncomplete, setPuzzles]);
-
   const [, setTabs] = useAtom(tabsAtom);
   const setActiveTab = useSetAtom(activeTabAtom);
-
-  const turnToMove =
-    puzzles[currentPuzzle] !== undefined
-      ? positionFromFen(puzzles[currentPuzzle]?.fen)[0]?.turn
-      : null;
-
-  function selectPuzzle(i: number) {
-    if (i === currentPuzzle) return;
-    solutionAbortRef.current?.abort();
-    setIsPlayingSolution(false);
-    setCurrentPuzzle(i);
-    setPuzzle(puzzles[i]);
-    if (puzzles[i].completion === "incomplete") {
-      setTimerStart(Date.now() - (puzzles[i].timeSpent || 0));
-    } else {
-      setTimerStart(null);
-    }
-  }
+  const session = usePuzzlesSession(id);
+  const { puzzles, currentPuzzle, selectedDb, themes } = session;
 
   return (
     <>
@@ -239,180 +70,188 @@ function Puzzles({ id }: { id: string }) {
           key={currentPuzzle}
           puzzles={puzzles}
           currentPuzzle={currentPuzzle}
-          changeCompletion={changeCompletion}
-          generatePuzzle={generatePuzzle}
+          changeCompletion={session.changeCompletion}
+          generatePuzzle={session.generatePuzzle}
           db={selectedDb}
         />
       </Portal>
       <Portal target="#topRight" style={{ height: "100%" }}>
-        <Paper
-          h="100%"
-          withBorder
-          p="md"
-          style={{
-            overflow: "hidden",
-          }}
-        >
+        <Paper h="100%" withBorder p="md" style={{ overflow: "hidden" }}>
           <AddPuzzle
-            puzzleDbs={puzzleDbs}
-            opened={addOpened}
-            setOpened={setAddOpened}
-            setPuzzleDbs={setPuzzleDbs}
+            puzzleDbs={session.puzzleDbs}
+            opened={session.addOpened}
+            setOpened={session.setAddOpened}
+            setPuzzleDbs={session.setPuzzleDbs}
           />
           <ConfirmModal
             title="Delete Puzzle Database"
             description="Are you sure you want to delete this puzzle database?"
-            opened={deleteModalOpened}
-            onClose={() => setDeleteModalOpened(false)}
-            onConfirm={async () => {
-              if (selectedDb) {
-                await commands.deletePuzzleDatabase(selectedDb);
-                setPuzzleDbs((dbs) => dbs.filter((db) => db.path !== selectedDb));
-                setSelectedDb(null);
-                setPuzzles([]);
-                reset();
-                setTimerStart(null);
-                setIsPlayingSolution(false);
-              }
-              setDeleteModalOpened(false);
-            }}
+            opened={session.deleteModalOpened}
+            onClose={() => session.setDeleteModalOpened(false)}
+            onConfirm={session.confirmDelete}
           />
-          <Group justify="space-between" pb="sm">
-            <Select
-              style={{ flex: 1 }}
-              data={puzzleDbs
-                .map((p) => ({
-                  label: p.title.replace(/\.(duckdb|db3)$/i, ""),
-                  value: p.path,
-                }))
-                .concat({ label: `+ ${t("Common.AddNew")}`, value: "add" })}
-              value={selectedDb}
-              clearable={false}
-              placeholder={t("Puzzle.SelectDatabase")}
-              onChange={(v) => {
-                if (v === "add") {
-                  setAddOpened(true);
-                } else {
-                  setSelectedDb(v);
-                }
-              }}
-            />
-            <Group gap="xs">
-              <Tooltip label="Delete database">
-                <ActionIcon
-                  color="red"
-                  disabled={!selectedDb}
-                  onClick={() => setDeleteModalOpened(true)}
-                >
-                  <IconTrash size={20} />
-                </ActionIcon>
-              </Tooltip>
-              <Tooltip label={t("SideBar.Settings")}>
-                <ActionIcon onClick={() => setSettingsOpened((o) => !o)}>
-                  <IconSettings size={20} />
-                </ActionIcon>
-              </Tooltip>
-            </Group>
-          </Group>
+          <PuzzleToolbar
+            puzzleDbs={session.puzzleDbs}
+            selectedDb={selectedDb}
+            onSelectDb={(value) => {
+              if (value === ADD_NEW_OPTION) {
+                session.setAddOpened(true);
+              } else {
+                session.setSelectedDb(value);
+              }
+            }}
+            onDelete={() => session.setDeleteModalOpened(true)}
+            onToggleSettings={() => session.setSettingsOpened((open) => !open)}
+          />
           <PuzzleSettings
             themes={themes}
-            settingsOpened={settingsOpened}
-            setSettingsOpened={setSettingsOpened}
+            settingsOpened={session.settingsOpened}
+            setSettingsOpened={session.setSettingsOpened}
             onTrackTimeChange={(enabled) => {
-              if (!enabled) setTimerStart(null);
-              setTrackTime(enabled);
+              if (!enabled) session.setTimerStart(null);
+              session.setTrackTime(enabled);
             }}
           />
           <PuzzleStats
             puzzle={puzzles[currentPuzzle]}
             puzzles={puzzles}
-            elapsedTime={elapsedTime}
+            elapsedTime={session.elapsedTime}
           />
-          <Group justify="space-between">
-            <Group gap="xs" wrap="nowrap">
-              {turnToMove && (
-                <Box
-                  aria-hidden="true"
-                  w="1.25rem"
-                  h="1.25rem"
-                  style={{
-                    flexShrink: 0,
-                    backgroundColor: turnToMove === "white" ? "#000" : "#fff",
-                    border: "1px solid var(--mantine-color-gray-6)",
-                    borderRadius: "2px",
-                  }}
-                />
-              )}
-              <Text fz="1.75rem" fw={500}>
-                {!turnToMove
-                  ? ""
-                  : turnToMove === "white"
-                    ? t("Fen.BlackToMove")
-                    : t("Fen.WhiteToMove")}
-              </Text>
-            </Group>
-            <Group gap="xs">
-              <Tooltip label={t("Puzzle.NewPuzzle")}>
-                <ActionIcon
-                  disabled={!selectedDb}
-                  onClick={() => generatePuzzle(selectedDb!, true)}
-                >
-                  <IconPlus />
-                </ActionIcon>
-              </Tooltip>
-              <Tooltip label={t("Puzzle.AnalyzePosition")}>
-                <ActionIcon
-                  disabled={!selectedDb}
-                  onClick={() =>
-                    createTab({
-                      tab: {
-                        name: "Puzzle Analysis",
-                        type: "analysis",
-                      },
-                      setTabs,
-                      setActiveTab,
-                      pgn: puzzles[currentPuzzle]?.moves.join(" "),
-                      headers: {
-                        ...defaultTree().headers,
-                        fen: puzzles[currentPuzzle]?.fen,
-                        orientation:
-                          parseFen(puzzles[currentPuzzle].fen).unwrap().turn === "white"
-                            ? "black"
-                            : "white",
-                      },
-                    })
-                  }
-                >
-                  <IconZoomCheck />
-                </ActionIcon>
-              </Tooltip>
-              <Tooltip label={t("Puzzle.ClearSession")}>
-                <ActionIcon
-                  onClick={() => {
-                    setPuzzles([]);
-                    reset();
-                    setTimerStart(null);
-                    setIsPlayingSolution(false);
-                  }}
-                >
-                  <IconX />
-                </ActionIcon>
-              </Tooltip>
-            </Group>
-          </Group>
+          <PuzzleActions
+            turnToMove={session.turnToMove}
+            disabled={!selectedDb}
+            onNewPuzzle={() => session.generatePuzzle(selectedDb!, true)}
+            onAnalyze={() => {
+              const analysis = session.analyzePuzzle();
+              if (!analysis) return;
+              createTab({
+                tab: { name: "Puzzle Analysis", type: "analysis" },
+                setTabs,
+                setActiveTab,
+                pgn: analysis.pgn,
+                headers: {
+                  ...defaultTree().headers,
+                  fen: analysis.fen,
+                  orientation: analysis.orientation,
+                },
+              });
+            }}
+            onClear={session.clearSession}
+          />
           <PuzzleSolutionControls
             puzzle={puzzles[currentPuzzle]}
-            solutionAbortRef={solutionAbortRef}
-            isPlayingSolution={isPlayingSolution}
-            setIsPlayingSolution={setIsPlayingSolution}
-            changeCompletion={changeCompletion}
+            solutionAbortRef={session.solutionAbortRef}
+            isPlayingSolution={session.isPlayingSolution}
+            setIsPlayingSolution={session.setIsPlayingSolution}
+            changeCompletion={session.changeCompletion}
           />
         </Paper>
       </Portal>
-      <PuzzleHistory puzzles={puzzles} currentPuzzle={currentPuzzle} select={selectPuzzle} />
+      <PuzzleHistory puzzles={puzzles} currentPuzzle={currentPuzzle} select={session.selectPuzzle} />
     </>
   );
 }
+
+function PuzzleToolbar({
+  puzzleDbs,
+  selectedDb,
+  onSelectDb,
+  onDelete,
+  onToggleSettings,
+}: {
+  puzzleDbs: PuzzleDatabaseInfo[];
+  selectedDb: string | null;
+  onSelectDb: (value: string) => void;
+  onDelete: () => void;
+  onToggleSettings: () => void;
+}) {
+  const { t } = useTranslation();
+  const options = puzzleDbs
+    .map((p) => ({ label: p.title.replace(/\.(duckdb|db3)$/i, ""), value: p.path }))
+    .concat({ label: `+ ${t("Common.AddNew")}`, value: ADD_NEW_OPTION });
+
+  return (
+    <Group justify="space-between" pb="sm">
+      <Select
+        style={{ flex: 1 }}
+        data={options}
+        value={selectedDb}
+        clearable={false}
+        placeholder={t("Puzzle.SelectDatabase")}
+        onChange={(v) => v && onSelectDb(v)}
+      />
+      <Group gap="xs">
+        <Tooltip label="Delete database">
+          <ActionIcon color="red" disabled={!selectedDb} onClick={onDelete}>
+            <IconTrash size={20} />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label={t("SideBar.Settings")}>
+          <ActionIcon onClick={onToggleSettings}>
+            <IconSettings size={20} />
+          </ActionIcon>
+        </Tooltip>
+      </Group>
+    </Group>
+  );
+}
+
+function PuzzleActions({
+  turnToMove,
+  disabled,
+  onNewPuzzle,
+  onAnalyze,
+  onClear,
+}: {
+  turnToMove: "white" | "black" | null;
+  disabled: boolean;
+  onNewPuzzle: () => void;
+  onAnalyze: () => void;
+  onClear: () => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <Group justify="space-between">
+      <Group gap="xs" wrap="nowrap">
+        {turnToMove && (
+          <Box
+            aria-hidden="true"
+            w="1.25rem"
+            h="1.25rem"
+            style={{
+              flexShrink: 0,
+              backgroundColor: turnToMove === "white" ? "#000" : "#fff",
+              border: "1px solid var(--mantine-color-gray-6)",
+              borderRadius: "2px",
+            }}
+          />
+        )}
+        <Text fz="1.75rem" fw={500}>
+          {!turnToMove ? "" : turnToMove === "white" ? t("Fen.BlackToMove") : t("Fen.WhiteToMove")}
+        </Text>
+      </Group>
+      <Group gap="xs">
+        <Tooltip label={t("Puzzle.NewPuzzle")}>
+          <ActionIcon disabled={disabled} onClick={onNewPuzzle}>
+            <IconPlus />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label={t("Puzzle.AnalyzePosition")}>
+          <ActionIcon disabled={disabled} onClick={onAnalyze}>
+            <IconZoomCheck />
+          </ActionIcon>
+        </Tooltip>
+        <Tooltip label={t("Puzzle.ClearSession")}>
+          <ActionIcon onClick={onClear}>
+            <IconX />
+          </ActionIcon>
+        </Tooltip>
+      </Group>
+    </Group>
+  );
+}
+
 
 function PuzzleSolutionControls({
   puzzle,
@@ -537,38 +376,6 @@ function PuzzleSolutionControls({
       </Button>
     </Group>
   );
-}
-
-function usePuzzleThemes(selectedDb: string | null) {
-  const [selectedTheme, setSelectedTheme] = useAtom(puzzleThemeAtom);
-  const [availableThemes, setAvailableThemes] = useState<string[]>([]);
-  const [themesTableMissing, setThemesTableMissing] = useState(false);
-  const effectiveSelectedTheme =
-    selectedTheme && availableThemes.includes(selectedTheme) ? selectedTheme : null;
-
-  useEffect(() => {
-    setThemesTableMissing(false);
-
-    if (!selectedDb) {
-      setAvailableThemes([]);
-      return;
-    }
-
-    commands.getPuzzleThemes(selectedDb).then((res) => {
-      if (res.status === "ok") {
-        setAvailableThemes(res.data);
-        return;
-      }
-
-      setAvailableThemes([]);
-
-      if (typeof res.error === "string" && res.error.includes("no such table")) {
-        setThemesTableMissing(true);
-      }
-    });
-  }, [selectedDb]);
-
-  return { availableThemes, effectiveSelectedTheme, setSelectedTheme, themesTableMissing };
 }
 
 function PuzzleSettings({
