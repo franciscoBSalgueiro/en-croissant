@@ -6,7 +6,17 @@ on:
   pull_request:
     branches:
       - "*"
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
+    inputs:
+      comparison_sha:
+        description: Optional commit SHA for the dependency history comparison
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   test:
@@ -14,6 +24,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -25,10 +37,33 @@ jobs:
           cache: "pnpm"
 
       - name: Install app dependencies
+        id: install
         run: pnpm install --frozen-lockfile
 
       - name: Run linter
         run: pnpm lint:ci
+
+      - name: Run dependency history check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+          DISPATCH_SHA: ${{ inputs.comparison_sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          result_file="$RUNNER_TEMP/deps-history.json"
+          authorized_file="$RUNNER_TEMP/deps-authorized-additions.json"
+          node scripts/lint-deps-history-authorization.mjs "$result_file"
+          comparison_sha="$(jq -r '.comparisonSha' "$result_file")"
+          jq '.authorized' "$result_file" > "$authorized_file"
+          pnpm lint:deps:history "$comparison_sha" --allow-additions-json "$authorized_file"
 
       - name: Run tests
         run: pnpm test
