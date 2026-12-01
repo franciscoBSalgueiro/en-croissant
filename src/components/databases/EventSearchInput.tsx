@@ -1,7 +1,7 @@
 import { Autocomplete } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { type ReactNode, useState } from "react";
-import type { Event } from "@/bindings";
+import type { Tournament } from "@/application/databases/types";
 import { query_tournaments } from "@/utils/db";
 
 export function EventSearchInput({
@@ -19,7 +19,7 @@ export function EventSearchInput({
   withinPortal?: boolean;
   setValue: (val: string | undefined) => void;
 }) {
-  const [data, setData] = useState<Event[]>([]);
+  const [data, setData] = useState<Tournament[]>([]);
 
   async function handleChange(val: string) {
     setValue(val.trim().length === 0 ? undefined : val);

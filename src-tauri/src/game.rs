@@ -990,7 +990,7 @@ impl Visitor for OpeningBookPgnVisitor {
             }
         };
 
-        let uci = UciMove::from_move(mv.clone(), self.castling_mode).to_string();
+        let uci = UciMove::from_move(mv, self.castling_mode).to_string();
         self.moves.push(uci);
         self.current_position.play_unchecked(mv);
         ControlFlow::Continue(())

@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import useSWRImmutable from "swr/immutable";
 import { match } from "ts-pattern";
 import { useStore } from "zustand";
-import type { Event, NormalizedGame } from "@/bindings";
+import type { NormalizedGame, Tournament } from "@/application/databases/types";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
 import type { DatabaseViewStore } from "@/state/store/database";
 import { getTournamentGames } from "@/utils/db";
@@ -31,7 +31,7 @@ const gamePoints = (game: NormalizedGame, player: string) => {
     .otherwise(() => 0);
 };
 
-function TournamentCard({ tournament, file }: { tournament: Event; file: string }) {
+function TournamentCard({ tournament, file }: { tournament: Tournament; file: string }) {
   const { t } = useTranslation();
   const store = useContext(DatabaseViewStateContext)!;
   const tournamentsActiveTab = useStore(store, (s) => s.tournaments.activeTab);

@@ -5,8 +5,10 @@ import { makeSan, parseSan } from "chessops/san";
 import { type Draft, produce } from "immer";
 import { createStore, type StateCreator } from "zustand";
 import { persist } from "zustand/middleware";
-import type { BestMoves, Outcome, Score } from "@/bindings";
-import { createDebouncedSessionStorage } from "./debouncedStorage";
+import { toBoardShapes } from "@/adapters/chessground/shapes";
+import { treeSessionStorage } from "@/adapters/session/treeSessionStorage";
+import { nextPosition } from "@/application/tree/nextPosition";
+import type { AnalysisMove, Outcome, Score } from "@/domain/tree";
 import { ANNOTATION_INFO, type Annotation } from "@/utils/annotation";
 import { getPGN } from "@/utils/chess";
 import { parseSanOrUci, positionFromFen } from "@/utils/chessops";
@@ -73,7 +75,7 @@ export interface TreeStoreState extends TreeState {
 
     addAnalysis: (
         analysis: {
-            best: BestMoves[];
+            best: AnalysisMove[];
             novelty: boolean;
             is_sacrifice: boolean;
         }[],
@@ -127,62 +129,199 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                 }),
             ),
 
-        goToNext: () =>
-            set((state) => {
-                const { practicePath } = state;
+        ...navigationActions(set),
+        ...moveActions(set, get),
+        ...metadataActions(set),
+    });
 
-                // In practice mode, block navigation past the drill position
-                if (practicePath && state.position.length >= practicePath.length) {
-                    return state;
-                }
-
-                // In practice mode, follow the drill path; otherwise take first child
-                const childIndex = practicePath ? practicePath[state.position.length] : 0;
-
-                const node = getNodeAtPath(state.root, state.position);
-                if (!node || !node.children[childIndex]?.move) return state;
-                const san = node.children[childIndex].san;
-                if (!san) return state;
-                playSound(san.includes("x"), san.includes("+"));
-                return {
-                    ...state,
-                    position: [...state.position, childIndex],
-                };
-            }),
-        goToPrevious: () =>
-            set((state) => ({
-                ...state,
-                position: state.position.slice(0, -1),
-            })),
-
-        goToAnnotation: (annotation, color) =>
-            set(
-                produce((state) => {
-                    const colorN = color === "white" ? 1 : 0;
-
-                    let p: number[] = state.position;
-                    let node = getNodeAtPath(state.root, p);
-                    while (true) {
-                        if (node.children.length === 0) {
-                            p = [];
-                        } else {
-                            p.push(0);
-                        }
-
-                        node = getNodeAtPath(state.root, p);
-
-                        if (
-                            node.annotations.includes(annotation) &&
-                            node.halfMoves % 2 === colorN
-                        ) {
-                            break;
-                        }
-                    }
-
-                    state.position = p;
-                }),
+    if (id) {
+        return createStore<TreeStoreState>()(
+            persist<TreeStoreState, [], [], TreeState & { practicePath?: number[] | null }>(
+                stateCreator,
+                {
+                    name: id,
+                    storage: treeSessionStorage,
+                },
             ),
+        );
+    }
 
+    return createStore<TreeStoreState>()(stateCreator);
+};
+
+type TreeSet = Parameters<StateCreator<TreeStoreState>>[0];
+type TreeGet = Parameters<StateCreator<TreeStoreState>>[1];
+
+type NavigationActions = Pick<
+    TreeStoreState,
+    | "goToNext"
+    | "goToPrevious"
+    | "goToAnnotation"
+    | "goToEnd"
+    | "goToStart"
+    | "goToMove"
+    | "goToBranchStart"
+    | "goToBranchEnd"
+    | "nextBranch"
+    | "previousBranch"
+    | "nextBranching"
+    | "previousBranching"
+>;
+
+type StateMutator = (state: TreeStoreState) => TreeStoreState;
+
+function goToNextNode(state: TreeStoreState): TreeStoreState {
+    const next = nextPosition(state);
+    if (next.position === state.position) return state;
+    if (next.sound) playSound(next.sound.capture, next.sound.check);
+    return { ...state, position: next.position };
+}
+
+function goToPreviousNode(state: TreeStoreState): TreeStoreState {
+    return { ...state, position: state.position.slice(0, -1) };
+}
+
+function findAnnotationPosition(annotation: Annotation, color: "white" | "black"): StateMutator {
+    return produce((state) => {
+        const colorN = color === "white" ? 1 : 0;
+        let p: number[] = state.position;
+        let node = getNodeAtPath(state.root, p);
+
+        while (true) {
+            if (node.children.length === 0) {
+                p = [];
+            } else {
+                p.push(0);
+            }
+
+            node = getNodeAtPath(state.root, p);
+
+            if (node.annotations.includes(annotation) && node.halfMoves % 2 === colorN) {
+                break;
+            }
+        }
+
+        state.position = p;
+    });
+}
+
+function goToLastNode(state: TreeStoreState): TreeStoreState {
+    return produce((draft) => {
+        const endPosition: number[] = [];
+        let currentNode = draft.root;
+        while (currentNode.children.length > 0) {
+            endPosition.push(0);
+            currentNode = currentNode.children[0];
+        }
+        draft.position = endPosition;
+    })(state);
+}
+
+function goToBranchStartNode(state: TreeStoreState): TreeStoreState {
+    return produce((draft) => {
+        while (draft.position.length > 0 && draft.position[draft.position.length - 1] !== 0) {
+            draft.position = draft.position.slice(0, -1);
+        }
+
+        while (draft.position.length > 0 && draft.position[draft.position.length - 1] === 0) {
+            draft.position = draft.position.slice(0, -1);
+        }
+    })(state);
+}
+
+function goToBranchEndNode(state: TreeStoreState): TreeStoreState {
+    return produce((draft) => {
+        let currentNode = getNodeAtPath(draft.root, draft.position);
+        while (currentNode.children.length > 0) {
+            draft.position.push(0);
+            currentNode = currentNode.children[0];
+        }
+    })(state);
+}
+
+function stepBranch(state: TreeStoreState, offset: 1 | -1): TreeStoreState {
+    return produce((draft) => {
+        if (draft.position.length === 0) return;
+
+        const parent = getNodeAtPath(draft.root, draft.position.slice(0, -1));
+        const branchIndex = draft.position[draft.position.length - 1];
+        const node = parent.children[branchIndex];
+
+        // Makes the navigation more fluid and compatible with next/previous branching
+        if (node.children.length >= 2 && parent.children.length <= 1) {
+            draft.position.push(0);
+        }
+
+        draft.position = [
+            ...draft.position.slice(0, -1),
+            (branchIndex + offset + parent.children.length) % parent.children.length,
+        ];
+    })(state);
+}
+
+function stepBranchingForward(state: TreeStoreState): TreeStoreState {
+    return produce((draft) => {
+        let node = getNodeAtPath(draft.root, draft.position);
+        let branchCount = node.children.length;
+
+        if (branchCount === 0) return;
+
+        do {
+            draft.position.push(0);
+            node = node.children[0];
+            branchCount = node.children.length;
+        } while (branchCount === 1);
+    })(state);
+}
+
+function stepBranchingBackward(state: TreeStoreState): TreeStoreState {
+    return produce((draft) => {
+        if (draft.position.length === 0) return;
+
+        let node = getNodeAtPath(draft.root, draft.position);
+        if (node.children.length === 0) return;
+
+        let branchCount = node.children.length;
+
+        do {
+            draft.position = draft.position.slice(0, -1);
+            node = getNodeAtPath(draft.root, draft.position);
+            branchCount = node.children.length;
+        } while (branchCount === 1 && draft.position.length > 0);
+    })(state);
+}
+
+function navigationActions(set: TreeSet): NavigationActions {
+    return {
+        goToNext: () => set(goToNextNode),
+        goToPrevious: () => set(goToPreviousNode),
+        goToAnnotation: (annotation, color) => set(findAnnotationPosition(annotation, color)),
+        goToEnd: () => set(goToLastNode),
+        goToStart: () => set((state) => ({ ...state, position: state.headers.start || [] })),
+        goToMove: (move) => set((state) => ({ ...state, position: move })),
+        goToBranchStart: () => set(goToBranchStartNode),
+        goToBranchEnd: () => set(goToBranchEndNode),
+        nextBranch: () => set((state) => stepBranch(state, 1)),
+        previousBranch: () => set((state) => stepBranch(state, -1)),
+        nextBranching: () => set(stepBranchingForward),
+        previousBranching: () => set(stepBranchingBackward),
+    };
+}
+
+type MoveActions = Pick<
+    TreeStoreState,
+    | "makeMove"
+    | "appendMove"
+    | "makeMoves"
+    | "deleteMove"
+    | "promoteVariation"
+    | "promoteToMainline"
+    | "copyVariationPgn"
+    | "copyPgn"
+>;
+
+function moveActions(set: TreeSet, get: TreeGet): MoveActions {
+    return {
         makeMove: ({ payload, changePosition, mainline, clock, changeHeaders = true }) => {
             set(
                 produce((state) => {
@@ -237,133 +376,6 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     }
                 }),
             ),
-        goToEnd: () =>
-            set(
-                produce((state) => {
-                    const endPosition: number[] = [];
-                    let currentNode = state.root;
-                    while (currentNode.children.length > 0) {
-                        endPosition.push(0);
-                        currentNode = currentNode.children[0];
-                    }
-                    state.position = endPosition;
-                }),
-            ),
-        goToStart: () =>
-            set((state) => ({
-                ...state,
-                position: state.headers.start || [],
-            })),
-        goToMove: (move) =>
-            set((state) => ({
-                ...state,
-                position: move,
-            })),
-        goToBranchStart: () => {
-            set(
-                produce((state) => {
-                    if (
-                        state.position.length > 0 &&
-                        state.position[state.position.length - 1] !== 0
-                    ) {
-                        state.position = state.position.slice(0, -1);
-                    }
-
-                    while (
-                        state.position.length > 0 &&
-                        state.position[state.position.length - 1] === 0
-                    ) {
-                        state.position = state.position.slice(0, -1);
-                    }
-                }),
-            );
-        },
-
-        goToBranchEnd: () => {
-            set(
-                produce((state) => {
-                    let currentNode = getNodeAtPath(state.root, state.position);
-                    while (currentNode.children.length > 0) {
-                        state.position.push(0);
-                        currentNode = currentNode.children[0];
-                    }
-                }),
-            );
-        },
-
-        nextBranch: () =>
-            set(
-                produce((state) => {
-                    if (state.position.length === 0) return;
-
-                    const parent = getNodeAtPath(state.root, state.position.slice(0, -1));
-                    const branchIndex = state.position[state.position.length - 1];
-                    const node = parent.children[branchIndex];
-
-                    // Makes the navigation more fluid and compatible with next/previous branching
-                    if (node.children.length >= 2 && parent.children.length <= 1) {
-                        state.position.push(0);
-                    }
-
-                    state.position = [
-                        ...state.position.slice(0, -1),
-                        (branchIndex + 1) % parent.children.length,
-                    ];
-                }),
-            ),
-        previousBranch: () =>
-            set(
-                produce((state) => {
-                    if (state.position.length === 0) return;
-
-                    const parent = getNodeAtPath(state.root, state.position.slice(0, -1));
-                    const branchIndex = state.position[state.position.length - 1];
-                    const node = parent.children[branchIndex];
-
-                    // Makes the navigation more fluid and compatible with next/previous branching
-                    if (node.children.length >= 2 && parent.children.length <= 1) {
-                        state.position.push(0);
-                    }
-
-                    state.position = [
-                        ...state.position.slice(0, -1),
-                        (branchIndex + parent.children.length - 1) % parent.children.length,
-                    ];
-                }),
-            ),
-
-        nextBranching: () =>
-            set(
-                produce((state) => {
-                    let node = getNodeAtPath(state.root, state.position);
-                    let branchCount = node.children.length;
-
-                    if (branchCount === 0) return;
-
-                    do {
-                        state.position.push(0);
-                        node = node.children[0];
-                        branchCount = node.children.length;
-                    } while (branchCount === 1);
-                }),
-            ),
-
-        previousBranching: () =>
-            set(
-                produce((state) => {
-                    let node = getNodeAtPath(state.root, state.position);
-                    let branchCount = node.children.length;
-
-                    if (state.position.length === 0) return;
-
-                    do {
-                        state.position = state.position.slice(0, -1);
-                        node = getNodeAtPath(state.root, state.position);
-                        branchCount = node.children.length;
-                    } while (branchCount === 1 && state.position.length > 0);
-                }),
-            ),
-
         deleteMove: (path) =>
             set(
                 produce((state) => {
@@ -412,6 +424,25 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
             });
             navigator.clipboard.writeText(pgn);
         },
+    };
+}
+
+type MetadataActions = Pick<
+    TreeStoreState,
+    | "setStart"
+    | "setAnnotation"
+    | "setComment"
+    | "setHeaders"
+    | "setResult"
+    | "setShapes"
+    | "setScore"
+    | "addAnalysis"
+    | "setReportInProgress"
+    | "clearShapes"
+>;
+
+function metadataActions(set: TreeSet): MetadataActions {
+    return {
         setStart: (start) =>
             set(
                 produce((state) => {
@@ -511,19 +542,8 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     }
                 }),
             ),
-    });
-
-    if (id) {
-        return createStore<TreeStoreState>()(
-            persist(stateCreator, {
-                name: id,
-                storage: createDebouncedSessionStorage<TreeStoreState>(),
-            }),
-        );
-    }
-
-    return createStore<TreeStoreState>()(stateCreator);
-};
+    };
+}
 
 function makeMove({
     state,
@@ -676,11 +696,11 @@ function promoteVariation(state: TreeState, path: number[]) {
     state.position[i] = 0;
 }
 
-function setShapes(state: TreeState, shapes: DrawShape[]) {
+function setShapes(state: TreeState, chessgroundShapes: DrawShape[]) {
     const node = getNodeAtPath(state.root, state.position);
     if (!node) return state;
 
-    const [shape] = shapes;
+    const [shape] = toBoardShapes(chessgroundShapes);
     if (shape) {
         const index = node.shapes.findIndex((s) => s.orig === shape.orig && s.dest === shape.dest);
 
@@ -696,120 +716,150 @@ function setShapes(state: TreeState, shapes: DrawShape[]) {
     return state;
 }
 
+const MISTAKE_ANNOTATIONS = new Set<Annotation>(["??", "?", "?!"]);
+
 function addAnalysis(
     state: TreeState,
-    analysis: {
-        best: BestMoves[];
-        novelty: boolean;
-        is_sacrifice: boolean;
-    }[],
+    analysis: AnalysisStep[],
     options?: { showVariations: boolean },
 ) {
-    let cur = state.root;
-    let i = 0;
+    let cur: TreeNode | undefined = state.root;
     let parent: TreeNode | undefined;
+    let i = 0;
 
     while (cur !== undefined && i < analysis.length) {
-        const [pos] = positionFromFen(cur.fen);
-        if (pos && !pos.isEnd() && analysis[i].best.length > 0) {
-            cur.score = analysis[i].best[0].score;
-            let prevScore = null;
-            let prevprevScore = null;
-            let prevMoves: BestMoves[] = [];
-            if (i > 0) {
-                prevScore = analysis[i - 1].best[0].score;
-                prevMoves = analysis[i - 1].best;
-            }
-            if (i > 1) {
-                prevprevScore = analysis[i - 2].best[0].score;
-            }
-            const curScore = analysis[i].best[0].score;
-            const color = cur.halfMoves % 2 === 1 ? "white" : "black";
-            const annotation = getAnnotation(
-                prevprevScore?.value || null,
-                prevScore?.value || null,
-                curScore.value,
-                color,
-                prevMoves,
-                analysis[i].is_sacrifice,
-                cur.san || "",
-            );
-            if (annotation) {
-                cur.annotations = [...cur.annotations, annotation];
-
-                if (
-                    options?.showVariations &&
-                    (annotation === "??" || annotation === "?" || annotation === "?!") &&
-                    parent &&
-                    i > 0 &&
-                    analysis[i - 1].best.length > 0
-                ) {
-                    const bestMoveUci = analysis[i - 1].best[0].uciMoves[0];
-                    const [parentPos] = positionFromFen(parent.fen);
-                    if (parentPos) {
-                        const bestMove = parseUci(bestMoveUci);
-                        if (bestMove) {
-                            const existingChild = parent.children.find(
-                                (c) =>
-                                    c.move &&
-                                    isNormal(c.move) &&
-                                    isNormal(bestMove) &&
-                                    c.move.from === bestMove.from &&
-                                    c.move.to === bestMove.to &&
-                                    c.move.promotion === bestMove.promotion,
-                            );
-
-                            if (!existingChild) {
-                                const san = makeSan(parentPos, bestMove);
-                                parentPos.play(bestMove);
-                                const newFen = makeFen(parentPos.toSetup());
-                                const variationNode = createNode({
-                                    fen: newFen,
-                                    move: bestMove,
-                                    san,
-                                    halfMoves: parent.halfMoves + 1,
-                                });
-
-                                let currentVarNode = variationNode;
-                                const currentVarPos = parentPos;
-
-                                const pv = analysis[i - 1].best[0].uciMoves;
-                                if (pv.length > 1) {
-                                    for (let j = 1; j < Math.min(pv.length, 10); j++) {
-                                        const nextMoveUci = pv[j];
-                                        const nextMove = parseUci(nextMoveUci);
-                                        if (nextMove) {
-                                            const nextSan = makeSan(currentVarPos, nextMove);
-                                            currentVarPos.play(nextMove);
-                                            const nextFen = makeFen(currentVarPos.toSetup());
-                                            const nextNode = createNode({
-                                                fen: nextFen,
-                                                move: nextMove,
-                                                san: nextSan,
-                                                halfMoves: currentVarNode.halfMoves + 1,
-                                            });
-                                            currentVarNode.children.push(nextNode);
-                                            currentVarNode = nextNode;
-                                        }
-                                    }
-                                }
-
-                                parent.children.push(variationNode);
-                            }
-                        }
-                    }
-                }
-            }
-            if (analysis[i].novelty) {
-                cur.annotations = [...cur.annotations, "N"];
-            }
-            cur.annotations = [...new Set(cur.annotations)];
-            cur.annotations.sort((a, b) =>
-                ANNOTATION_INFO[a].nag > ANNOTATION_INFO[b].nag ? 1 : -1,
-            );
-        }
+        applyAnalysisStep(cur, analysis, i, parent, options);
         parent = cur;
         cur = cur.children[0];
         i++;
     }
+}
+
+function applyAnalysisStep(
+    cur: TreeNode,
+    analysis: AnalysisStep[],
+    i: number,
+    parent: TreeNode | undefined,
+    options?: { showVariations: boolean },
+) {
+    const step = analysis[i];
+    if (step.best.length === 0) return;
+
+    const [pos] = positionFromFen(cur.fen);
+    if (!pos || pos.isEnd()) return;
+
+    cur.score = step.best[0].score;
+
+    const annotation = getTrendAnnotation(analysis, i, cur);
+    if (annotation) {
+        cur.annotations = [...cur.annotations, annotation];
+        addMistakeVariation(parent, analysis, i, annotation, options);
+    }
+    if (step.novelty) {
+        cur.annotations = [...cur.annotations, "N"];
+    }
+    cur.annotations = sortAnnotations([...new Set(cur.annotations)]);
+}
+
+function addMistakeVariation(
+    parent: TreeNode | undefined,
+    analysis: AnalysisStep[],
+    i: number,
+    annotation: Annotation,
+    options?: { showVariations: boolean },
+) {
+    if (!options?.showVariations || !parent || i === 0) return;
+    if (!MISTAKE_ANNOTATIONS.has(annotation)) return;
+
+    const previousBest = analysis[i - 1].best;
+    if (previousBest.length === 0) return;
+    addBestMoveVariation(parent, previousBest[0]);
+}
+
+function sortAnnotations(annotations: Annotation[]) {
+    return annotations.sort((a, b) => (ANNOTATION_INFO[a].nag > ANNOTATION_INFO[b].nag ? 1 : -1));
+}
+
+type AnalysisStep = {
+    best: AnalysisMove[];
+    novelty: boolean;
+    is_sacrifice: boolean;
+};
+
+function getTrendAnnotation(
+    analysis: AnalysisStep[],
+    i: number,
+    cur: TreeNode,
+): ReturnType<typeof getAnnotation> {
+    let prevScore = null;
+    let prevprevScore = null;
+    let prevMoves: AnalysisMove[] = [];
+    if (i > 0) {
+        prevScore = analysis[i - 1].best[0].score;
+        prevMoves = analysis[i - 1].best;
+    }
+    if (i > 1) {
+        prevprevScore = analysis[i - 2].best[0].score;
+    }
+    const curScore = analysis[i].best[0].score;
+    const color = cur.halfMoves % 2 === 1 ? "white" : "black";
+    return getAnnotation(
+        prevprevScore?.value || null,
+        prevScore?.value || null,
+        curScore.value,
+        color,
+        prevMoves,
+        analysis[i].is_sacrifice,
+        cur.san || "",
+    );
+}
+
+function addBestMoveVariation(parent: TreeNode, bestMoveEntry: AnalysisMove) {
+    const bestMoveUci = bestMoveEntry.uciMoves[0];
+    const [parentPos] = positionFromFen(parent.fen);
+    if (!parentPos) return;
+    const bestMove = parseUci(bestMoveUci);
+    if (!bestMove) return;
+
+    const existingChild = parent.children.find(
+        (c) =>
+            c.move &&
+            isNormal(c.move) &&
+            isNormal(bestMove) &&
+            c.move.from === bestMove.from &&
+            c.move.to === bestMove.to &&
+            c.move.promotion === bestMove.promotion,
+    );
+    if (existingChild) return;
+
+    const san = makeSan(parentPos, bestMove);
+    parentPos.play(bestMove);
+    const newFen = makeFen(parentPos.toSetup());
+    const variationNode = createNode({
+        fen: newFen,
+        move: bestMove,
+        san,
+        halfMoves: parent.halfMoves + 1,
+    });
+
+    const pv = bestMoveEntry.uciMoves;
+    let currentVarNode = variationNode;
+    const currentVarPos = parentPos;
+    for (let j = 1; j < Math.min(pv.length, 10); j++) {
+        const nextMove = parseUci(pv[j]);
+        if (!nextMove) continue;
+        const nextSan = makeSan(currentVarPos, nextMove);
+        currentVarPos.play(nextMove);
+        const nextFen = makeFen(currentVarPos.toSetup());
+        const nextNode = createNode({
+            fen: nextFen,
+            move: nextMove,
+            san: nextSan,
+            halfMoves: currentVarNode.halfMoves + 1,
+        });
+        currentVarNode.children.push(nextNode);
+        currentVarNode = nextNode;
+    }
+
+    parent.children.push(variationNode);
 }

@@ -180,3 +180,85 @@ pub async fn get_file_metadata(path: String) -> Result<FileMetadata, Error> {
         last_modified: last_modified.as_secs() as u32,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn archive_kind_detects_tar_gz() {
+        assert_eq!(
+            archive_kind("https://example.com/file.tar.gz"),
+            Some(ArchiveKind::TarGz)
+        );
+    }
+
+    #[test]
+    fn archive_kind_detects_zip() {
+        assert_eq!(
+            archive_kind("https://example.com/file.zip"),
+            Some(ArchiveKind::Zip)
+        );
+    }
+
+    #[test]
+    fn archive_kind_detects_tar() {
+        assert_eq!(
+            archive_kind("https://example.com/file.tar"),
+            Some(ArchiveKind::Tar)
+        );
+    }
+
+    #[test]
+    fn archive_kind_returns_none_for_plain_file() {
+        assert_eq!(archive_kind("https://example.com/file.txt"), None);
+    }
+
+    #[test]
+    fn archive_kind_ignores_query_string() {
+        assert_eq!(
+            archive_kind("https://example.com/file.zip?token=abc"),
+            Some(ArchiveKind::Zip)
+        );
+        assert_eq!(
+            archive_kind("https://example.com/file.tar.gz#frag"),
+            Some(ArchiveKind::TarGz)
+        );
+    }
+
+    #[tokio::test]
+    async fn file_exists_returns_true_for_existing_file() {
+        let tmp = std::env::temp_dir().join("fs_test_exists.tmp");
+        std::fs::write(&tmp, b"data").unwrap();
+        let result = file_exists(tmp.to_string_lossy().to_string())
+            .await
+            .unwrap();
+        assert!(result);
+        std::fs::remove_file(&tmp).ok();
+    }
+
+    #[tokio::test]
+    async fn file_exists_returns_false_for_missing_file() {
+        let result = file_exists("/nonexistent/path/file.tmp".to_string())
+            .await
+            .unwrap();
+        assert!(!result);
+    }
+
+    #[tokio::test]
+    async fn get_file_metadata_returns_last_modified() {
+        let tmp = std::env::temp_dir().join("fs_test_metadata.tmp");
+        std::fs::write(&tmp, b"data").unwrap();
+        let meta = get_file_metadata(tmp.to_string_lossy().to_string())
+            .await
+            .unwrap();
+        assert!(meta.last_modified > 0);
+        std::fs::remove_file(&tmp).ok();
+    }
+
+    #[tokio::test]
+    async fn get_file_metadata_errors_for_missing_file() {
+        let result = get_file_metadata("/nonexistent/path/file.tmp".to_string()).await;
+        assert!(result.is_err());
+    }
+}

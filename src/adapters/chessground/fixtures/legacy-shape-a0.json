@@ -1,0 +1,10 @@
+{
+  "orig": "a0",
+  "dest": "e4",
+  "brush": "green",
+  "modifiers": { "lineWidth": 2, "hilite": "#abc" },
+  "piece": { "role": "knight", "color": "white", "scale": 0.8 },
+  "customSvg": { "html": "<svg></svg>", "center": "label" },
+  "label": { "text": "pin", "fill": "#123" },
+  "below": true
+}

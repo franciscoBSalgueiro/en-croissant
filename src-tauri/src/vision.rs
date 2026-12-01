@@ -125,12 +125,12 @@ fn placement(logits: &[f32]) -> Result<String, String> {
         return Err("Invalid ChessQ model output".to_string());
     }
     let mut fen = String::new();
-    for (rank, squares) in logits.chunks_exact(8 * 13).enumerate() {
+    for (rank, squares) in logits.as_chunks::<{ 8 * 13 }>().0.iter().enumerate() {
         if rank > 0 {
             fen.push('/');
         }
         let mut empty = 0u8;
-        for square in squares.chunks_exact(13) {
+        for square in squares.as_chunks::<13>().0 {
             // Strict comparison preserves the first index on ties.
             let class = (1..13).fold(0, |best, i| if square[i] > square[best] { i } else { best });
             if class == 0 {

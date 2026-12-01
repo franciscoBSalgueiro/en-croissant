@@ -1,4 +1,3 @@
-import { BaseDirectory, readTextFile, remove, writeTextFile } from "@tauri-apps/plugin-fs";
 import { warn } from "@tauri-apps/plugin-log";
 import equal from "fast-deep-equal";
 import type {
@@ -8,23 +7,6 @@ import type {
     SyncStringStorage,
 } from "jotai/vanilla/utils/atomWithStorage";
 import type { z } from "zod";
-
-const options = { baseDir: BaseDirectory.AppData };
-export const fileStorage: AsyncStringStorage = {
-    async getItem(key) {
-        try {
-            return await readTextFile(key, options);
-        } catch (error) {
-            return null;
-        }
-    },
-    async setItem(key, newValue) {
-        await writeTextFile(key, newValue, options);
-    },
-    async removeItem(key) {
-        await remove(key, options);
-    },
-};
 
 export function createZodStorage<Value>(
     schema: z.ZodType<Value>,

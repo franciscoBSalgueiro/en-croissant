@@ -1,0 +1,195 @@
+{
+  "command": "pnpm test:mutation:tabs",
+  "strykerVersion": "10.1.1",
+  "totals": {
+    "Killed": 335,
+    "RuntimeError": 5,
+    "Survived": 8
+  },
+  "unscoredRuntimeErrors": "Five tab-schema mutants make the Zod discriminator invalid at import time.",
+  "files": {
+    "src/adapters/session/tabSchema.ts": {
+      "statuses": {
+        "Killed": 20,
+        "RuntimeError": 5
+      }
+    },
+    "src/adapters/session/tabSessionStore.ts": {
+      "statuses": {
+        "Killed": 3
+      }
+    },
+    "src/adapters/session/treeSessionStorage.ts": {
+      "statuses": {
+        "Killed": 34,
+        "Survived": 2
+      },
+      "survivors": [
+        {
+          "id": "33",
+          "mutatorName": "ConditionalExpression",
+          "location": {
+            "end": {
+              "column": 21,
+              "line": 17
+            },
+            "start": {
+              "column": 9,
+              "line": 17
+            }
+          },
+          "replacement": "true",
+          "classification": "equivalent",
+          "reason": "Clearing a null timeout has no effect; a scheduled timeout is cleared in either case."
+        },
+        {
+          "id": "44",
+          "mutatorName": "ConditionalExpression",
+          "location": {
+            "end": {
+              "column": 25,
+              "line": 27
+            },
+            "start": {
+              "column": 13,
+              "line": 27
+            }
+          },
+          "replacement": "true",
+          "classification": "equivalent",
+          "reason": "With no scheduled timeout, clearing null and setting the handle to null leave the state unchanged."
+        }
+      ]
+    },
+    "src/application/files/openFile.ts": {
+      "statuses": {
+        "Killed": 42
+      }
+    },
+    "src/application/tabs/id.ts": {
+      "statuses": {
+        "Killed": 6
+      }
+    },
+    "src/application/tabs/placeTab.ts": {
+      "statuses": {
+        "Killed": 17
+      }
+    },
+    "src/state/adapters/jotaiTabs.ts": {
+      "statuses": {
+        "Killed": 16
+      }
+    },
+    "src/utils/tabs.ts": {
+      "statuses": {
+        "Killed": 197,
+        "Survived": 6
+      },
+      "survivors": [
+        {
+          "id": "164",
+          "mutatorName": "ConditionalExpression",
+          "location": {
+            "end": {
+              "column": 46,
+              "line": 23
+            },
+            "start": {
+              "column": 27,
+              "line": 23
+            }
+          },
+          "replacement": "true",
+          "classification": "equivalent",
+          "reason": "If the base name is empty, both branches produce the empty string. The Unknown guard still applies."
+        },
+        {
+          "id": "165",
+          "mutatorName": "EqualityOperator",
+          "location": {
+            "end": {
+              "column": 46,
+              "line": 23
+            },
+            "start": {
+              "column": 27,
+              "line": 23
+            }
+          },
+          "replacement": "baseName.length >= 0",
+          "classification": "equivalent",
+          "reason": "Accepting length zero gives the same empty filename and subsequent date or fallback decision."
+        },
+        {
+          "id": "205",
+          "mutatorName": "ConditionalExpression",
+          "location": {
+            "end": {
+              "column": 78,
+              "line": 48
+            },
+            "start": {
+              "column": 9,
+              "line": 48
+            }
+          },
+          "replacement": "true",
+          "classification": "equivalent",
+          "reason": "The none and database variants have no file property and therefore return undefined in either case."
+        },
+        {
+          "id": "327",
+          "mutatorName": "LogicalOperator",
+          "location": {
+            "end": {
+              "column": 37,
+              "line": 175
+            },
+            "start": {
+              "column": 13,
+              "line": 175
+            }
+          },
+          "replacement": "isTempFile || fileOrigin",
+          "classification": "equivalent",
+          "reason": "Inside save-as, an existing file origin is present exactly for a temporary file, so the two predicates agree."
+        },
+        {
+          "id": "331",
+          "mutatorName": "LogicalOperator",
+          "location": {
+            "end": {
+              "column": 50,
+              "line": 179
+            },
+            "start": {
+              "column": 26,
+              "line": 179
+            }
+          },
+          "replacement": "isTempFile || fileOrigin",
+          "classification": "equivalent",
+          "reason": "Inside save-as, an existing file origin is present exactly for a temporary file, so the two predicates agree."
+        },
+        {
+          "id": "151",
+          "mutatorName": "Regex",
+          "location": {
+            "end": {
+              "column": 48,
+              "line": 18
+            },
+            "start": {
+              "column": 32,
+              "line": 18
+            }
+          },
+          "replacement": "/[\\\\/:*?\"<>|]/g",
+          "classification": "equivalent",
+          "reason": "The subsequent whitespace replacement collapses consecutive spaces regardless of how the invalid characters were grouped."
+        }
+      ]
+    }
+  }
+}

@@ -156,3 +156,68 @@ fn write_tag(output: &mut String, name: &str, value: &str) {
     let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
     output.push_str(&format!("[{name} \"{escaped}\"]\n"));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_no_payload_for_an_empty_annotation_set() {
+        assert_eq!(Annotations::default().encode(), None);
+    }
+
+    #[test]
+    fn restores_annotations_at_root_moves_and_variation_boundaries() {
+        let mut annotations = Annotations::default();
+        annotations.push(0, Annotation::Comment("Root".into()));
+        annotations.push(1, Annotation::Nag(1));
+        annotations.push(2, Annotation::Comment("Variation start".into()));
+        annotations.push(3, Annotation::Comment("Alternative".into()));
+        annotations.push(4, Annotation::Comment("Variation end".into()));
+        annotations.push(5, Annotation::Comment("Reply".into()));
+        let data = annotations.encode().unwrap();
+
+        assert_eq!(
+            restore_movetext("1. e4(1. d4)d5", Some(&data)).unwrap(),
+            "{Root} 1. e4 $1 ( {Variation start} 1. d4 {Alternative} ) {Variation end} d5 {Reply}"
+        );
+    }
+
+    #[test]
+    fn rejects_an_annotation_past_the_last_move() {
+        let mut annotations = Annotations::default();
+        annotations.push(2, Annotation::Comment("Past the only move".into()));
+        let data = annotations.encode().unwrap();
+
+        assert_eq!(
+            restore_movetext("1. e4", Some(&data)).unwrap_err(),
+            "Annotation anchor exceeds the encoded move tree"
+        );
+    }
+
+    #[test]
+    fn numbers_black_moves_from_the_initial_fen_and_later_white_moves() {
+        let fen = "8/8/8/8/8/8/4K3/7k b - - 0 40";
+        let pgn = format!("[SetUp \"1\"]\n[FEN \"{fen}\"]\n\n40... Kg2 41. Ke3 *");
+        let game = super::super::pgn::parse_single_game(&pgn).unwrap();
+
+        assert_eq!(
+            decode_movetext(&game.movedata, Some(fen)).unwrap(),
+            "40... Kg2 41. Ke3"
+        );
+    }
+
+    #[test]
+    fn writes_roster_tags_first_and_escapes_optional_values() {
+        let tags = BTreeMap::from([
+            ("Annotator".into(), "A \"quote\" \\ slash".into()),
+            ("Event".into(), "Club".into()),
+            ("White".into(), "Dana".into()),
+        ]);
+
+        assert_eq!(
+            write_tags(&tags),
+            "[Event \"Club\"]\n[White \"Dana\"]\n[Annotator \"A \\\"quote\\\" \\\\ slash\"]\n"
+        );
+    }
+}

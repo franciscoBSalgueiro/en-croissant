@@ -1,4 +1,3 @@
-import type { DrawShape } from "@lichess-org/chessground/draw";
 import {
     type Color,
     type Move,
@@ -12,20 +11,17 @@ import {
 } from "chessops";
 import { type Chess, normalizeMove } from "chessops/chess";
 import { INITIAL_FEN, makeFen, parseFen } from "chessops/fen";
-import { isPawns, parseComment } from "chessops/pgn";
-import { makeSan, parseSan } from "chessops/san";
-import { commands, type Outcome, type Score, type Token } from "@/bindings";
+import { makeSan } from "chessops/san";
+import { commands } from "@/bindings";
+import { CommandError } from "@/application/errors";
+import { parsePgnTokens } from "@/domain/pgn";
+import type { Score } from "@/domain/tree";
+import { tauriPgnLexer } from "@/adapters/tauri/pgnLexer";
 import { ANNOTATION_INFO, isBasicAnnotation, NAG_INFO } from "./annotation";
 import { parseSanOrUci, positionFromFen } from "./chessops";
 import { harmonicMean, isPrefix, mean } from "./misc";
 import { formatScore, getAccuracy, getCPLoss, INITIAL_SCORE } from "./score";
-import {
-    createNode,
-    defaultTree,
-    type GameHeaders,
-    type TreeNode,
-    type TreeState,
-} from "./treeReducer";
+import type { GameHeaders, TreeNode, TreeState } from "./treeReducer";
 import { unwrap } from "./unwrap";
 
 export interface BestMoves {
@@ -381,211 +377,17 @@ export async function getOpening(root: TreeNode, position: number[]): Promise<st
     return "";
 }
 
-export function innerParsePGN(
-    tokens: Token[],
-    fen: string = INITIAL_FEN,
-    halfMoves?: number,
-): TreeState {
-    const tree = defaultTree(fen);
-    let root = tree.root;
-    let prevNode = root;
-    const setup = parseFen(fen).unwrap();
-    root.halfMoves = halfMoves ?? (setup.fullmoves - 1) * 2 + (setup.turn === "black" ? 1 : 0);
-
-    for (let i = 0; i < tokens.length; i++) {
-        const token = tokens[i];
-
-        if (token.type === "Comment") {
-            const comment = parseComment(token.value);
-
-            if (comment.evaluation) {
-                root.depth = comment.evaluation.depth ?? null;
-                if (isPawns(comment.evaluation)) {
-                    root.score = {
-                        value: {
-                            type: "cp",
-                            value: comment.evaluation.pawns * 100,
-                        },
-                        wdl: null,
-                    };
-                } else {
-                    root.score = {
-                        value: {
-                            type: "mate",
-                            value: comment.evaluation.mate,
-                        },
-                        wdl: null,
-                    };
-                }
-            }
-
-            if (comment.shapes.length > 0) {
-                const shapes: DrawShape[] = comment.shapes.map((shape) => ({
-                    orig: makeSquare(shape.from),
-                    dest: shape.from === shape.to ? undefined : makeSquare(shape.to),
-                    brush: shape.color,
-                }));
-                root.shapes.push(...shapes);
-            }
-
-            if (comment.clock !== undefined) {
-                root.clock = comment.clock;
-            }
-
-            if (comment.emt !== undefined) root.elapsedTime = comment.emt;
-            // Preserve unrecognised directives and every comment on this node.
-            root.comment = [root.comment, comment.text].filter(Boolean).join("\n");
-        } else if (token.type === "ParenOpen") {
-            const variation = [];
-            let subvariations = 0;
-            i++;
-            while (i < tokens.length && (subvariations > 0 || tokens[i].type !== "ParenClose")) {
-                if (tokens[i].type === "ParenOpen") {
-                    subvariations++;
-                } else if (tokens[i].type === "ParenClose") {
-                    subvariations--;
-                }
-                variation.push(tokens[i]);
-                i++;
-            }
-            const newTree = innerParsePGN(variation, prevNode.fen, root.halfMoves - 1);
-            if (newTree.root.children.length > 0) {
-                const first = newTree.root.children[0];
-                first.startingComments = variation
-                    .slice(
-                        0,
-                        variation.findIndex((token) => token.type === "San"),
-                    )
-                    .filter(
-                        (token): token is Extract<Token, { type: "Comment" }> =>
-                            token.type === "Comment",
-                    )
-                    .map((token) => token.value);
-                prevNode.children.push(first);
-            }
-        } else if (token.type === "ParenClose") {
-        } else if (token.type === "Nag") {
-            const annotation = NAG_INFO.get(token.value);
-            if (annotation) root.annotations.push(annotation);
-            else (root.unknownNags ??= []).push(Number(token.value.slice(1)));
-            root.annotations.sort((a, b) => {
-                return ANNOTATION_INFO[a].nag - ANNOTATION_INFO[b].nag;
-            });
-        } else if (token.type === "San") {
-            const [pos, error] = positionFromFen(root.fen);
-            if (error) {
-                continue;
-            }
-            let move = parseSan(pos, token.value);
-            if (!move) {
-                move = parseUci(token.value);
-                if (!move) {
-                    continue;
-                }
-            }
-            const san = makeSan(pos, move);
-            pos.play(move);
-
-            const newTree = createNode({
-                fen: makeFen(pos.toSetup()),
-                move,
-                san,
-                halfMoves: root.halfMoves + 1,
-            });
-            root.children.push(newTree);
-
-            prevNode = root;
-            root = newTree;
-        } else if (token.type === "Outcome") {
-            break;
-        }
-    }
-    return tree;
-}
+export { innerParsePgn as innerParsePGN } from "@/domain/pgn/parser";
 
 export async function parsePGN(pgn: string, initialFen?: string): Promise<TreeState> {
-    const tokens = unwrap(await commands.lexPgn(pgn));
-
-    const headers = getPgnHeaders(tokens);
-    const fen = initialFen?.trim() || headers.fen.trim();
-
-    const tree = innerParsePGN(tokens, fen);
-    tree.headers = headers;
-    tree.position = headers.start ?? [];
-    return tree;
-}
-
-/**
- * Normalizes a PGN rating tag to the app's "unrated" sentinel `0`.
- */
-function parseRatingTag(value: string | undefined): number | undefined {
-    if (value === undefined) return undefined;
-    const trimmed = value.trim();
-    const match = /^\+?(\d+)$/.exec(trimmed);
-    if (!match) return 0;
-    const rating = Number.parseInt(match[1], 10);
-    return rating > 0 && rating <= MAX_RATING ? rating : 0;
-}
-
-function getPgnHeaders(tokens: Token[]): GameHeaders {
-    const headersN = new Map<string, string>();
-
-    for (const token of tokens) {
-        if (token.type === "Header") {
-            const { tag, value } = token.value;
-            headersN.set(tag, value);
-        } else if (token.type === "Outcome") {
-            headersN.set("Result", token.value);
+    try {
+        return parsePgnTokens(await tauriPgnLexer.lex(pgn), initialFen);
+    } catch (cause) {
+        if (cause instanceof CommandError) {
+            return unwrap({ status: "error", error: cause.rawMessage });
         }
+        throw cause;
     }
-
-    const {
-        Black,
-        White,
-        BlackElo,
-        WhiteElo,
-        Date,
-        UTCTime,
-        Site,
-        Event,
-        Result,
-        FEN,
-        Round,
-        Start,
-        Orientation,
-        TimeControl,
-        Variant,
-        ...other
-    } = Object.fromEntries(headersN);
-
-    const isValidOutcome = (value: string): value is Outcome => {
-        return ["*", "1-0", "0-1", "1/2-1/2"].includes(value);
-    };
-
-    const isValidOrientation = (value: string): value is "white" | "black" => {
-        return ["white", "black"].includes(value);
-    };
-
-    const headers: GameHeaders = {
-        id: 0,
-        fen: FEN ?? INITIAL_FEN,
-        result: isValidOutcome(Result) ? Result : "*",
-        black: Black ?? "?",
-        white: White ?? "?",
-        round: Round ?? "?",
-        black_elo: parseRatingTag(BlackElo),
-        white_elo: parseRatingTag(WhiteElo),
-        date: Date ?? "",
-        time: UTCTime,
-        site: Site ?? "",
-        event: Event ?? "",
-        start: JSON.parse(Start ?? "[]"),
-        orientation: isValidOrientation(Orientation) ? Orientation : "white",
-        time_control: TimeControl,
-        variant: Variant,
-        other: other,
-    };
-    return headers;
 }
 
 type ColorMap<T> = {

@@ -1,35 +1,15 @@
-import type { DrawShape } from "@lichess-org/chessground/draw";
 import type { Move } from "chessops";
-import { INITIAL_FEN } from "chessops/fen";
-import type { Outcome, Score } from "@/bindings";
-import type { Annotation } from "./annotation";
-import { positionFromFen } from "./chessops";
-
-export interface TreeState {
-    root: TreeNode;
-    headers: GameHeaders;
-    position: number[];
-    dirty: boolean;
-    report: ReportState;
-}
-
-export interface TreeNode {
-    fen: string;
-    move: Move | null;
-    san: string | null;
-    children: TreeNode[];
-    score: Score | null;
-    depth: number | null;
-    halfMoves: number;
-    shapes: DrawShape[];
-    annotations: Annotation[];
-    comment: string;
-    clock?: number;
-    elapsedTime?: number;
-    unknownNags?: number[];
-    // Raw PGN comments before the first move of this variation.
-    startingComments?: string[];
-}
+import {
+    createNode,
+    defaultTree,
+    getGameName,
+    getNodeAtPath,
+    type GameHeaders,
+    type TreeNode,
+    type TreeState,
+} from "@/domain/tree";
+export { createNode, defaultTree, getGameName, getNodeAtPath } from "@/domain/tree";
+export type { GameHeaders, ReportState, TreeNode, TreeState } from "@/domain/tree";
 
 export type ListNode = {
     position: number[];
@@ -78,112 +58,6 @@ export function countMainPly(node: TreeNode): number {
     return count;
 }
 
-export function defaultTree(fen?: string): TreeState {
-    const [pos] = positionFromFen(fen ?? INITIAL_FEN);
-
-    return {
-        dirty: false,
-        position: [],
-        root: {
-            fen: fen?.trim() ?? INITIAL_FEN,
-            move: null,
-            san: null,
-            children: [],
-            score: null,
-            depth: null,
-            halfMoves: pos?.turn === "black" ? 1 : 0,
-            shapes: [],
-            annotations: [],
-            comment: "",
-        },
-        headers: {
-            id: 0,
-            fen: fen ?? INITIAL_FEN,
-            black: "",
-            white: "",
-            result: "*",
-            event: "",
-            site: "",
-        },
-        report: {
-            inProgress: false,
-        },
-    };
-}
-
-export function createNode({
-    fen,
-    move,
-    san,
-    halfMoves,
-    clock,
-}: {
-    move: Move;
-    san: string;
-    fen: string;
-    halfMoves: number;
-    clock?: number;
-}): TreeNode {
-    return {
-        fen,
-        move,
-        san,
-        clock: clock !== undefined ? clock / 1000 : undefined,
-        children: [],
-        score: null,
-        depth: null,
-        halfMoves,
-        shapes: [],
-        annotations: [],
-        comment: "",
-    };
-}
-
-export type GameHeaders = {
-    id: number;
-    fen: string;
-    event: string;
-    site: string;
-    date?: string | null;
-    time?: string | null;
-    round?: string | null;
-    white: string;
-    white_elo?: number | null;
-    black: string;
-    black_elo?: number | null;
-    result: Outcome;
-    time_control?: string | null;
-    white_time_control?: string | null;
-    black_time_control?: string | null;
-    eco?: string | null;
-    variant?: string | null;
-    other?: Partial<Record<string, string>> | null;
-    // Repertoire headers
-    start?: number[];
-    orientation?: "white" | "black";
-};
-
-export function getGameName(headers: GameHeaders) {
-    if ((headers.white && headers.white !== "?") || (headers.black && headers.black !== "?")) {
-        return `${headers.white} - ${headers.black}`;
-    }
-    if (headers.event) {
-        return headers.event;
-    }
-    return "Unknown";
-}
-
-export const getNodeAtPath = (node: TreeNode, path: number[]): TreeNode => {
-    let currentNode = node;
-    for (const index of path) {
-        if (!currentNode.children || index >= currentNode.children.length) {
-            return currentNode;
-        }
-        currentNode = currentNode.children[index];
-    }
-    return currentNode;
-};
-
 export function getTreeStructureHash(node: TreeNode): string {
     const parts: string[] = [];
     const stack: TreeNode[] = [node];
@@ -195,8 +69,4 @@ export function getTreeStructureHash(node: TreeNode): string {
         }
     }
     return parts.join(";");
-}
-
-export interface ReportState {
-    inProgress: boolean;
 }

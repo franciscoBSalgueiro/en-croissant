@@ -18,7 +18,8 @@ import { IconCheck, IconChevronDown, IconSearch, IconX } from "@tabler/icons-rea
 import dayjs from "dayjs";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { GameQuery, Outcome, Sides } from "@/bindings";
+import type { DatabaseGameQuery, Sides } from "@/application/databases/types";
+import type { Outcome } from "@/domain/tree";
 import { EventSearchInput } from "./EventSearchInput";
 import { PlayerSearchInput } from "./PlayerSearchInput";
 import { ScoutfishQueryModal } from "./ScoutfishQueryModal";
@@ -103,8 +104,8 @@ function FilterDropdown({
 }
 
 export interface GameFiltersProps {
-  query: GameQuery;
-  setQuery: (query: GameQuery) => void;
+  query: DatabaseGameQuery;
+  setQuery: (query: DatabaseGameQuery) => void;
   file: string;
   hidePositionSearch?: boolean;
   alwaysExpanded?: boolean;
@@ -134,7 +135,7 @@ export function GameFilters({
     openAdvancedSearchModal();
   };
   const [resultMenuOpened, setResultMenuOpened] = useState(false);
-  const setQuery = (next: GameQuery) =>
+  const setQuery = (next: DatabaseGameQuery) =>
     updateQuery({ ...next, options: next.options ? { ...next.options, page: 1 } : next.options });
   const hasScoutfishQuery = query.position?.type_ === "scoutfish";
   const playersActive = !!(
