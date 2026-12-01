@@ -78,6 +78,5 @@
   "legacy-src-bindings|src/utils/puzzles.ts|src/bindings/index.ts",
   "legacy-src-bindings|src/utils/score.ts|src/bindings/index.ts",
   "legacy-src-bindings|src/utils/sound.ts|src/bindings/generated.ts",
-  "legacy-src-bindings|src/utils/tabs.ts|src/bindings/index.ts",
-  "legacy-src-bindings|src/utils/treeReducer.ts|src/bindings/index.ts"
+  "legacy-src-bindings|src/utils/tabs.ts|src/bindings/index.ts"
 ]

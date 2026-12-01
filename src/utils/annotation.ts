@@ -1,4 +1,7 @@
 import type { MantineColor } from "@mantine/core";
+import type { Annotation } from "@/domain/tree";
+
+export type { Annotation } from "@/domain/tree";
 
 const pieceChars = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘" };
 
@@ -8,34 +11,6 @@ export function addPieceSymbol(move: string): string {
     if (typeof pieceChar === "undefined") return move;
     return pieceChar + move.slice(1);
 }
-
-export type Annotation =
-    | ""
-    | "!"
-    | "!!"
-    | "?"
-    | "??"
-    | "!?"
-    | "?!"
-    | "+-"
-    | "±"
-    | "⩲"
-    | "="
-    | "∞"
-    | "⩱"
-    | "∓"
-    | "-+"
-    | "N"
-    | "↑↑"
-    | "↑"
-    | "→"
-    | "⇆"
-    | "=∞"
-    | "⊕"
-    | "∆"
-    | "□"
-    | "⨀"
-    | "⊗";
 
 export const NAG_INFO = new Map<string, Annotation>([
     ["$1", "!"],
