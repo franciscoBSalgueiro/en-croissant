@@ -47,9 +47,7 @@ export const tabSchema = z.object({
 type Equal<A, B> =
     (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Assert<T extends true> = T;
-type PersistedTabMatchesApplicationTab = Assert<Equal<z.infer<typeof tabSchema>, Tab>>;
-type PersistedFileTypeMatchesApplicationFileType = Assert<
+export type PersistedTabMatchesApplicationTab = Assert<Equal<z.infer<typeof tabSchema>, Tab>>;
+export type PersistedFileTypeMatchesApplicationFileType = Assert<
     Equal<z.infer<typeof fileTypeSchema>, FileType>
 >;
-
-export type PersistedTab = z.infer<typeof tabSchema>;

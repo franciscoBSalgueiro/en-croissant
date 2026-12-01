@@ -1,4 +1,3 @@
-import type { TreeState } from "@/domain/tree";
 import type { TabSessionStore } from "@/application/tabs/ports";
 import { treeSessionStorage, seedTreeSession } from "./treeSessionStorage";
 

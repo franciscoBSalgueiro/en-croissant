@@ -80,6 +80,9 @@ test("returns pending writes before stale storage and flushes the latest write",
     vi.advanceTimersByTime(299);
     expect(JSON.parse(sessionStorage.getItem("pending")!).state).toMatchObject(latest);
     expect(tabSessionStore.load("pending")).toMatchObject(latest);
+
+    sessionStorage.setItem("pending", bytes);
+    expect(tabSessionStore.load("pending")).toStrictEqual(fixture.state);
 });
 
 test("removes a session and drops its pending write", () => {

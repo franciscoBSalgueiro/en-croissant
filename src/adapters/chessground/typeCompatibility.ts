@@ -7,4 +7,4 @@ type Extends<From, To> = [From] extends [To] ? true : false;
 export type BoardShapeFitsChessground = Assert<Extends<BoardShape, DrawShape>>;
 export type ChessgroundFitsBoardShape = Assert<Extends<DrawShape, BoardShape>>;
 
-type LegacySentinelFitsBoardShape = Assert<Extends<"a0", BoardShape["orig"]>>;
+export type LegacySentinelFitsBoardShape = Assert<Extends<"a0", BoardShape["orig"]>>;
