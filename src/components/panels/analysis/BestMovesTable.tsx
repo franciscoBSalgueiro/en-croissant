@@ -1,6 +1,6 @@
 import { Skeleton, Table, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
-import type { BestMoves } from "@/bindings";
+import type { AnalysisMove } from "@/domain/tree";
 import type { ChessopsError } from "@/utils/chessops";
 import { chessopsError, swapMove } from "@/utils/chessops";
 import AnalysisRow from "./AnalysisRow";
@@ -8,7 +8,7 @@ import AnalysisRow from "./AnalysisRow";
 interface BestMovesTableProps {
   error: ChessopsError | null;
   isGameOver: boolean;
-  engineVariations: BestMoves[] | undefined;
+  engineVariations: Pick<AnalysisMove, "sanMoves" | "score">[] | undefined;
   enabled: boolean;
   multiPv: number;
   finalFen: string | null;
@@ -80,7 +80,7 @@ function VariationRows({
   finalFen,
   orientation,
 }: {
-  variations: BestMoves[];
+  variations: Pick<AnalysisMove, "sanMoves" | "score">[];
   engineName: string;
   halfMoves: number;
   effectiveThreat: boolean;

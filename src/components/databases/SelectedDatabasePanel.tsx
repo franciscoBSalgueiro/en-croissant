@@ -24,7 +24,7 @@ import { useSWRConfig } from "swr";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DatabaseInfo } from "@/application/databases/types";
-import { commands } from "@/bindings";
+import { databaseMaintenance } from "@/adapters/tauri/databaseMaintenance";
 import type { SuccessDatabaseInfo } from "@/utils/db";
 import { tabsAtom } from "@/state/atoms";
 import { useAtomValue } from "jotai";
@@ -245,7 +245,7 @@ async function convertLegacyDatabase({
     sourceFileName: null,
   }));
   try {
-    unwrap(await commands.convertLegacyDatabase(file, destFile));
+    unwrap(await databaseMaintenance.convertLegacyDatabase(file, destFile));
     setReferenceDatabase((current) => (current === file ? destFile : current));
     await mutate();
     setSelected(destFile);
@@ -301,7 +301,7 @@ function DatabaseActions({
       sourceFileName,
     }));
     try {
-      await commands.convertPgn(files, selectedDatabase.file, null, "", null);
+      await databaseMaintenance.convertPgn(files, selectedDatabase.file, null, "", null);
       reload();
     } finally {
       setConversionState((prev) => ({
@@ -323,7 +323,7 @@ function DatabaseActions({
     if (!destFile) return;
     setExportLoading(true);
     try {
-      unwrap(await commands.exportToPgn(selectedDatabase.file, destFile));
+      unwrap(await databaseMaintenance.exportToPgn(selectedDatabase.file, destFile));
     } finally {
       setExportLoading(false);
     }
@@ -367,7 +367,7 @@ function GeneralSettings({
   const [debouncedDescription] = useDebouncedValue(description, 300);
 
   useEffect(() => {
-    commands
+    databaseMaintenance
       .editDbInfo(selectedDatabase.file, debouncedTitle ?? null, debouncedDescription ?? null)
       .then(() => mutate());
   }, [debouncedTitle, debouncedDescription]);
@@ -447,7 +447,7 @@ function DatabaseCompactor({
             setLoading(true);
             setError(null);
             try {
-              const result = await commands.compactDatabase(selectedDatabase.file);
+              const result = await databaseMaintenance.compactDatabase(selectedDatabase.file);
               if (result.status === "error") {
                 setError(result.error);
                 return;
@@ -485,7 +485,7 @@ function PlayerMerger({ selectedDatabase }: { selectedDatabase: DatabaseInfo }) 
       return;
     }
     setLoading(true);
-    const res = await commands.mergePlayers(selectedDatabase.file, player1, player2);
+    const res = await databaseMaintenance.mergePlayers(selectedDatabase.file, player1, player2);
     setLoading(false);
     unwrap(res);
   }
@@ -542,7 +542,7 @@ function DuplicateRemover({
           loading={loading}
           onClick={async () => {
             setLoading(true);
-            commands
+            databaseMaintenance
               .deleteDuplicatedGames(selectedDatabase.file)
               .then(() => {
                 setLoading(false);
@@ -561,7 +561,7 @@ function DuplicateRemover({
           loading={loading}
           onClick={async () => {
             setLoading(true);
-            commands
+            databaseMaintenance
               .deleteEmptyGames(selectedDatabase.file)
               .then(() => {
                 setLoading(false);

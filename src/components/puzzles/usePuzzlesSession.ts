@@ -3,7 +3,8 @@ import { parseUci } from "chessops";
 import { useAtom } from "jotai";
 import { useContext, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
-import { commands, type PuzzleDatabaseInfo } from "@/bindings";
+import { puzzleCommands } from "@/adapters/tauri/puzzleCommands";
+import type { PuzzleDatabaseInfo } from "@/application/databases/types";
 import {
     currentPuzzleAtom,
     currentPuzzleTimerAtom,
@@ -42,7 +43,7 @@ export function usePuzzleThemes(selectedDb: string | null) {
             return;
         }
 
-        commands.getPuzzleThemes(selectedDb).then((res) => {
+        puzzleCommands.getPuzzleThemes(selectedDb).then((res) => {
             if (res.status === "ok") {
                 setAvailableThemes(res.data);
                 return;
@@ -224,7 +225,12 @@ export function usePuzzlesSession(id: string) {
         const range = nextRatingRange(ratingRange, progressive, activePuzzle?.rating);
         if (range !== ratingRange) setRatingRange(range);
 
-        const res = await commands.getPuzzle(db, range[0], range[1], themes.effectiveSelectedTheme);
+        const res = await puzzleCommands.getPuzzle(
+            db,
+            range[0],
+            range[1],
+            themes.effectiveSelectedTheme,
+        );
         const newPuzzle = toSessionPuzzle(unwrap(res));
 
         setPuzzles((prev) => [...prev, newPuzzle]);
@@ -246,7 +252,7 @@ export function usePuzzlesSession(id: string) {
 
         if (!selectedDb || !activePuzzle?.id) return;
 
-        const res = await commands.getThemesForPuzzle(selectedDb, activePuzzle.id);
+        const res = await puzzleCommands.getThemesForPuzzle(selectedDb, activePuzzle.id);
         if (res.status !== "ok") return;
         setPuzzles((prev) => {
             prev[currentPuzzle].themes = res.data;
@@ -276,7 +282,7 @@ export function usePuzzlesSession(id: string) {
     async function confirmDelete() {
         try {
             if (!selectedDb) return;
-            await commands.deletePuzzleDatabase(selectedDb);
+            await puzzleCommands.deletePuzzleDatabase(selectedDb);
             setPuzzleDbs((dbs) => dbs.filter((db) => db.path !== selectedDb));
             setSelectedDb(null);
             setPuzzles([]);

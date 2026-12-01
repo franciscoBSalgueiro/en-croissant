@@ -5,7 +5,7 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { useStore } from "zustand";
 import { tauriGameCommands } from "@/adapters/tauri/gameCommands";
-import { commands, type EngineLog } from "@/bindings";
+import { getGameEngineLogs, type EngineLog } from "@/adapters/tauri/engineCompatibility";
 import {
   activeTabAtom,
   currentGameIdAtom,
@@ -36,7 +36,7 @@ function GameLogs({
   const blackEngine = players.black.type === "engine";
   const logColor = whiteEngine === blackEngine ? color : whiteEngine ? "white" : "black";
   const fetchLogs = useCallback(() => {
-    if (gameId && (whiteEngine || blackEngine)) return commands.getGameEngineLogs(gameId, logColor);
+    if (gameId && (whiteEngine || blackEngine)) return getGameEngineLogs(gameId, logColor);
   }, [gameId, whiteEngine, blackEngine, logColor]);
 
   async function refresh() {
