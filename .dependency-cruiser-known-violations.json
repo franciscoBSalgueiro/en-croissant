@@ -73,7 +73,6 @@
   "legacy-src-bindings|src/utils/chessdb/api.ts|src/bindings/index.ts",
   "legacy-src-bindings|src/utils/db.ts|src/bindings/index.ts",
   "legacy-src-bindings|src/utils/engines.ts|src/bindings/index.ts",
-  "legacy-src-bindings|src/utils/files.ts|src/bindings/index.ts",
   "legacy-src-bindings|src/utils/lichess/api.tsx|src/bindings/index.ts",
   "legacy-src-bindings|src/utils/puzzles.ts|src/bindings/index.ts",
   "legacy-src-bindings|src/utils/score.ts|src/bindings/index.ts",

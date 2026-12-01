@@ -1,28 +1,37 @@
+import type { tempDir } from "@tauri-apps/api/path";
+import type { commands } from "@/bindings";
 import { getDefaultStore } from "jotai";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { defaultPanelTabAtom, recentFilesAtom, tabFamily } from "@/state/atoms";
-import type { FileMetadata } from "@/components/files/file";
+import type { FileMetadata } from "@/application/files/types";
+import type { Tab } from "@/application/tabs/types";
+import {
+    activeTabAtom,
+    defaultPanelTabAtom,
+    recentFilesAtom,
+    tabFamily,
+    tabsAtom,
+} from "@/state/atoms";
 import { openFile } from "@/utils/files";
 
 const mocks = vi.hoisted(() => ({
-    countPgnGames: vi.fn(),
-    readGames: vi.fn(),
-    parsePGN: vi.fn(),
-    getGameName: vi.fn(),
-    createTab: vi.fn(),
-    isInTempDir: vi.fn(),
+    tempDir: vi.fn<typeof tempDir>(),
+    countPgnGames: vi.fn<typeof commands.countPgnGames>(),
+    readGames: vi.fn<typeof commands.readGames>(),
+    lexPgn: vi.fn<typeof commands.lexPgn>(),
+}));
+
+vi.mock(import("@tauri-apps/api/path"), async (importOriginal) => ({
+    ...(await importOriginal()),
+    tempDir: mocks.tempDir,
 }));
 
 vi.mock("@/bindings", () => ({
-    commands: { countPgnGames: mocks.countPgnGames, readGames: mocks.readGames },
+    commands: {
+        countPgnGames: mocks.countPgnGames,
+        readGames: mocks.readGames,
+        lexPgn: mocks.lexPgn,
+    },
 }));
-vi.mock("../chess", () => ({ parsePGN: mocks.parsePGN }));
-vi.mock("../tabs", async (importOriginal) => ({
-    ...(await importOriginal<typeof import("../tabs")>()),
-    createTab: mocks.createTab,
-    isInTempDir: mocks.isInTempDir,
-}));
-vi.mock("../treeReducer", () => ({ getGameName: mocks.getGameName }));
 
 function makeFile(overrides: Partial<FileMetadata> = {}): FileMetadata {
     return {
@@ -36,73 +45,99 @@ function makeFile(overrides: Partial<FileMetadata> = {}): FileMetadata {
     };
 }
 
-const setTabs = vi.fn();
-const setActiveTab = vi.fn();
+const tokenFixture = [
+    { type: "Header", value: { tag: "White", value: "Alice" } },
+    { type: "Header", value: { tag: "Black", value: "Bob" } },
+    { type: "San", value: "e4" },
+    { type: "Outcome", value: "*" },
+] as const;
+
+const store = getDefaultStore();
+const setTabs: React.Dispatch<React.SetStateAction<Tab[]>> = (update) => {
+    store.set(tabsAtom, (previous) => (typeof update === "function" ? update(previous) : update));
+};
+const setActiveTab: React.Dispatch<React.SetStateAction<string | null>> = (value) => {
+    store.set(activeTabAtom, (previous) => (typeof value === "function" ? value(previous) : value));
+};
 
 beforeEach(() => {
     vi.resetAllMocks();
-    const store = getDefaultStore();
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    sessionStorage.clear();
+    store.set(tabsAtom, []);
+    store.set(activeTabAtom, null);
     store.set(recentFilesAtom, []);
     store.set(defaultPanelTabAtom, "info");
-    store.set(tabFamily("tab-opened"), "info");
+    store.set(tabFamily("00000000"), "info");
+    mocks.tempDir.mockResolvedValue("/tmp");
     mocks.countPgnGames.mockResolvedValue({ status: "ok", data: 5 });
     mocks.readGames.mockResolvedValue({ status: "ok", data: ["from disk"] });
-    mocks.parsePGN.mockResolvedValue({ headers: { event: "Test" } });
-    mocks.getGameName.mockReturnValue("Parsed game");
-    mocks.createTab.mockResolvedValue("tab-opened");
-    mocks.isInTempDir.mockResolvedValue(false);
+    mocks.lexPgn.mockResolvedValue({ status: "ok", data: [...tokenFixture] });
 });
 
 afterEach(() => {
-    getDefaultStore().set(recentFilesAtom, []);
+    vi.restoreAllMocks();
+    sessionStorage.clear();
 });
 
-test("raw path uses supplied PGN and game number while retaining synthesized file metadata", async () => {
-    await openFile("/docs/raw.pgn", setTabs, setActiveTab, { pgn: "supplied pgn", gameNumber: 3 });
+test("raw path uses supplied PGN and game number through the real file-open use case", async () => {
+    const id = await openFile("/docs/raw.pgn", setTabs, setActiveTab, {
+        pgn: "supplied pgn",
+        gameNumber: 3,
+    });
 
+    expect(id).toBe("00000000");
     expect(mocks.countPgnGames).toHaveBeenCalledWith("/docs/raw.pgn");
     expect(mocks.readGames).not.toHaveBeenCalled();
-    expect(mocks.createTab).toHaveBeenCalledWith({
-        tab: { name: "Parsed game", type: "analysis" },
-        setTabs,
-        setActiveTab,
-        pgn: "supplied pgn",
-        gameOrigin: {
-            kind: "file",
-            file: {
-                type: "file",
-                name: "/docs/raw.pgn",
-                path: "/docs/raw.pgn",
-                numGames: 5,
-                metadata: { type: "game", tags: [] },
-                lastModified: expect.any(Number),
+    expect(mocks.lexPgn).toHaveBeenCalledTimes(2);
+    expect(store.get(tabsAtom)).toMatchObject([
+        {
+            name: "Alice - Bob",
+            value: id,
+            type: "analysis",
+            gameOrigin: {
+                kind: "file",
+                gameNumber: 3,
+                file: {
+                    type: "file",
+                    name: "/docs/raw.pgn",
+                    path: "/docs/raw.pgn",
+                    numGames: 5,
+                    metadata: { type: "game", tags: [] },
+                    lastModified: expect.any(Number),
+                },
             },
-            gameNumber: 3,
         },
+    ]);
+    expect(JSON.parse(sessionStorage.getItem(id)!)).toMatchObject({
+        version: 0,
+        state: { root: { children: [expect.objectContaining({ san: "e4" })] } },
     });
+    expect(store.get(activeTabAtom)).toBe(id);
 });
 
 test.each([
     [false, "file"],
     [true, "temp_file"],
 ] as const)(
-    "metadata file preserves %s temp classification and opens game %s",
+    "metadata file preserves regular/temp origin and selects repertoire practice",
     async (inTemp, origin) => {
-        const file = makeFile({ metadata: { type: "repertoire", tags: ["opening"] } });
-        mocks.isInTempDir.mockResolvedValue(inTemp);
+        const file = makeFile({
+            path: inTemp ? "/tmp/repertoire.pgn" : "/docs/repertoire.pgn",
+            metadata: { type: "repertoire", tags: ["opening"] },
+        });
+        mocks.tempDir.mockResolvedValue("/tmp");
 
         await openFile(file, setTabs, setActiveTab, { pgn: "provided repertoire", gameNumber: 4 });
 
         expect(mocks.readGames).not.toHaveBeenCalled();
-        expect(mocks.createTab).toHaveBeenCalledWith({
-            tab: { name: file.name, type: "analysis" },
-            setTabs,
-            setActiveTab,
-            pgn: "provided repertoire",
+        expect(mocks.lexPgn).toHaveBeenCalledTimes(1);
+        expect(store.get(tabsAtom)[0]).toMatchObject({
+            name: file.name,
             gameOrigin: { kind: origin, file, gameNumber: 4 },
         });
-        expect(getDefaultStore().get(tabFamily("tab-opened"))).toBe("practice");
-        expect(getDefaultStore().get(recentFilesAtom)).toEqual([
+        expect(store.get(tabFamily("00000000"))).toBe("practice");
+        expect(store.get(recentFilesAtom)).toEqual([
             {
                 name: file.name,
                 path: file.path,
@@ -114,18 +149,14 @@ test.each([
 );
 
 test("metadata file reads the requested game when PGN is omitted and records its recent-file metadata", async () => {
-    const file = makeFile({ metadata: { type: "game", tags: [] } });
+    const file = makeFile();
     await openFile(file, setTabs, setActiveTab, { gameNumber: 2 });
 
     expect(mocks.readGames).toHaveBeenCalledWith(file.path, 2, 2);
-    expect(mocks.createTab).toHaveBeenCalledWith(
-        expect.objectContaining({
-            pgn: "from disk",
-            gameOrigin: { kind: "file", file, gameNumber: 2 },
-        }),
-    );
-    expect(getDefaultStore().get(recentFilesAtom)).toEqual([
+    expect(mocks.lexPgn).toHaveBeenCalledTimes(1);
+    expect(store.get(tabsAtom)[0].gameOrigin).toEqual({ kind: "file", file, gameNumber: 2 });
+    expect(store.get(recentFilesAtom)).toEqual([
         { name: file.name, path: file.path, type: "game", lastOpened: expect.any(Number) },
     ]);
-    expect(getDefaultStore().get(tabFamily("tab-opened"))).toBe("info");
+    expect(store.get(tabFamily("00000000"))).toBe("info");
 });

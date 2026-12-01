@@ -1,10 +1,15 @@
-import { resolve, tempDir } from "@tauri-apps/api/path";
+import { resolve } from "@tauri-apps/api/path";
 import { save } from "@tauri-apps/plugin-dialog";
 import { copyFile } from "@tauri-apps/plugin-fs";
-import { z } from "zod";
 import type { StoreApi } from "zustand";
 import { commands } from "@/bindings";
-import { type FileMetadata, fileMetadataSchema } from "@/components/files/file";
+import type { FileMetadata } from "@/application/files/types";
+import type { GameOrigin, Tab } from "@/application/tabs/types";
+import { placeTab } from "@/application/tabs/placeTab";
+import { newTabId } from "@/application/tabs/id";
+import { tabSchema } from "@/adapters/session/tabSchema";
+import { isInTempDir } from "@/adapters/tauri/fileReader";
+import { tabSessionStore } from "@/adapters/session/tabSessionStore";
 import type { TreeStoreState } from "@/state/store/tree";
 import { getPGN, parsePGN } from "./chess";
 import { type GameHeaders, getGameName } from "./treeReducer";
@@ -35,36 +40,8 @@ function getDefaultGameFilename(headers: GameHeaders) {
     return `${today}_${time}_analysis`;
 }
 
-const gameOriginSchema = z.discriminatedUnion("kind", [
-    z.object({
-        kind: z.literal("none"),
-    }),
-    z.object({
-        kind: z.literal("file"),
-        file: fileMetadataSchema,
-        gameNumber: z.number(),
-    }),
-    z.object({
-        kind: z.literal("temp_file"),
-        file: fileMetadataSchema,
-        gameNumber: z.number(),
-    }),
-    z.object({
-        kind: z.literal("database"),
-        database: z.string(),
-        gameId: z.number(),
-    }),
-]);
-
-export const tabSchema = z.object({
-    name: z.string(),
-    value: z.string(),
-    type: z.enum(["new", "play", "analysis", "puzzles"]),
-    gameOrigin: gameOriginSchema,
-});
-
-export type GameOrigin = z.infer<typeof gameOriginSchema>;
-export type Tab = z.infer<typeof tabSchema>;
+export { tabSchema };
+export type { GameOrigin, Tab };
 
 export function getTabFile(tab?: Tab | null): FileMetadata | undefined {
     if (!tab) return undefined;
@@ -88,10 +65,7 @@ export function isPersistentGameOrigin(tab?: Tab | null): boolean {
 }
 
 export function genID() {
-    function S4() {
-        return (((1 + Math.random()) * 0x10000) | 0).toString(16).substring(1);
-    }
-    return S4() + S4();
+    return newTabId();
 }
 
 export async function createTab({
@@ -125,35 +99,16 @@ export async function createTab({
         if (position !== undefined) {
             tree.position = position;
         }
-        sessionStorage.setItem(id, JSON.stringify({ version: 0, state: tree }));
+        tabSessionStore.seed(id, tree);
     }
 
-    setTabs((prev) => {
-        const nextTab = {
-            ...tab,
-            value: id,
-            gameOrigin: gameOrigin ?? { kind: "none" },
-        };
-        if (
-            prev.length === 0 ||
-            (prev.length === 1 && prev[0].type === "new" && tab.type !== "new")
-        ) {
-            return [nextTab];
-        }
-        return [...prev, nextTab];
-    });
+    const nextTab: Tab = { ...tab, value: id, gameOrigin: gameOrigin ?? { kind: "none" } };
+    setTabs((prev) => placeTab(prev, nextTab));
     setActiveTab(id);
     return id;
 }
 
-export async function isInTempDir(filePath: string): Promise<boolean> {
-    const tmp = await tempDir();
-    const normalize = (p: string) => p.replace(/[\\/]+/g, "/").toLowerCase();
-    const directory = normalize(tmp);
-    const path = normalize(filePath);
-    const directoryPrefix = directory.endsWith("/") ? directory : `${directory}/`;
-    return path === directory || path.startsWith(directoryPrefix);
-}
+export { isInTempDir };
 
 export async function saveToFile({
     dir,

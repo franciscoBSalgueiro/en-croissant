@@ -237,11 +237,10 @@ test("should hand a CLI string file to launch and navigate to the board", async 
   expect(openCommandLineFile).toHaveBeenCalledTimes(1);
   const args = vi.mocked(openCommandLineFile).mock.calls[0];
   expect(args[0]).toBe("/tmp/game.pgn");
-  expect(typeof args[1]).toBe("function");
+  expect(args[1]).toBe(store);
   expect(typeof args[2]).toBe("function");
-  expect(typeof args[3]).toBe("function");
 
-  await args[3]();
+  await args[2]();
   expect(mockState.navigate).toHaveBeenCalledWith({ to: "/" });
   expect(info).toHaveBeenCalledWith(expect.stringContaining("/tmp/game.pgn"));
 });
@@ -267,7 +266,8 @@ test("should forward live file events to launch and navigate", async () => {
   expect(openCommandLineFile).toHaveBeenCalledTimes(1);
   const args = vi.mocked(openCommandLineFile).mock.calls[0];
   expect(args[0]).toBe("/tmp/live.pgn");
-  await args[3]();
+  expect(args[1]).toBe(store);
+  await args[2]();
   expect(mockState.navigate).toHaveBeenCalledWith({ to: "/" });
 });
 

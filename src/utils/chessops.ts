@@ -4,8 +4,8 @@ import {
     IllegalSetup,
     type Move,
     makeSquare,
-    type PositionError,
     parseUci,
+    type PositionError,
     type Setup,
     type Square,
     type SquareName,
@@ -17,23 +17,9 @@ import { type FenError, InvalidFen, makeFen, parseFen } from "chessops/fen";
 import { parseSan } from "chessops/san";
 import { squareFromCoords } from "chessops/util";
 import { match } from "ts-pattern";
-
-export type ChessopsError = FenError | PositionError;
-
-export function positionFromFen(fen: string): [Chess, null] | [null, ChessopsError] {
-    const [setup, error] = parseFen(fen).unwrap(
-        (v) => [v, null],
-        (e) => [null, e],
-    );
-    if (error) {
-        return [null, error];
-    }
-
-    return Chess.fromSetup(setup).unwrap(
-        (v) => [v, null],
-        (e) => [null, e],
-    );
-}
+import { positionFromFen } from "@/domain/chess";
+export { positionFromFen } from "@/domain/chess";
+export type { ChessopsError } from "@/domain/chess";
 
 export function swapMove(fen: string, color?: Color) {
     const setup = parseFen(fen).unwrap();

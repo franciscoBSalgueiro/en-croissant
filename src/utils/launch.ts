@@ -1,23 +1,36 @@
 import { notifications } from "@mantine/notifications";
+import { IconX } from "@tabler/icons-react";
 import { error } from "@tauri-apps/plugin-log";
+import { createElement } from "react";
+import type { getDefaultStore } from "jotai";
+import { CommandError } from "@/application/errors";
 import { parsePGN } from "./chess";
-import { openFile } from "./files";
+import { openFileCommandLine } from "./files";
 import { getGameFromUrl } from "./import";
 import { createTab, type Tab } from "./tabs";
 import { getGameName } from "./treeReducer";
 
 export async function openCommandLineFile(
     file: string,
-    setTabs: React.Dispatch<React.SetStateAction<Tab[]>>,
-    setActiveTab: React.Dispatch<React.SetStateAction<string | null>>,
+    store: ReturnType<typeof getDefaultStore>,
     navigateToBoard: () => Promise<unknown>,
 ) {
     if (/^encroissant:/i.test(file)) return;
     try {
-        await openFile(file, setTabs, setActiveTab);
+        await openFileCommandLine(file, store);
         await navigateToBoard();
     } catch (e) {
-        error(`Failed to open command-line file: ${file} - ${e}`);
+        if (e instanceof CommandError) {
+            error(e.rawMessage);
+            notifications.show({
+                title: "Error",
+                message: e.rawMessage,
+                color: "red",
+                icon: createElement(IconX),
+            });
+        }
+        const cause = e instanceof CommandError ? `Error: ${e.rawMessage}` : String(e);
+        error(`Failed to open command-line file: ${file} - ${cause}`);
         notifications.show({
             title: "Failed to open file",
             message: e instanceof Error ? e.message : String(e),

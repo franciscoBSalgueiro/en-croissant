@@ -1,8 +1,14 @@
-import { INITIAL_FEN } from "chessops/fen";
 import type { Move } from "chessops";
-import type { GameHeaders, TreeNode, TreeState } from "@/domain/tree";
+import {
+    createNode,
+    defaultTree,
+    getGameName,
+    type GameHeaders,
+    type TreeNode,
+    type TreeState,
+} from "@/domain/tree";
+export { createNode, defaultTree, getGameName } from "@/domain/tree";
 export type { GameHeaders, ReportState, TreeNode, TreeState } from "@/domain/tree";
-import { positionFromFen } from "./chessops";
 
 export type ListNode = {
     position: number[];
@@ -49,77 +55,6 @@ export function countMainPly(node: TreeNode): number {
         cur = cur.children[0];
     }
     return count;
-}
-
-export function defaultTree(fen?: string): TreeState {
-    const [pos] = positionFromFen(fen ?? INITIAL_FEN);
-
-    return {
-        dirty: false,
-        position: [],
-        root: {
-            fen: fen?.trim() ?? INITIAL_FEN,
-            move: null,
-            san: null,
-            children: [],
-            score: null,
-            depth: null,
-            halfMoves: pos?.turn === "black" ? 1 : 0,
-            shapes: [],
-            annotations: [],
-            comment: "",
-        },
-        headers: {
-            id: 0,
-            fen: fen ?? INITIAL_FEN,
-            black: "",
-            white: "",
-            result: "*",
-            event: "",
-            site: "",
-        },
-        report: {
-            inProgress: false,
-        },
-    };
-}
-
-export function createNode({
-    fen,
-    move,
-    san,
-    halfMoves,
-    clock,
-}: {
-    move: Move;
-    san: string;
-    fen: string;
-    halfMoves: number;
-    clock?: number;
-}): TreeNode {
-    return {
-        fen,
-        move,
-        san,
-        clock: clock !== undefined ? clock / 1000 : undefined,
-        children: [],
-        score: null,
-        depth: null,
-        halfMoves,
-        shapes: [],
-        annotations: [],
-        comment: "",
-    };
-}
-
-export function getGameName(headers: GameHeaders) {
-    if ((headers.white && headers.white !== "?") || (headers.black && headers.black !== "?")) {
-        return `${headers.white} - ${headers.black}`;
-    }
-    if (headers.event) {
-        return headers.event;
-    }
-    return "Unknown";
 }
 
 export const getNodeAtPath = (node: TreeNode, path: number[]): TreeNode => {

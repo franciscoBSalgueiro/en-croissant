@@ -1,51 +1,10 @@
 import type { MantineColor } from "@mantine/core";
 import type { Annotation } from "@/domain/tree";
+import { ANNOTATION_NAGS, ANNOTATION_GROUPS } from "@/domain/tree";
+import { addPieceSymbol, isBasicAnnotation, NAG_INFO } from "@/domain/tree";
 
 export type { Annotation } from "@/domain/tree";
-
-const pieceChars = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘" };
-
-export function addPieceSymbol(move: string): string {
-    const pieceChar = pieceChars[move[0] as keyof typeof pieceChars];
-
-    if (typeof pieceChar === "undefined") return move;
-    return pieceChar + move.slice(1);
-}
-
-export const NAG_INFO = new Map<string, Annotation>([
-    ["$1", "!"],
-    ["$2", "?"],
-    ["$3", "!!"],
-    ["$4", "??"],
-    ["$5", "!?"],
-    ["$6", "?!"],
-    ["$7", "□"],
-    ["$9", "⊗"],
-    ["$10", "="],
-    ["$13", "∞"],
-    ["$14", "⩲"],
-    ["$15", "⩱"],
-    ["$16", "±"],
-    ["$17", "∓"],
-    ["$18", "+-"],
-    ["$19", "-+"],
-    ["$22", "⨀"],
-    ["$23", "⨀"],
-    ["$32", "↑↑"],
-    ["$33", "↑↑"],
-    ["$36", "↑"],
-    ["$37", "↑"],
-    ["$40", "→"],
-    ["$41", "→"],
-    ["$44", "=∞"],
-    ["$45", "=∞"],
-    ["$132", "⇆"],
-    ["$133", "⇆"],
-    ["$138", "⊕"],
-    ["$139", "⊕"],
-    ["$140", "∆"],
-    ["$146", "N"],
-]);
+export { addPieceSymbol, isBasicAnnotation, NAG_INFO };
 
 type AnnotationInfo = {
     group?: string;
@@ -159,9 +118,3 @@ export const ANNOTATION_INFO: Record<Annotation, AnnotationInfo> = {
     "⨀": { name: "Zugzwang", translationKey: "Zugzwang", nag: 22 },
     "⊗": { name: "Miss", translationKey: "Miss", color: "red", nag: 9 },
 };
-
-export function isBasicAnnotation(
-    annotation: string,
-): annotation is "!" | "!!" | "?" | "??" | "!?" | "?!" {
-    return ["!", "!!", "?", "??", "!?", "?!"].includes(annotation);
-}

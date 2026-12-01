@@ -5,9 +5,9 @@ import { makeSan, parseSan } from "chessops/san";
 import { type Draft, produce } from "immer";
 import { createStore, type StateCreator } from "zustand";
 import { persist } from "zustand/middleware";
+import { treeSessionStorage } from "@/adapters/session/treeSessionStorage";
 import type { BestMoves } from "@/bindings";
 import type { Outcome, Score } from "@/domain/tree";
-import { createDebouncedSessionStorage } from "./debouncedStorage";
 import { ANNOTATION_INFO, type Annotation } from "@/utils/annotation";
 import { getPGN } from "@/utils/chess";
 import { parseSanOrUci, positionFromFen } from "@/utils/chessops";
@@ -135,10 +135,13 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
 
     if (id) {
         return createStore<TreeStoreState>()(
-            persist(stateCreator, {
-                name: id,
-                storage: createDebouncedSessionStorage<TreeStoreState>(),
-            }),
+            persist<TreeStoreState, [], [], TreeState & { practicePath?: number[] | null }>(
+                stateCreator,
+                {
+                    name: id,
+                    storage: treeSessionStorage,
+                },
+            ),
         );
     }
 
@@ -186,10 +189,7 @@ function goToPreviousNode(state: TreeStoreState): TreeStoreState {
     return { ...state, position: state.position.slice(0, -1) };
 }
 
-function findAnnotationPosition(
-    annotation: Annotation,
-    color: "white" | "black",
-): StateMutator {
+function findAnnotationPosition(annotation: Annotation, color: "white" | "black"): StateMutator {
     return produce((state) => {
         const colorN = color === "white" ? 1 : 0;
         let p: number[] = state.position;
@@ -227,10 +227,7 @@ function goToLastNode(state: TreeStoreState): TreeStoreState {
 
 function goToBranchStartNode(state: TreeStoreState): TreeStoreState {
     return produce((draft) => {
-        while (
-            draft.position.length > 0 &&
-            draft.position[draft.position.length - 1] !== 0
-        ) {
+        while (draft.position.length > 0 && draft.position[draft.position.length - 1] !== 0) {
             draft.position = draft.position.slice(0, -1);
         }
 
@@ -318,7 +315,6 @@ function navigationActions(set: TreeSet): NavigationActions {
         previousBranching: () => set(stepBranchingBackward),
     };
 }
-
 
 type MoveActions = Pick<
     TreeStoreState,
@@ -789,9 +785,7 @@ function addMistakeVariation(
 }
 
 function sortAnnotations(annotations: Annotation[]) {
-    return annotations.sort((a, b) =>
-        ANNOTATION_INFO[a].nag > ANNOTATION_INFO[b].nag ? 1 : -1,
-    );
+    return annotations.sort((a, b) => (ANNOTATION_INFO[a].nag > ANNOTATION_INFO[b].nag ? 1 : -1));
 }
 
 type AnalysisStep = {

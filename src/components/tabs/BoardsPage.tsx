@@ -10,10 +10,9 @@ import { match } from "ts-pattern";
 import { commands } from "@/bindings";
 import { activeTabAtom, isCompactLayoutAtom, showTabBarAtom, tabsAtom } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
-import { createDebouncedSessionStorage } from "@/state/store/debouncedStorage";
+import { treeSessionStorage } from "@/adapters/session/treeSessionStorage";
 import { createTreeStore } from "@/state/store/tree";
 import { createTab, genID, isPersistentGameOrigin, type Tab } from "@/utils/tabs";
-import type { TreeState } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import BoardAnalysis from "../boards/BoardAnalysis";
 import BoardGame from "../boards/BoardGame";
@@ -30,7 +29,7 @@ import { platform } from "@tauri-apps/plugin-os";
 import { atomWithStorage } from "jotai/utils";
 import classes from "./BoardsPage.module.css";
 
-const treeStorage = createDebouncedSessionStorage<TreeState>();
+const treeStorage = treeSessionStorage;
 
 export default function BoardsPage() {
   const { t } = useTranslation();
