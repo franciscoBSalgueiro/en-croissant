@@ -110,6 +110,57 @@ export function createFeedbackTextTranslator(translator: I18nTranslator): Feedba
             defaultValue: 'Invalid response for "{{url}}" on chess.com',
           }) || `Invalid response for "${text.params.url}" on chess.com`
         );
+      case "Feedback.ChessComAccountFetchFailed":
+        return (
+          translator.t("Feedback.ChessComAccountFetchFailed", {
+            defaultValue: "Failed to fetch Chess.com account",
+          }) || "Failed to fetch Chess.com account"
+        );
+      case "Feedback.ChessComAccountNotFound":
+        return (
+          translator.t("Feedback.ChessComAccountNotFound", {
+            ...text.params,
+            interpolation: { escapeValue: false },
+            defaultValue: 'Could not find account "{{username}}" on chess.com',
+          }) || `Could not find account "${text.params.username}" on chess.com`
+        );
+      case "Feedback.ChessComAccountInvalidResponse":
+        return (
+          translator.t("Feedback.ChessComAccountInvalidResponse", {
+            ...text.params,
+            interpolation: { escapeValue: false },
+            defaultValue: 'Invalid response for "{{username}}" on chess.com',
+          }) || `Invalid response for "${text.params.username}" on chess.com`
+        );
+      case "Feedback.LichessAccountFetchFailed":
+        return (
+          translator.t("Feedback.LichessAccountFetchFailed", {
+            defaultValue: "Failed to fetch Lichess account",
+          }) || "Failed to fetch Lichess account"
+        );
+      case "Feedback.LichessAccountNotFound":
+        return (
+          translator.t("Feedback.LichessAccountNotFound", {
+            ...text.params,
+            interpolation: { escapeValue: false },
+            defaultValue: 'Could not find account "{{username}}" on lichess.org',
+          }) || `Could not find account "${text.params.username}" on lichess.org`
+        );
+      case "Feedback.ChessComGamesFetchFailed":
+        return (
+          translator.t("Feedback.ChessComGamesFetchFailed", {
+            defaultValue: "Failed to fetch Chess.com games",
+          }) || "Failed to fetch Chess.com games"
+        );
+      case "Feedback.ChessComGamesNotFound":
+        return (
+          translator.t("Feedback.ChessComGamesNotFound", {
+            ...text.params,
+            interpolation: { escapeValue: false },
+            defaultValue: 'Could not find games for "{{username}}" on chess.com for {{archive}}',
+          }) ||
+          `Could not find games for "${text.params.username}" on chess.com for ${text.params.archive}`
+        );
       case "Feedback.ErrorDetails":
         return (
           translator.t("Feedback.ErrorDetails", {

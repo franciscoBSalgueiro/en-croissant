@@ -57,7 +57,6 @@
   "legacy-src-bindings|src/state/atoms.ts|src/bindings/index.ts",
   "legacy-src-bindings|src/state/store/database.ts|src/bindings/index.ts",
   "legacy-src-bindings|src/state/store/tree.ts|src/bindings/index.ts",
-  "legacy-src-bindings|src/utils/chess.com/api.tsx|src/bindings/index.ts",
   "legacy-src-bindings|src/utils/chess.ts|src/bindings/index.ts",
   "legacy-src-bindings|src/utils/chessdb/api.ts|src/bindings/index.ts",
   "legacy-src-bindings|src/utils/engines.ts|src/bindings/index.ts",

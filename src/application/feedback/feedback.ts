@@ -19,6 +19,13 @@ export type FeedbackText =
     | { key: "Feedback.ChessComFetchFailed" }
     | { key: "Feedback.ChessComGameNotFound"; params: { url: string } }
     | { key: "Feedback.ChessComInvalidResponse"; params: { url: string } }
+    | { key: "Feedback.ChessComAccountFetchFailed" }
+    | { key: "Feedback.ChessComAccountNotFound"; params: { username: string } }
+    | { key: "Feedback.ChessComAccountInvalidResponse"; params: { username: string } }
+    | { key: "Feedback.LichessAccountFetchFailed" }
+    | { key: "Feedback.LichessAccountNotFound"; params: { username: string } }
+    | { key: "Feedback.ChessComGamesFetchFailed" }
+    | { key: "Feedback.ChessComGamesNotFound"; params: { username: string; archive: string } }
     | { key: "Feedback.ErrorDetails"; params: { message: string } };
 
 export interface FeedbackMessage {
@@ -112,6 +119,38 @@ export const feedback = {
         return {
             title: { key: "Feedback.ChessComFetchFailed" },
             message: { key: "Feedback.ChessComInvalidResponse", params: { url } },
+            tone: "error",
+            icon: "error",
+        };
+    },
+    chessComAccountNotFound(username: string): FeedbackMessage {
+        return {
+            title: { key: "Feedback.ChessComAccountFetchFailed" },
+            message: { key: "Feedback.ChessComAccountNotFound", params: { username } },
+            tone: "error",
+            icon: "error",
+        };
+    },
+    chessComAccountInvalidResponse(username: string): FeedbackMessage {
+        return {
+            title: { key: "Feedback.ChessComAccountFetchFailed" },
+            message: { key: "Feedback.ChessComAccountInvalidResponse", params: { username } },
+            tone: "error",
+            icon: "error",
+        };
+    },
+    lichessAccountNotFound(username: string): FeedbackMessage {
+        return {
+            title: { key: "Feedback.LichessAccountFetchFailed" },
+            message: { key: "Feedback.LichessAccountNotFound", params: { username } },
+            tone: "error",
+            icon: "error",
+        };
+    },
+    chessComGamesNotFound(username: string, archive: string): FeedbackMessage {
+        return {
+            title: { key: "Feedback.ChessComGamesFetchFailed" },
+            message: { key: "Feedback.ChessComGamesNotFound", params: { username, archive } },
             tone: "error",
             icon: "error",
         };

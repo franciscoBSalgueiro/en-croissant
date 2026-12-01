@@ -97,6 +97,37 @@ describe("Mantine feedback adapter", () => {
     ).toBe("Loading game from https://example.test/?a=1&b=<game>...");
   });
 
+  it("keeps provider account strings unescaped", async () => {
+    const instance = createInstance();
+    await instance.init({
+      lng: "en-US",
+      keySeparator: false,
+      resources: {
+        "en-US": {
+          translation: {
+            "Feedback.ChessComAccountNotFound":
+              'Could not find account "{{username}}" on chess.com',
+            "Feedback.LichessAccountNotFound":
+              'Could not find account "{{username}}" on lichess.org',
+          },
+        },
+      },
+    });
+    const translateI18n = createFeedbackTextTranslator(instance);
+    expect(
+      translateI18n({
+        key: "Feedback.ChessComAccountNotFound",
+        params: { username: "a&b<c>" },
+      }),
+    ).toBe('Could not find account "a&b<c>" on chess.com');
+    expect(
+      translateI18n({
+        key: "Feedback.LichessAccountNotFound",
+        params: { username: "a&b<c>" },
+      }),
+    ).toBe('Could not find account "a&b<c>" on lichess.org');
+  });
+
   it("maps semantic icons to Mantine notification icons", () => {
     const driver = makeDriver();
     const port = createMantineFeedbackPort(driver, translate);
