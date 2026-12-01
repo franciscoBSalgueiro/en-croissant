@@ -10,6 +10,9 @@ lerna-debug.log*
 aixchess.duckdb_extension
 node_modules
 coverage
+.stryker-tmp/
+reports/mutation/
+mutants.out*/
 dist
 dist-ssr
 *.local
@@ -28,3 +31,6 @@ tsconfig.tsbuildinfo
 *.sw?
 
 src-tauri/gen/
+
+# Local worktrees
+.worktrees/

@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vite";
+import { configDefaults } from "vitest/config";
 import * as os from "node:os";
 
 const isDebug = !!process.env.TAURI_ENV_DEBUG;
@@ -43,6 +44,7 @@ export default defineConfig({
     },
     test: {
         environment: "jsdom",
+        exclude: [...configDefaults.exclude, ".worktrees/**"],
     },
     define: {
         "import.meta.env.VITE_PLATFORM": JSON.stringify(os.platform()),

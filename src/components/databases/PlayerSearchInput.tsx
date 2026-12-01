@@ -1,7 +1,7 @@
 import { Autocomplete } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { type ReactNode, useEffect, useState } from "react";
-import type { Player } from "@/bindings";
+import type { Player } from "@/application/databases/types";
 import { query_players } from "@/utils/db";
 
 export function PlayerSearchInput({

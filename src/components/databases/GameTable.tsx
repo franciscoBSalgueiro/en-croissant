@@ -7,7 +7,7 @@ import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
 import { useStore } from "zustand";
-import type { GameSort, NormalizedGame } from "@/bindings";
+import type { GameSort, NormalizedGame } from "@/application/databases/types";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
 import { getDatabases, query_games } from "@/utils/db";
 import { createTab } from "@/utils/tabs";

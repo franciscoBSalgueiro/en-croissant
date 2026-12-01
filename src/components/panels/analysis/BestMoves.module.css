@@ -5,3 +5,6 @@
 [data-mantine-color-scheme="dark"] .subtitle {
   color: var(--mantine-color-gray-5);
 }
+.row {
+  display: flex;
+}

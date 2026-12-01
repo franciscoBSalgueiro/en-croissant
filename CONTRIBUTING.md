@@ -45,6 +45,10 @@ The following steps will get you setup to contribute changes to this repo:
 
 - Runs all tests, generating a report
 
+`pnpm test:mutation:tabs`, `pnpm test:mutation:ui`, and `pnpm test:mutation:rust`
+
+- Run mutation testing for tab and session code, selected UI components, and the Rust backend. See [mutation testing](./MUTATION-TESTING.md) for setup, scoped commands, and survivor review.
+
 `pnpm format`
 
 - Formats the project according to the project guidelines

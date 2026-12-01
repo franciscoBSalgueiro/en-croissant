@@ -520,7 +520,7 @@ impl<'a> PgnProcessor<'a> {
             .append_row(appender_params_from_iter(game.database_values()))?;
 
         self.count += 1;
-        if self.count % 10000 == 0 {
+        if self.count.is_multiple_of(10000) {
             println!("{} done", self.count);
         }
         Ok(())

@@ -171,7 +171,7 @@ function useAppStartup() {
         posthog.capture("app_started", { version: await getVersion() });
       }
       const unlistenFile = await listen<string>("open-cli-file", ({ payload }) => {
-        void openCommandLineFile(payload, setTabs, setActiveTab, navigateToBoard);
+        void openCommandLineFile(payload, store, navigateToBoard);
       });
 
       try {
@@ -180,7 +180,7 @@ function useAppStartup() {
           info(`Opening file from command line: ${matches.args.file.value}`);
           if (typeof matches.args.file.value === "string") {
             const file = matches.args.file.value;
-            await openCommandLineFile(file, setTabs, setActiveTab, navigateToBoard);
+            await openCommandLineFile(file, store, navigateToBoard);
           }
         }
       } catch (e) {
