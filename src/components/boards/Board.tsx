@@ -11,6 +11,7 @@ import {
   parseSquare,
   parseUci,
   type SquareName,
+  type Chess,
 } from "chessops";
 import { chessgroundDests, chessgroundMove } from "chessops/compat";
 import { makeFen, parseFen } from "chessops/fen";
@@ -83,6 +84,63 @@ interface ChessboardProps {
   onMove?: (uci: string) => void;
   cgRef?: React.Ref<ChessgroundRef>;
   enablePremoves?: boolean;
+}
+
+function buildEvalArrows(
+  arrows: Map<number, { pv: string[]; winChance: number }[]>,
+  pos: Chess,
+  showConsecutiveArrows: boolean,
+): DrawShape[] {
+  let shapes: DrawShape[] = [];
+  const entries = Array.from(arrows.entries()).sort((a, b) => a[0] - b[0]);
+  for (const [i, moves] of entries) {
+    if (i < 4) {
+      const bestWinChance = moves[0].winChance;
+      for (const [j, { pv, winChance }] of moves.entries()) {
+        const posClone = pos.clone();
+        let prevSquare = null;
+        for (const [ii, uci] of pv.entries()) {
+          const m = parseUci(uci)! as NormalMove;
+          posClone.play(m);
+          const from = makeSquare(m.from)!;
+          const to = makeSquare(m.to)!;
+          if (prevSquare === null) {
+            prevSquare = from;
+          }
+          const brushSize = match(bestWinChance - winChance)
+            .when(
+              (d) => d < 2.5,
+              () => LARGE_BRUSH,
+            )
+            .when(
+              (d) => d < 5,
+              () => MEDIUM_BRUSH,
+            )
+            .otherwise(() => SMALL_BRUSH);
+          if (ii === 0 || (showConsecutiveArrows && j === 0 && ii % 2 === 0)) {
+            if (
+              ii < 5 && // max 3 arrows
+              !shapes.find((s) => s.orig === from && s.dest === to) &&
+              prevSquare === from
+            ) {
+              shapes.push({
+                orig: from,
+                dest: to,
+                brush: j === 0 ? arrowColors[i].strong : arrowColors[i].pale,
+                modifiers: {
+                  lineWidth: brushSize,
+                },
+              });
+              prevSquare = to;
+            } else {
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+  return shapes;
 }
 
 function Board({
@@ -242,56 +300,7 @@ function Board({
 
   let shapes: DrawShape[] = [];
   if (showArrows && evalOpen && arrows.size > 0 && pos) {
-    const entries = Array.from(arrows.entries()).sort((a, b) => a[0] - b[0]);
-    for (const [i, moves] of entries) {
-      if (i < 4) {
-        const bestWinChance = moves[0].winChance;
-        for (const [j, { pv, winChance }] of moves.entries()) {
-          const posClone = pos.clone();
-          let prevSquare = null;
-          for (const [ii, uci] of pv.entries()) {
-            const m = parseUci(uci)! as NormalMove;
-
-            posClone.play(m);
-            const from = makeSquare(m.from)!;
-            const to = makeSquare(m.to)!;
-            if (prevSquare === null) {
-              prevSquare = from;
-            }
-            const brushSize = match(bestWinChance - winChance)
-              .when(
-                (d) => d < 2.5,
-                () => LARGE_BRUSH,
-              )
-              .when(
-                (d) => d < 5,
-                () => MEDIUM_BRUSH,
-              )
-              .otherwise(() => SMALL_BRUSH);
-
-            if (ii === 0 || (showConsecutiveArrows && j === 0 && ii % 2 === 0)) {
-              if (
-                ii < 5 && // max 3 arrows
-                !shapes.find((s) => s.orig === from && s.dest === to) &&
-                prevSquare === from
-              ) {
-                shapes.push({
-                  orig: from,
-                  dest: to,
-                  brush: j === 0 ? arrowColors[i].strong : arrowColors[i].pale,
-                  modifiers: {
-                    lineWidth: brushSize,
-                  },
-                });
-                prevSquare = to;
-              } else {
-                break;
-              }
-            }
-          }
-        }
-      }
-    }
+    shapes = buildEvalArrows(arrows, pos, showConsecutiveArrows);
   }
 
   // Variation arrows: show all children moves when there are alternatives
@@ -482,7 +491,9 @@ function Board({
               className={`${classes.chessboard} ${is3d ? "is3d" : ""}`}
               ref={boardRef}
               onClick={() => {
-                eraseDrawablesOnClick && clearShapes();
+                if (eraseDrawablesOnClick) {
+                  clearShapes();
+                }
               }}
               onWheel={(e) => {
                 if (enableBoardScroll) {
@@ -597,6 +608,7 @@ function Board({
                       opacity: 0.8,
                       lineWidth: 10,
                     },
+                    // SAFETY: chessground tolerates a partial brush set at runtime; the cast keeps the typed-only `variation` brush usable.
                   } as unknown as DrawBrushes,
                   onChange: (shapes) => {
                     setShapes(shapes);
