@@ -2,10 +2,7 @@ import {
   Accordion,
   ActionIcon,
   Alert,
-  Badge,
   Box,
-  Button,
-  Divider,
   Group,
   Paper,
   Portal,
@@ -20,18 +17,14 @@ import {
 } from "@mantine/core";
 import {
   IconAlertTriangle,
-  IconFlame,
   IconPlus,
   IconSettings,
   IconTrash,
   IconX,
   IconZoomCheck,
 } from "@tabler/icons-react";
-import { isNormal, makeSquare, makeUci, parseUci } from "chessops";
 import { useAtom, useSetAtom } from "jotai";
-import { useContext, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { useStore } from "zustand";
 import type { PuzzleDatabaseInfo } from "@/bindings";
 import {
   activeTabAtom,
@@ -42,17 +35,18 @@ import {
   tabsAtom,
   trackPuzzleTimeAtom,
 } from "@/state/atoms";
-import { formatThemeLabel, formatTime } from "@/utils/format";
-import type { Completion, Puzzle } from "@/utils/puzzles";
+import { formatThemeLabel } from "@/utils/format";
+import type { Puzzle } from "@/utils/puzzles";
 import { createTab } from "@/utils/tabs";
 import { defaultTree } from "@/utils/treeReducer";
 import ChallengeHistory from "../common/ChallengeHistory";
 import ConfirmModal from "../common/ConfirmModal";
 import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
-import { TreeStateContext } from "../common/TreeStateContext";
 import AddPuzzle from "./AddPuzzle";
 import PuzzleBoard from "./PuzzleBoard";
+import PuzzleSolutionControls from "./PuzzleSolutionControls";
+import PuzzleStats from "./PuzzleStats";
 import { usePuzzlesSession, usePuzzleThemes } from "./usePuzzlesSession";
 
 const ADD_NEW_OPTION = "add";
@@ -253,131 +247,6 @@ function PuzzleActions({
 }
 
 
-function PuzzleSolutionControls({
-  puzzle,
-  solutionAbortRef,
-  isPlayingSolution,
-  setIsPlayingSolution,
-  changeCompletion,
-}: {
-  puzzle: Puzzle | undefined;
-  solutionAbortRef: RefObject<AbortController | null>;
-  isPlayingSolution: boolean;
-  setIsPlayingSolution: (playing: boolean) => void;
-  changeCompletion: (completion: Completion) => Promise<void>;
-}) {
-  const { t } = useTranslation();
-  const store = useContext(TreeStateContext)!;
-  const makeMove = useStore(store, (s) => s.makeMove);
-  const goToStart = useStore(store, (s) => s.goToStart);
-  const setShapes = useStore(store, (s) => s.setShapes);
-  const currentMove = useStore(store, (s) => s.currentNode().move);
-  const currentlyOnLastMoveOrNoLastMove = (): boolean => {
-    if (!currentMove) return true;
-
-    const moves = puzzle?.moves;
-    if (!moves) return true;
-
-    const lastMoveIndex = moves.indexOf(makeUci(currentMove));
-    return lastMoveIndex + 1 === moves.length;
-  };
-
-  const nextMoveUci = () => {
-    if (!puzzle || !currentMove) return;
-
-    const indexOfNextMoveToPlay = puzzle.moves.indexOf(makeUci(currentMove)) + 1;
-    const nextMoveUci = puzzle.moves[indexOfNextMoveToPlay];
-    if (!nextMoveUci) return;
-
-    const nextMove = parseUci(nextMoveUci);
-    if (!nextMove || !isNormal(nextMove)) return;
-
-    return nextMove;
-  };
-
-  return (
-    <Group grow>
-      <Button
-        mt="sm"
-        variant="light"
-        fullWidth
-        onClick={async () => {
-          solutionAbortRef.current?.abort();
-          setIsPlayingSolution(false);
-          const abortController = new AbortController();
-          solutionAbortRef.current = abortController;
-          if (!puzzle) return;
-
-          if (puzzle.completion === "incomplete") {
-            changeCompletion("incorrect");
-          }
-
-          if (currentlyOnLastMoveOrNoLastMove()) return;
-
-          const nextMove = nextMoveUci();
-          if (!nextMove) return;
-
-          const from = makeSquare(nextMove.from);
-          const to = makeSquare(nextMove.to);
-          const currentShapes = store.getState().currentNode().shapes;
-
-          // Progressive hints: circle > arrow > clear
-          const hasCircle = currentShapes.some((s) => s.orig === from && !s.dest);
-          const hasArrow = currentShapes.some((s) => s.orig === from && s.dest === to);
-
-          if (hasArrow) {
-            // Third click: Remove all hint shapes for this move
-            setShapes(
-              currentShapes.filter((s) => !(s.orig === from && (!s.dest || s.dest === to))),
-            );
-          } else if (hasCircle) {
-            // Second click: Replace circle with arrow
-            setShapes([
-              ...currentShapes.filter((s) => !(s.orig === from && !s.dest)),
-              { orig: from, dest: to, brush: "green" },
-            ]);
-          } else {
-            // First click: Add circle
-            setShapes([...currentShapes, { orig: from, dest: undefined, brush: "green" }]);
-          }
-        }}
-        disabled={!puzzle || currentlyOnLastMoveOrNoLastMove() || isPlayingSolution}
-      >
-        {t("Puzzle.GetAHint")}
-      </Button>
-      <Button
-        mt="sm"
-        variant="light"
-        fullWidth
-        onClick={async () => {
-          solutionAbortRef.current?.abort();
-          const abortController = new AbortController();
-          solutionAbortRef.current = abortController;
-
-          if (!puzzle) return;
-          if (puzzle.completion === "incomplete") {
-            changeCompletion("incorrect");
-          }
-          setIsPlayingSolution(true);
-          goToStart();
-          for (let i = 0; i < puzzle.moves.length; i++) {
-            if (abortController.signal.aborted) break;
-            makeMove({
-              payload: parseUci(puzzle.moves[i])!,
-              mainline: true,
-            });
-            await new Promise((r) => setTimeout(r, 500));
-          }
-          setIsPlayingSolution(false);
-        }}
-        disabled={!puzzle}
-      >
-        {t("Puzzle.ViewSolution")}
-      </Button>
-    </Group>
-  );
-}
-
 function PuzzleSettings({
   themes,
   settingsOpened,
@@ -474,110 +343,6 @@ function PuzzleSettings({
         </Accordion.Panel>
       </Accordion.Item>
     </Accordion>
-  );
-}
-
-function PuzzleStats({
-  puzzle,
-  puzzles,
-  elapsedTime,
-}: {
-  puzzle: Puzzle | undefined;
-  puzzles: Puzzle[];
-  elapsedTime: number;
-}) {
-  const { t } = useTranslation();
-  const [hideRating] = useAtom(hidePuzzleRatingAtom);
-  const [trackTime] = useAtom(trackPuzzleTimeAtom);
-  const isPuzzleIncomplete = puzzle?.completion === "incomplete";
-  const wonPuzzles = puzzles.filter((p) => p.completion === "correct");
-  const lostPuzzles = puzzles.filter((p) => p.completion === "incorrect");
-
-  const totalCompleted = wonPuzzles.length + lostPuzzles.length;
-  const accuracy =
-    totalCompleted > 0 ? Math.round((wonPuzzles.length / totalCompleted) * 100) : null;
-
-  let currentStreak = 0;
-  for (let i = puzzles.length - 1; i >= 0; i--) {
-    if (puzzles[i].completion === "correct") currentStreak++;
-    else if (puzzles[i].completion === "incorrect") break;
-  }
-
-  const avgTimeSeconds =
-    wonPuzzles.length > 0
-      ? wonPuzzles.reduce((acc, p) => acc + (p.timeSpent || 0), 0) / wonPuzzles.length / 1000
-      : 0;
-
-  return (
-    <>
-      <Group grow>
-        <Paper withBorder p="xs">
-          <Text size="xs" c="dimmed">
-            {t("Puzzle.Rating")}
-          </Text>
-          <Text fw={700} size="lg">
-            {isPuzzleIncomplete && hideRating && puzzle?.rating ? "?" : puzzle?.rating || "-"}
-          </Text>
-        </Paper>
-
-        {trackTime && (
-          <Paper withBorder p="xs">
-            <Text size="xs" c="dimmed">
-              {t("Puzzle.Time")}
-            </Text>
-            <Text fw={700} size="lg" ff="monospace">
-              {formatTime(elapsedTime)}
-            </Text>
-          </Paper>
-        )}
-
-        <Paper withBorder p="xs">
-          <Text size="xs" c="dimmed">
-            {t("Puzzle.Accuracy")}
-          </Text>
-          <Text
-            fw={700}
-            size="lg"
-            c={accuracy === null ? "dimmed" : accuracy >= 50 ? "teal" : "orange"}
-          >
-            {accuracy !== null ? `${accuracy}%` : "-"}
-          </Text>
-        </Paper>
-
-        <Paper withBorder p="xs">
-          <Text size="xs" c="dimmed">
-            {t("Puzzle.Streak")}
-          </Text>
-          <Group gap={2}>
-            <Text fw={700} size="lg">
-              {currentStreak}
-            </Text>
-            <IconFlame size={20} color="orange" />
-          </Group>
-        </Paper>
-
-        {trackTime && avgTimeSeconds > 0 && (
-          <Paper withBorder p="xs">
-            <Text size="xs" c="dimmed">
-              {t("Puzzle.AvgTime")}
-            </Text>
-            <Text fw={700} size="lg">
-              {avgTimeSeconds.toFixed(1)}s
-            </Text>
-          </Paper>
-        )}
-      </Group>
-      <Divider my="sm" />
-      {!isPuzzleIncomplete && (puzzle?.themes?.length ?? 0) > 0 && (
-        <Group gap="xs" mb="sm">
-          {puzzle?.themes?.map((theme) => (
-            <Badge key={theme} variant="light" size="sm">
-              {formatThemeLabel(theme)}
-            </Badge>
-          ))}
-        </Group>
-      )}
-    </>
   );
 }
 
