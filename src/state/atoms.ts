@@ -256,25 +256,8 @@ export const telemetryEnabledAtom = atomWithStorage<boolean>("telemetry-enabled"
     getOnInit: true,
 });
 
-// Recent Files
-
-export type RecentFile = {
-    name: string;
-    path: string;
-    type: "game" | "repertoire" | "tournament" | "puzzle" | "other";
-    lastOpened: number;
-};
-
-const MAX_RECENT_FILES = 10;
-
-export const recentFilesAtom = atomWithStorage<RecentFile[]>("recent-files", []);
-
-export const addRecentFileAtom = atom(null, (get, set, file: Omit<RecentFile, "lastOpened">) => {
-    const current = get(recentFilesAtom);
-    const filtered = current.filter((f) => f.path !== file.path);
-    const updated = [{ ...file, lastOpened: Date.now() }, ...filtered].slice(0, MAX_RECENT_FILES);
-    set(recentFilesAtom, updated);
-});
+export { addRecentFileAtom, recentFilesAtom } from "@/adapters/session/recentFiles";
+export type { RecentFileRecord as RecentFile } from "@/application/recent-files/RecentFilesPort";
 
 // Database
 

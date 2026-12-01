@@ -36,10 +36,7 @@ function fileOpenDependencies(
         lexer: tauriPgnLexer,
         sessions: tabSessionStore,
         tabs,
-        recentFiles: {
-            add: (recent: { name: string; path: string; type: FileMetadata["metadata"]["type"] }) =>
-                tabs.addRecentFile(recent),
-        },
+        recentFiles: tabs.recentFiles,
         newId: genID,
     };
 }

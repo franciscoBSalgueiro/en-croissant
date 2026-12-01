@@ -1,8 +1,10 @@
 import type { createStore } from "jotai/vanilla";
-import { addRecentFileAtom, activeTabAtom, tabFamily, tabsAtom } from "@/state/atoms";
+import { addRecentFileAtom } from "@/adapters/session/recentFiles";
+import { activeTabAtom, tabFamily, tabsAtom } from "@/state/atoms";
 import type { TabPublicationPort } from "@/application/tabs/ports";
 import { placeTab } from "@/application/tabs/placeTab";
 import type { Tab } from "@/application/tabs/types";
+import type { RecentFileInput, RecentFilesPort } from "@/application/recent-files/RecentFilesPort";
 
 type Store = ReturnType<typeof createStore>;
 type Setters = {
@@ -13,14 +15,13 @@ type Setters = {
 export function createJotaiTabsAdapter(
     store: Store,
     setters?: Setters,
-): TabPublicationPort & {
-    addRecentFile(file: {
-        name: string;
-        path: string;
-        type: "game" | "repertoire" | "tournament" | "puzzle" | "other";
-    }): void;
-} {
+): TabPublicationPort & { recentFiles: RecentFilesPort } {
     return {
+        recentFiles: {
+            add(file: RecentFileInput) {
+                store.set(addRecentFileAtom, file);
+            },
+        },
         publish(tab) {
             if (setters) setters.setTabs((previous) => placeTab(previous, tab));
             else store.set(tabsAtom, (previous) => placeTab(previous, tab));
@@ -31,9 +32,6 @@ export function createJotaiTabsAdapter(
         },
         selectPractice(tabId) {
             store.set(tabFamily(tabId), "practice");
-        },
-        addRecentFile(file) {
-            store.set(addRecentFileAtom, file);
         },
     };
 }
