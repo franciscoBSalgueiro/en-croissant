@@ -12,6 +12,13 @@ export type FeedbackText =
     | { key: "Feedback.ImportError" }
     | { key: "Feedback.DeepLinkMissingUrl" }
     | { key: "Feedback.DeepLinkMissingPgn" }
+    | { key: "Feedback.ChessComEventUrlNotSupported" }
+    | { key: "Feedback.ChessComEventUrlNotSupportedMessage" }
+    | { key: "Feedback.ChessComUnsupportedUrl" }
+    | { key: "Feedback.ChessComUnsupportedUrlMessage" }
+    | { key: "Feedback.ChessComFetchFailed" }
+    | { key: "Feedback.ChessComGameNotFound"; params: { url: string } }
+    | { key: "Feedback.ChessComInvalidResponse"; params: { url: string } }
     | { key: "Feedback.ErrorDetails"; params: { message: string } };
 
 export interface FeedbackMessage {
@@ -76,5 +83,37 @@ export const feedback = {
     },
     deepLinkMissingPgn(): FeedbackText {
         return { key: "Feedback.DeepLinkMissingPgn" };
+    },
+    chessComEventUrlNotSupported(): FeedbackMessage {
+        return {
+            title: { key: "Feedback.ChessComEventUrlNotSupported" },
+            message: { key: "Feedback.ChessComEventUrlNotSupportedMessage" },
+            tone: "error",
+            icon: "error",
+        };
+    },
+    chessComUnsupportedUrl(): FeedbackMessage {
+        return {
+            title: { key: "Feedback.ChessComUnsupportedUrl" },
+            message: { key: "Feedback.ChessComUnsupportedUrlMessage" },
+            tone: "error",
+            icon: "error",
+        };
+    },
+    chessComFetchFailed(url: string): FeedbackMessage {
+        return {
+            title: { key: "Feedback.ChessComFetchFailed" },
+            message: { key: "Feedback.ChessComGameNotFound", params: { url } },
+            tone: "error",
+            icon: "error",
+        };
+    },
+    chessComInvalidResponse(url: string): FeedbackMessage {
+        return {
+            title: { key: "Feedback.ChessComFetchFailed" },
+            message: { key: "Feedback.ChessComInvalidResponse", params: { url } },
+            tone: "error",
+            icon: "error",
+        };
     },
 };

@@ -4,14 +4,11 @@ import { resolve } from "@tauri-apps/api/path";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { fetch } from "@tauri-apps/plugin-http";
 import { error, info } from "@tauri-apps/plugin-log";
-import { Chess } from "chessops";
-import { ChildNode, defaultGame, makePgn, type PgnNodeData } from "chessops/pgn";
-import { makeSan } from "chessops/san";
 import { z } from "zod";
 import { events } from "@/bindings";
+import { gameImports } from "@/presentation/gameImports";
 import { apiHeaders } from "@/utils/http";
 import { getDatabasesDir } from "../directories";
-import { decodeTCN } from "./tcn";
 
 const baseURL = "https://api.chess.com";
 
@@ -149,98 +146,8 @@ export async function downloadChessCom(player: string, timestamp: number | null)
   });
 }
 
-const chessComGameSchema = z.object({
-  game: z.object({
-    moveList: z.string(),
-    pgnHeaders: z.record(z.string(), z.union([z.string(), z.number()])),
-  }),
-});
-
 export async function getChesscomGame(gameURL: string) {
-  const regex = /.*\/game\/(?:(live|daily)\/)?(\d+)/;
-  const match = gameURL.match(regex);
-
-  if (!match) {
-    const eventRegex = /chess.com\/events/;
-    if (gameURL.match(eventRegex)) {
-      error(`Event URLs are not supported: ${gameURL}`);
-      notifications.show({
-        title: "Event URLs not supported",
-        message: "Event URLs cannot be imported directly. Please import the PGN instead.",
-        color: "red",
-        icon: <IconX />,
-      });
-      return null;
-    }
-    error(`Unsupported Chess.com URL format: ${gameURL}`);
-    notifications.show({
-      title: "Unsupported URL format",
-      message:
-        "The URL format is not recognized. Please use a direct game link like https://www.chess.com/game/live/12345",
-      color: "red",
-      icon: <IconX />,
-    });
-    return null;
-  }
-
-  const gameType = match[1] || "live";
-  const gameId = match[2];
-
-  const response = await fetch(`https://www.chess.com/callback/${gameType}/game/${gameId}`, {
-    headers: apiHeaders(),
-    method: "GET",
-  });
-
-  if (!response.ok) {
-    error(`Failed to fetch Chess.com game: ${response.status} ${response.url}`);
-    notifications.show({
-      title: "Failed to fetch Chess.com game",
-      message: `Could not find game "${gameURL}" on chess.com`,
-      color: "red",
-      icon: <IconX />,
-    });
-    return null;
-  }
-
-  const apiData = await response.json();
-  const gameData = chessComGameSchema.safeParse(apiData);
-  if (!gameData.success) {
-    error(
-      `Invalid response for Chess.com game: ${response.status} ${response.url}\n${gameData.error}`,
-    );
-    notifications.show({
-      title: "Failed to fetch Chess.com game",
-      message: `Invalid response for "${gameURL}" on chess.com`,
-      color: "red",
-      icon: <IconX />,
-    });
-    return null;
-  }
-
-  const moveList = gameData.data.game.moveList;
-  const pgnHeaders = gameData.data.game.pgnHeaders;
-  const moves = moveList.match(/.{1,2}/g);
-  if (!moves) {
-    return "";
-  }
-  const game = defaultGame<PgnNodeData>(
-    () => new Map(Object.entries(pgnHeaders).map(([k, v]) => [k, v.toString()])),
-  );
-  const chess = Chess.default();
-
-  let lastNode = game.moves;
-  for (const move of moves) {
-    const m = decodeTCN(move);
-    lastNode.children.push(
-      new ChildNode({
-        san: makeSan(chess, m),
-      }),
-    );
-    chess.play(m);
-    lastNode = lastNode.children[0];
-  }
-
-  return makePgn(game);
+  return gameImports.getChessComGameFromUrl(gameURL);
 }
 
 export function getStats(stats: ChessComStats) {

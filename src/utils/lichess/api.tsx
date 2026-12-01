@@ -25,6 +25,7 @@ import {
 } from "@/utils/lichess/explorer";
 import { countMainPly } from "@/utils/treeReducer";
 import { getDatabasesDir } from "../directories";
+import { gameImports } from "@/presentation/gameImports";
 
 const baseURL = "https://lichess.org/api";
 const explorerURL = "https://explorer.lichess.org";
@@ -385,11 +386,7 @@ export async function downloadLichess(
 }
 
 export async function getLichessGame(gameId: string): Promise<string> {
-  const response = await fetch(`https://lichess.org/game/export/${gameId.slice(0, 8)}`);
-  if (!response.ok) {
-    throw new Error(`Failed to load lichess game ${gameId} - ${response.statusText}`);
-  }
-  return await response.text();
+  return gameImports.getLichessGame(gameId);
 }
 
 export async function getTablebaseInfo(fen: string): Promise<TablebaseData> {

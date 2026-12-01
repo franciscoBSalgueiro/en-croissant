@@ -62,6 +62,54 @@ export function createFeedbackTextTranslator(translator: I18nTranslator): Feedba
             defaultValue: "No PGN data found",
           }) || "No PGN data found"
         );
+      case "Feedback.ChessComEventUrlNotSupported":
+        return (
+          translator.t("Feedback.ChessComEventUrlNotSupported", {
+            defaultValue: "Event URLs not supported",
+          }) || "Event URLs not supported"
+        );
+      case "Feedback.ChessComEventUrlNotSupportedMessage":
+        return (
+          translator.t("Feedback.ChessComEventUrlNotSupportedMessage", {
+            defaultValue: "Event URLs cannot be imported directly. Please import the PGN instead.",
+          }) || "Event URLs cannot be imported directly. Please import the PGN instead."
+        );
+      case "Feedback.ChessComUnsupportedUrl":
+        return (
+          translator.t("Feedback.ChessComUnsupportedUrl", {
+            defaultValue: "Unsupported URL format",
+          }) || "Unsupported URL format"
+        );
+      case "Feedback.ChessComUnsupportedUrlMessage":
+        return (
+          translator.t("Feedback.ChessComUnsupportedUrlMessage", {
+            defaultValue:
+              "The URL format is not recognized. Please use a direct game link like https://www.chess.com/game/live/12345",
+          }) ||
+          "The URL format is not recognized. Please use a direct game link like https://www.chess.com/game/live/12345"
+        );
+      case "Feedback.ChessComFetchFailed":
+        return (
+          translator.t("Feedback.ChessComFetchFailed", {
+            defaultValue: "Failed to fetch Chess.com game",
+          }) || "Failed to fetch Chess.com game"
+        );
+      case "Feedback.ChessComGameNotFound":
+        return (
+          translator.t("Feedback.ChessComGameNotFound", {
+            ...text.params,
+            interpolation: { escapeValue: false },
+            defaultValue: 'Could not find game "{{url}}" on chess.com',
+          }) || `Could not find game "${text.params.url}" on chess.com`
+        );
+      case "Feedback.ChessComInvalidResponse":
+        return (
+          translator.t("Feedback.ChessComInvalidResponse", {
+            ...text.params,
+            interpolation: { escapeValue: false },
+            defaultValue: 'Invalid response for "{{url}}" on chess.com',
+          }) || `Invalid response for "${text.params.url}" on chess.com`
+        );
       case "Feedback.ErrorDetails":
         return (
           translator.t("Feedback.ErrorDetails", {
