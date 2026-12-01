@@ -78,13 +78,21 @@ export function SessionStats({ sessionStats }: { sessionStats: PracticeSessionSt
   return (
     <SimpleGrid cols={3} spacing="xs">
       <Paper p="xs" withBorder radius="sm">
-        <StatHeader icon={<IconCheck size={12} />} color="green" label={t("Board.Practice.SessionCorrect")} />
+        <StatHeader
+          icon={<IconCheck size={12} />}
+          color="green"
+          label={t("Board.Practice.SessionCorrect")}
+        />
         <Text fz="lg" fw={700} c="green">
           {sessionStats.correct}
         </Text>
       </Paper>
       <Paper p="xs" withBorder radius="sm">
-        <StatHeader icon={<IconX size={12} />} color="red" label={t("Board.Practice.SessionIncorrect")} />
+        <StatHeader
+          icon={<IconX size={12} />}
+          color="red"
+          label={t("Board.Practice.SessionIncorrect")}
+        />
         <Text fz="lg" fw={700} c="red">
           {sessionStats.incorrect}
         </Text>

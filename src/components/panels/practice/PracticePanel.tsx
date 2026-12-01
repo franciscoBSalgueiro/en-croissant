@@ -110,7 +110,14 @@ function usePracticeSession(deckPositions: ReturnType<typeof useDeckSync>["deck"
       streak: 0,
       bestStreak: 0,
     });
-  }, [setPracticeState, setPracticePath, setInvisible, setShowComments, setEvalOpen, setSessionStats]);
+  }, [
+    setPracticeState,
+    setPracticePath,
+    setInvisible,
+    setShowComments,
+    setEvalOpen,
+    setSessionStats,
+  ]);
 
   const newPractice = useCallback(
     (overrides?: Partial<PracticeSessionStats>) => {

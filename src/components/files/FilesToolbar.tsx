@@ -1,11 +1,4 @@
-import {
-  ActionIcon,
-  Chip,
-  Divider,
-  Group,
-  Input,
-  Tooltip,
-} from "@mantine/core";
+import { ActionIcon, Chip, Divider, Group, Input, Tooltip } from "@mantine/core";
 import { IconFilePlus, IconFolderPlus, IconSearch } from "@tabler/icons-react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";

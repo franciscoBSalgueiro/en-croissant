@@ -32,11 +32,16 @@ export function computePuzzleSessionTotals(puzzles: Puzzle[]): PuzzleSessionTota
   }
 
   const avgTimeSeconds =
-    won.length > 0
-      ? won.reduce((acc, p) => acc + (p.timeSpent || 0), 0) / won.length / 1000
-      : 0;
+    won.length > 0 ? won.reduce((acc, p) => acc + (p.timeSpent || 0), 0) / won.length / 1000 : 0;
 
-  return { won: won.length, lost: lost.length, totalCompleted, accuracy, currentStreak, avgTimeSeconds };
+  return {
+    won: won.length,
+    lost: lost.length,
+    totalCompleted,
+    accuracy,
+    currentStreak,
+    avgTimeSeconds,
+  };
 }
 
 function StatCard({ label, children }: { label: string; children: React.ReactNode }) {
@@ -66,7 +71,8 @@ export default function PuzzleStats({
   const isPuzzleIncomplete = puzzle?.completion === "incomplete";
   const { accuracy, currentStreak, avgTimeSeconds } = computePuzzleSessionTotals(puzzles);
 
-  const ratingText = isPuzzleIncomplete && hideRating && puzzle?.rating ? "?" : puzzle?.rating || "-";
+  const ratingText =
+    isPuzzleIncomplete && hideRating && puzzle?.rating ? "?" : puzzle?.rating || "-";
   const accuracyText = accuracy !== null ? `${accuracy}%` : "-";
   const accuracyColor = accuracy === null ? "dimmed" : accuracy >= 50 ? "teal" : "orange";
 

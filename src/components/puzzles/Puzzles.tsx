@@ -141,7 +141,11 @@ function Puzzles({ id }: { id: string }) {
           />
         </Paper>
       </Portal>
-      <PuzzleHistory puzzles={puzzles} currentPuzzle={currentPuzzle} select={session.selectPuzzle} />
+      <PuzzleHistory
+        puzzles={puzzles}
+        currentPuzzle={currentPuzzle}
+        select={session.selectPuzzle}
+      />
     </>
   );
 }
@@ -245,7 +249,6 @@ function PuzzleActions({
     </Group>
   );
 }
-
 
 function PuzzleSettings({
   themes,

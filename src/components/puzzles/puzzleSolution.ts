@@ -8,7 +8,10 @@ const HINT_BRUSH = "green";
 
 type Square = Key;
 
-export function isOnLastMove(puzzle: Puzzle | undefined, currentMove: Move | null | undefined): boolean {
+export function isOnLastMove(
+    puzzle: Puzzle | undefined,
+    currentMove: Move | null | undefined,
+): boolean {
     if (!currentMove) return true;
 
     const moves = puzzle?.moves;
@@ -24,8 +27,7 @@ export function getNextSolutionMove(
 ): Move | null {
     if (!puzzle || !currentMove) return null;
 
-    const indexOfNextMoveToPlay =
-        puzzle.moves.indexOf(makeUci(currentMove)) + 1;
+    const indexOfNextMoveToPlay = puzzle.moves.indexOf(makeUci(currentMove)) + 1;
     const nextMoveUci = puzzle.moves[indexOfNextMoveToPlay];
     if (!nextMoveUci) return null;
 
@@ -40,11 +42,7 @@ export function getNextSolutionMove(
  * first click circles the origin square, second turns it into an arrow,
  * third removes every hint shape for that move.
  */
-export function nextHintShapes(
-    shapes: DrawShape[],
-    from: Square,
-    to: Square,
-): DrawShape[] {
+export function nextHintShapes(shapes: DrawShape[], from: Square, to: Square): DrawShape[] {
     const hasArrow = shapes.some((s) => s.orig === from && s.dest === to);
     if (hasArrow) {
         return shapes.filter((s) => !(s.orig === from && (!s.dest || s.dest === to)));

@@ -9,39 +9,41 @@ import type { Settings } from "./EngineSettingsForm";
  * defaults while the user has not diverged from them ("synced").
  */
 export function useEngineSettings(engine: Engine) {
-  const activeTab = useAtomValue(activeTabAtom);
-  const [, setEngines] = useAtom(enginesAtom);
-  const [settings, setRawSettings] = useAtom(
-    tabEngineSettingsFamily({
-      engineId: engine.id,
-      defaultSettings: engine.settings ?? undefined,
-      defaultGo: engine.go ?? undefined,
-      tab: activeTab!,
-    }),
-  );
+    const activeTab = useAtomValue(activeTabAtom);
+    const [, setEngines] = useAtom(enginesAtom);
+    const [settings, setRawSettings] = useAtom(
+        tabEngineSettingsFamily({
+            engineId: engine.id,
+            defaultSettings: engine.settings ?? undefined,
+            defaultGo: engine.go ?? undefined,
+            tab: activeTab!,
+        }),
+    );
 
-  useEffect(() => {
-    if (!settings.synced) return;
-    setRawSettings((prev) => ({
-      ...prev,
-      go: engine.go || prev.go,
-      settings: engine.settings || prev.settings,
-    }));
-  }, [engine.settings, engine.go, settings.synced, setRawSettings]);
+    useEffect(() => {
+        if (!settings.synced) return;
+        setRawSettings((prev) => ({
+            ...prev,
+            go: engine.go || prev.go,
+            settings: engine.settings || prev.settings,
+        }));
+    }, [engine.settings, engine.go, settings.synced, setRawSettings]);
 
-  const setSettings = useCallback(
-    (fn: (prev: Settings) => Settings) => {
-      const newSettings = fn(settings);
-      setRawSettings(newSettings);
-      if (!newSettings.synced) return;
-      setEngines(async (prev) =>
-        (await prev).map((o) =>
-          o.id === engine.id ? { ...o, settings: newSettings.settings, go: newSettings.go } : o,
-        ),
-      );
-    },
-    [engine, settings, setRawSettings, setEngines],
-  );
+    const setSettings = useCallback(
+        (fn: (prev: Settings) => Settings) => {
+            const newSettings = fn(settings);
+            setRawSettings(newSettings);
+            if (!newSettings.synced) return;
+            setEngines(async (prev) =>
+                (await prev).map((o) =>
+                    o.id === engine.id
+                        ? { ...o, settings: newSettings.settings, go: newSettings.go }
+                        : o,
+                ),
+            );
+        },
+        [engine, settings, setRawSettings, setEngines],
+    );
 
-  return { settings, setSettings };
+    return { settings, setSettings };
 }

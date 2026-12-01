@@ -24,22 +24,14 @@ export function FilesSelectedPanel({
 
   if (!selected) {
     return (
-      <PlaceholderPaper
-        icon={<IconFileDescription size={40} />}
-        title={t("Files.NoSelection")}
-      />
+      <PlaceholderPaper icon={<IconFileDescription size={40} />} title={t("Files.NoSelection")} />
     );
   }
 
   if (selected.type === "file") {
     return (
       <Paper withBorder className={panelClasses.bordered} pt="md" h="100%">
-        <FileCard
-          selected={selected}
-          games={games}
-          setGames={setGames}
-          toggleEditModal={onEdit}
-        />
+        <FileCard selected={selected} games={games} setGames={setGames} toggleEditModal={onEdit} />
       </Paper>
     );
   }

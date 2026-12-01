@@ -87,7 +87,14 @@ function DragHandle({
   dragHandleProps?: DraggableProvidedDragHandleProps | null;
 }) {
   return (
-    <ActionIcon size="lg" mr={8} mt="auto" mb="auto" className={classes.dragHandle} {...(dragHandleProps ?? {})}>
+    <ActionIcon
+      size="lg"
+      mr={8}
+      mt="auto"
+      mb="auto"
+      className={classes.dragHandle}
+      {...(dragHandleProps ?? {})}
+    >
       <IconGripVertical size="1rem" />
     </ActionIcon>
   );

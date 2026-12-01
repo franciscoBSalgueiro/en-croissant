@@ -49,7 +49,9 @@ function BestMovesRows({
     return <TableMessage>Game is over</TableMessage>;
   }
   if (!engineVariations) {
-    return enabled ? <SkeletonRows count={multiPv} /> : (
+    return enabled ? (
+      <SkeletonRows count={multiPv} />
+    ) : (
       <TableMessage>{t("Board.Analysis.InactiveEngine")}</TableMessage>
     );
   }

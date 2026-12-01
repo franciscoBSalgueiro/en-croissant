@@ -46,8 +46,7 @@ export function DeckSyncAlert({
 
   return (
     <Alert title={t("Board.Practice.DeckSynced")} withCloseButton onClose={onClose}>
-      {added > 0 &&
-        t("Board.Practice.SyncAdded", { count: added, number: formatNumber(added) })}
+      {added > 0 && t("Board.Practice.SyncAdded", { count: added, number: formatNumber(added) })}
       {added > 0 && removed > 0 && " · "}
       {removed > 0 &&
         t("Board.Practice.SyncRemoved", { count: removed, number: formatNumber(removed) })}
@@ -121,10 +120,30 @@ export function QualityRatingPanel({
   const reviewTimes = card ? getNextReviewTimes(card) : null;
 
   const grades = [
-    { grade: 1 as const, color: "red", label: t("Board.Practice.Again"), hint: t("Board.Practice.AgainHint") },
-    { grade: 2 as const, color: "orange", label: t("Board.Practice.Hard"), hint: t("Board.Practice.HardHint") },
-    { grade: 3 as const, color: "blue", label: t("Board.Practice.Good"), hint: t("Board.Practice.GoodHint") },
-    { grade: 4 as const, color: "green", label: t("Board.Practice.Easy"), hint: t("Board.Practice.EasyHint") },
+    {
+      grade: 1 as const,
+      color: "red",
+      label: t("Board.Practice.Again"),
+      hint: t("Board.Practice.AgainHint"),
+    },
+    {
+      grade: 2 as const,
+      color: "orange",
+      label: t("Board.Practice.Hard"),
+      hint: t("Board.Practice.HardHint"),
+    },
+    {
+      grade: 3 as const,
+      color: "blue",
+      label: t("Board.Practice.Good"),
+      hint: t("Board.Practice.GoodHint"),
+    },
+    {
+      grade: 4 as const,
+      color: "green",
+      label: t("Board.Practice.Easy"),
+      hint: t("Board.Practice.EasyHint"),
+    },
   ];
 
   return (

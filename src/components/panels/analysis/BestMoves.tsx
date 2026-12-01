@@ -1,5 +1,15 @@
 import type { DraggableProvidedDragHandleProps } from "@hello-pangea/dnd";
-import { Accordion, Box, Code, Collapse, Group, Progress, Stack, Text, Tooltip } from "@mantine/core";
+import {
+  Accordion,
+  Box,
+  Code,
+  Collapse,
+  Group,
+  Progress,
+  Stack,
+  Text,
+  Tooltip,
+} from "@mantine/core";
 import { useMantineTheme } from "@mantine/core";
 import { useToggle } from "@mantine/hooks";
 import { useAtom, useAtomValue } from "jotai";

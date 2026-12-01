@@ -28,13 +28,7 @@ function MoveLabel({ halfMoves, san }: { halfMoves: number; san?: string | null 
   );
 }
 
-function LogHeader({
-  label,
-  value,
-}: {
-  label: string;
-  value: React.ReactNode;
-}) {
+function LogHeader({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <Stack>
       <Text tt="uppercase" fw="bold" fz="sm">
@@ -172,10 +166,7 @@ export function LogsModal({
                   label={t("Board.Practice.Rating")}
                   value={<RatingBadge rating={log.rating} />}
                 />
-                <LogHeader
-                  label={t("Common.Date")}
-                  value={<Text>{formatDate(log.review)}</Text>}
-                />
+                <LogHeader label={t("Common.Date")} value={<Text>{formatDate(log.review)}</Text>} />
                 <ActionIcon
                   variant="subtle"
                   onClick={() => {
