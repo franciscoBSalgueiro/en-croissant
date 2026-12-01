@@ -757,49 +757,70 @@ function setShapes(state: TreeState, shapes: DrawShape[]) {
     return state;
 }
 
+const MISTAKE_ANNOTATIONS = new Set<Annotation>(["??", "?", "?!"]);
+
 function addAnalysis(
     state: TreeState,
-    analysis: {
-        best: BestMoves[];
-        novelty: boolean;
-        is_sacrifice: boolean;
-    }[],
+    analysis: AnalysisStep[],
     options?: { showVariations: boolean },
 ) {
-    let cur = state.root;
-    let i = 0;
+    let cur: TreeNode | undefined = state.root;
     let parent: TreeNode | undefined;
+    let i = 0;
 
     while (cur !== undefined && i < analysis.length) {
-        const [pos] = positionFromFen(cur.fen);
-        if (pos && !pos.isEnd() && analysis[i].best.length > 0) {
-            cur.score = analysis[i].best[0].score;
-            const annotation = getTrendAnnotation(analysis, i, cur);
-            if (annotation) {
-                cur.annotations = [...cur.annotations, annotation];
-
-                const showsMistakeVariation =
-                    options?.showVariations &&
-                    (annotation === "??" || annotation === "?" || annotation === "?!") &&
-                    parent &&
-                    i > 0 &&
-                    analysis[i - 1].best.length > 0;
-                if (showsMistakeVariation && parent) {
-                    addBestMoveVariation(parent, analysis[i - 1].best[0]);
-                }
-            }
-            if (analysis[i].novelty) {
-                cur.annotations = [...cur.annotations, "N"];
-            }
-            cur.annotations = [...new Set(cur.annotations)];
-            cur.annotations.sort((a, b) =>
-                ANNOTATION_INFO[a].nag > ANNOTATION_INFO[b].nag ? 1 : -1,
-            );
-        }
+        applyAnalysisStep(cur, analysis, i, parent, options);
         parent = cur;
         cur = cur.children[0];
         i++;
     }
+}
+
+function applyAnalysisStep(
+    cur: TreeNode,
+    analysis: AnalysisStep[],
+    i: number,
+    parent: TreeNode | undefined,
+    options?: { showVariations: boolean },
+) {
+    const step = analysis[i];
+    if (step.best.length === 0) return;
+
+    const [pos] = positionFromFen(cur.fen);
+    if (!pos || pos.isEnd()) return;
+
+    cur.score = step.best[0].score;
+
+    const annotation = getTrendAnnotation(analysis, i, cur);
+    if (annotation) {
+        cur.annotations = [...cur.annotations, annotation];
+        addMistakeVariation(parent, analysis, i, annotation, options);
+    }
+    if (step.novelty) {
+        cur.annotations = [...cur.annotations, "N"];
+    }
+    cur.annotations = sortAnnotations([...new Set(cur.annotations)]);
+}
+
+function addMistakeVariation(
+    parent: TreeNode | undefined,
+    analysis: AnalysisStep[],
+    i: number,
+    annotation: Annotation,
+    options?: { showVariations: boolean },
+) {
+    if (!options?.showVariations || !parent || i === 0) return;
+    if (!MISTAKE_ANNOTATIONS.has(annotation)) return;
+
+    const previousBest = analysis[i - 1].best;
+    if (previousBest.length === 0) return;
+    addBestMoveVariation(parent, previousBest[0]);
+}
+
+function sortAnnotations(annotations: Annotation[]) {
+    return annotations.sort((a, b) =>
+        ANNOTATION_INFO[a].nag > ANNOTATION_INFO[b].nag ? 1 : -1,
+    );
 }
 
 type AnalysisStep = {
