@@ -52,6 +52,9 @@ describe("dependency history authorization", () => {
     };
     expect(pullMatchesEvent(makePull(1), context)).toBe(true);
     expect(
+      pullMatchesEvent(makePull(1, { base: { ...makePull(1).base, ref: "stack-base" } }), context),
+    ).toBe(true);
+    expect(
       pullMatchesEvent(makePull(1, { head: { ...makePull(1).head, sha: "older-head" } }), context),
     ).toBe(false);
     expect(

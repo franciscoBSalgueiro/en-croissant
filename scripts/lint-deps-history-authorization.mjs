@@ -30,8 +30,7 @@ export function pullMatchesEvent(pull, context) {
   return (
     pull.head?.repo?.full_name === context.repository &&
     pull.head.sha === context.pushSha &&
-    pull.head.ref === context.refName &&
-    pull.base.ref === "master"
+    pull.head.ref === context.refName
   );
 }
 
