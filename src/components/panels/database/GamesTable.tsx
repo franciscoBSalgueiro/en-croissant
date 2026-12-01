@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useAtom, useSetAtom } from "jotai";
 import { DataTable } from "mantine-datatable";
 import { memo, useState } from "react";
-import type { NormalizedGame } from "@/bindings";
+import type { NormalizedGame } from "@/application/databases/types";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
 import { createTab } from "@/utils/tabs";
 

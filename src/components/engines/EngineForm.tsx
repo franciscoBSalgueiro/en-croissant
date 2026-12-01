@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { match } from "ts-pattern";
 import { commands, type UciOptionConfig } from "@/bindings";
 import { type LocalEngine, requiredEngineSettings } from "@/utils/engines";
-import { usePlatform } from "@/utils/files";
+import { usePlatform } from "@/hooks/usePlatform";
 import { unwrap } from "@/utils/unwrap";
 import FileInput from "../common/FileInput";
 

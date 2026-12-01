@@ -14,6 +14,7 @@ pnpm install --frozen-lockfile
 cargo install cargo-mutants --version 27.0.0 --locked
 
 pnpm test:mutation:tabs
+pnpm test:mutation:ui
 pnpm test:mutation:rust --list
 pnpm test:mutation:rust --file src/db/annotations.rs -- db::annotations::tests
 pnpm test:mutation:rust --file src/lexer.rs -- lexer::tests
@@ -37,9 +38,16 @@ omits the root `tsconfig.json` because Stryker 10.1.1 relies on a TypeScript
 compiler API unavailable in TypeScript 7. Vite resolves the test imports, and
 the regular `pnpm lint:ci` command checks the real TypeScript configuration.
 Stryker workers need local socket access for logging.
-The tab mutation command fails below a 95% mutation score.
+On tab or session PRs, run the tab campaign and review the survivor diff
+against the [file-opening baseline](./mutation-baselines/tabs.json). Classify
+equivalent mutants and reject new non-equivalent survivors. Stryker runs locally
+and tab scores are advisory.
 
-## Tab utilities
+The file-opening checkpoint killed 335 of 343 scored mutants (97.67%).
+The eight survivors were equivalent, and five invalid Zod discriminator
+mutations failed at import time. There were no uncovered mutants or timeouts.
+
+## Tab utilities before the application-layer migration
 
 Stryker 10.1.1 initially killed 224 of 258 scored mutants (86.82%), with 33
 survivors and one uncovered mutant. Filename handling, tab restoration,

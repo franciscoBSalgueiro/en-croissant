@@ -2,6 +2,7 @@ import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import i18n from "i18next";
 import { createRoot } from "react-dom/client";
+import { Provider, getDefaultStore } from "jotai";
 import { initReactI18next } from "react-i18next";
 import App from "./App";
 
@@ -60,4 +61,9 @@ setAutoFreeze(false);
 
 const container = document.getElementById("app");
 const root = createRoot(container!);
-root.render(<App />);
+const atomStore = getDefaultStore();
+root.render(
+  <Provider store={atomStore}>
+    <App />
+  </Provider>,
+);

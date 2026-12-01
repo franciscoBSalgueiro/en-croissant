@@ -4,6 +4,9 @@
     "public/**/*",
     "src-tauri/**/*",
     ".github/**/*",
+    ".repowise/**/*",
+    "graphify-out/**/*",
+    "gitfault-report.html",
     "src/bindings/generated.ts",
     "src/routeTree.gen.ts"
   ]

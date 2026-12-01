@@ -26,7 +26,7 @@ import {
   stopEngine,
 } from "@/utils/engines";
 import { getBestMoves as lichessGetBestMoves } from "@/utils/lichess/api";
-import { useThrottledEffect } from "@/utils/misc";
+import { useThrottledEffect } from "@/hooks/useThrottledEffect";
 import { TreeStateContext } from "../common/TreeStateContext";
 
 function EvalListener() {

@@ -69,7 +69,7 @@ pub struct PositionQueryJs {
     pub type_: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, Type)]
+#[derive(Debug, Serialize, Deserialize, Clone, Type, PartialEq)]
 pub struct PositionStats {
     #[serde(rename = "move")]
     pub move_: String,
@@ -280,9 +280,16 @@ pub struct ProgressPayload {
 pub async fn search_position(
     file: PathBuf,
     query: GameQuery,
-    _app: tauri::AppHandle,
     _tab_id: String,
     state: tauri::State<'_, AppState>,
+) -> Result<(Vec<PositionStats>, Vec<NormalizedGame>), Error> {
+    search_position_inner(file, query, &state).await
+}
+
+pub(crate) async fn search_position_inner(
+    file: PathBuf,
+    query: GameQuery,
+    state: &AppState,
 ) -> Result<(Vec<PositionStats>, Vec<NormalizedGame>), Error> {
     let Some(position_query) = query.position.clone() else {
         return Ok((vec![], vec![]));
@@ -297,8 +304,8 @@ pub async fn search_position(
     let castling_mode = CastlingMode::detect(&setup);
     let reference_position: Chess = setup.position(castling_mode)?;
 
-    let db_pool = get_duckdb_pool(&state, &file)?;
-    let cache = position_cache(&state, &file);
+    let db_pool = get_duckdb_pool(state, &file)?;
+    let cache = position_cache(state, &file);
 
     let where_clauses = build_position_where_clauses(&query, None);
 
@@ -372,6 +379,14 @@ pub async fn is_position_in_db(
     query: GameQuery,
     state: tauri::State<'_, AppState>,
 ) -> Result<bool, Error> {
+    is_position_in_db_inner(file, query, &state).await
+}
+
+pub(crate) async fn is_position_in_db_inner(
+    file: PathBuf,
+    query: GameQuery,
+    state: &AppState,
+) -> Result<bool, Error> {
     let Some(position_query) = query.position.clone() else {
         return Ok(false);
     };
@@ -380,7 +395,7 @@ pub async fn is_position_in_db(
         return Ok(false);
     }
 
-    let db_pool = get_duckdb_pool(&state, &file)?;
+    let db_pool = get_duckdb_pool(state, &file)?;
     let db = db_pool.get()?;
 
     let where_clauses = build_position_where_clauses(&query, Some(&position_query.fen));
@@ -398,4 +413,540 @@ pub async fn is_position_in_db(
 
     let exists = db.query_row(&sql, [], |row| row.get::<_, bool>(0))?;
     Ok(exists)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::PositionQueryJs;
+    use shakmaty::FromSetup;
+
+    fn initial_fen() -> String {
+        INITIAL_FEN.to_string()
+    }
+
+    fn stats(move_: &str, total: i32, white: i32, draw: i32, black: i32) -> PositionStats {
+        PositionStats {
+            move_: move_.to_string(),
+            total,
+            white,
+            draw,
+            black,
+        }
+    }
+
+    fn query_with_position(fen: &str, type_: &str) -> GameQuery {
+        GameQuery {
+            position: Some(PositionQueryJs {
+                fen: fen.to_string(),
+                type_: type_.to_string(),
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn sql_literal_escapes_single_quotes() {
+        assert_eq!(sql_literal("O'Brien"), "'O''Brien'");
+        assert_eq!(sql_literal("no quotes"), "'no quotes'");
+        assert_eq!(sql_literal(""), "''");
+    }
+
+    #[test]
+    fn wanted_result_filter_maps_known_values() {
+        assert_eq!(map_wanted_result_filter("whitewon"), Some("1-0"));
+        assert_eq!(map_wanted_result_filter("blackwon"), Some("0-1"));
+        assert_eq!(map_wanted_result_filter("draw"), Some("1/2-1/2"));
+        assert_eq!(map_wanted_result_filter("anything-else"), None);
+    }
+
+    #[test]
+    fn uci_to_san_passes_through_star_and_unparsable_input() {
+        assert_eq!(uci_to_san("*", &Chess::default()), "*");
+        assert_eq!(uci_to_san("not-a-move", &Chess::default()), "not-a-move");
+    }
+
+    #[test]
+    fn uci_to_san_converts_legal_moves() {
+        let position = Chess::default();
+        assert_eq!(uci_to_san("e2e4", &position), "e4");
+        assert_eq!(uci_to_san("g1f3", &position), "Nf3");
+
+        let after_e4 = Chess::from_setup(
+            Fen::from_ascii(
+                "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1".as_bytes(),
+            )
+            .unwrap()
+            .into_setup(),
+            CastlingMode::Chess960,
+        )
+        .unwrap();
+        assert_eq!(uci_to_san("e7e5", &after_e4), "e5");
+    }
+
+    #[test]
+    fn uci_to_san_passes_through_unplayable_moves() {
+        // e2e5 is not a legal chess move from the initial position.
+        assert_eq!(uci_to_san("e2e5", &Chess::default()), "e2e5");
+    }
+
+    #[test]
+    fn position_cache_key_depends_on_position_and_where_sql() {
+        let position = Chess::default();
+        let a = position_cache_key(&position, "WHERE result = '1-0'");
+        let b = position_cache_key(&position, "WHERE result = '0-1'");
+        assert_ne!(a, b);
+        assert_eq!(a, position_cache_key(&position, "WHERE result = '1-0'"));
+    }
+
+    #[test]
+    fn where_clauses_empty_query_yields_nothing() {
+        assert!(build_position_where_clauses(&GameQuery::default(), None).is_empty());
+    }
+
+    #[test]
+    fn where_clauses_cover_outcome_wanted_result_dates_and_tournament() {
+        let query = GameQuery {
+            outcome: Some("1-0".to_string()),
+            wanted_result: Some("whitewon".to_string()),
+            start_date: Some("2024.01.01".to_string()),
+            end_date: Some("2024.12.31".to_string()),
+            tournament: Some("Tata Steel".to_string()),
+            ..Default::default()
+        };
+        let clauses = build_position_where_clauses(&query, None);
+        assert!(clauses.contains(&"result = '1-0'".to_string()));
+        assert!(clauses.contains(&"result = '1-0'".to_string()));
+        assert!(clauses
+            .iter()
+            .any(|c| c.contains("utc_timestamp >= strptime('2024.01.01'")));
+        assert!(clauses
+            .iter()
+            .any(|c| c.contains("utc_timestamp < strptime('2024.12.31'")));
+        assert!(clauses.contains(&"event = 'Tata Steel'".to_string()));
+    }
+
+    #[test]
+    fn where_clauses_white_black_sides_use_white_and_black_columns() {
+        let query = GameQuery {
+            sides: Some(Sides::WhiteBlack),
+            player1: Some("Alice".to_string()),
+            player2: Some("Bob".to_string()),
+            range1: Some((2000, 2500)),
+            range2: Some((1500, 2200)),
+            ..Default::default()
+        };
+        let clauses = build_position_where_clauses(&query, None);
+        assert!(clauses.contains(&"white = 'Alice'".to_string()));
+        assert!(clauses.contains(&"black = 'Bob'".to_string()));
+        assert!(clauses.contains(&"white_rating BETWEEN 2000 AND 2500".to_string()));
+        assert!(clauses.contains(&"black_rating BETWEEN 1500 AND 2200".to_string()));
+    }
+
+    #[test]
+    fn where_clauses_black_white_sides_swap_columns() {
+        let query = GameQuery {
+            sides: Some(Sides::BlackWhite),
+            player1: Some("Alice".to_string()),
+            player2: Some("Bob".to_string()),
+            range1: Some((2000, 2500)),
+            range2: Some((1500, 2200)),
+            ..Default::default()
+        };
+        let clauses = build_position_where_clauses(&query, None);
+        assert!(clauses.contains(&"black = 'Alice'".to_string()));
+        assert!(clauses.contains(&"white = 'Bob'".to_string()));
+        assert!(clauses.contains(&"black_rating BETWEEN 2000 AND 2500".to_string()));
+        assert!(clauses.contains(&"white_rating BETWEEN 1500 AND 2200".to_string()));
+    }
+
+    #[test]
+    fn where_clauses_any_sides_match_either_color() {
+        let query = GameQuery {
+            sides: Some(Sides::Any),
+            player1: Some("Alice".to_string()),
+            player2: Some("Bob".to_string()),
+            ..Default::default()
+        };
+        let clauses = build_position_where_clauses(&query, None);
+        assert_eq!(
+            clauses,
+            vec![
+                "((white = 'Alice' AND black = 'Bob') OR (white = 'Bob' AND black = 'Alice'))"
+                    .to_string()
+            ]
+        );
+
+        let only_first = GameQuery {
+            sides: Some(Sides::Any),
+            player1: Some("Alice".to_string()),
+            ..Default::default()
+        };
+        assert_eq!(
+            build_position_where_clauses(&only_first, None),
+            vec!["(white = 'Alice' OR black = 'Alice')".to_string()]
+        );
+
+        let only_second = GameQuery {
+            sides: Some(Sides::Any),
+            player2: Some("Bob".to_string()),
+            ..Default::default()
+        };
+        assert_eq!(
+            build_position_where_clauses(&only_second, None),
+            vec!["(white = 'Bob' OR black = 'Bob')".to_string()]
+        );
+
+        let neither = GameQuery {
+            sides: Some(Sides::Any),
+            ..Default::default()
+        };
+        assert!(build_position_where_clauses(&neither, None).is_empty());
+    }
+
+    #[test]
+    fn where_clauses_any_sides_ranges_match_either_color() {
+        let query = GameQuery {
+            sides: Some(Sides::Any),
+            range1: Some((2000, 2500)),
+            range2: Some((1500, 2200)),
+            ..Default::default()
+        };
+        let clauses = build_position_where_clauses(&query, None);
+        assert_eq!(
+            clauses,
+            vec![
+                "((white_rating BETWEEN 2000 AND 2500) OR (black_rating BETWEEN 2000 AND 2500) OR (white_rating BETWEEN 1500 AND 2200) OR (black_rating BETWEEN 1500 AND 2200))".to_string()
+            ]
+        );
+
+        let only_first = GameQuery {
+            sides: Some(Sides::Any),
+            range1: Some((2000, 2500)),
+            ..Default::default()
+        };
+        assert_eq!(
+            build_position_where_clauses(&only_first, None),
+            vec![
+                "((white_rating BETWEEN 2000 AND 2500) OR (black_rating BETWEEN 2000 AND 2500))"
+                    .to_string()
+            ]
+        );
+
+        let only_second = GameQuery {
+            sides: Some(Sides::Any),
+            range2: Some((1500, 2200)),
+            ..Default::default()
+        };
+        assert_eq!(
+            build_position_where_clauses(&only_second, None),
+            vec![
+                "((white_rating BETWEEN 1500 AND 2200) OR (black_rating BETWEEN 1500 AND 2200))"
+                    .to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn where_clauses_without_sides_use_white_and_black_columns() {
+        let query = GameQuery {
+            player1: Some("Alice".to_string()),
+            player2: Some("Bob".to_string()),
+            range1: Some((2000, 2500)),
+            range2: Some((1500, 2200)),
+            ..Default::default()
+        };
+        let clauses = build_position_where_clauses(&query, None);
+        assert_eq!(
+            clauses,
+            vec![
+                "white = 'Alice'".to_string(),
+                "black = 'Bob'".to_string(),
+                "white_rating BETWEEN 2000 AND 2500".to_string(),
+                "black_rating BETWEEN 1500 AND 2200".to_string(),
+            ]
+        );
+    }
+
+    #[test]
+    fn where_clauses_add_matches_fen_for_valid_full_fen() {
+        let clauses = build_position_where_clauses(&GameQuery::default(), Some(INITIAL_FEN));
+        assert_eq!(
+            clauses,
+            vec![format!(
+                "matches_fen(movedata, '{}', COALESCE(fen, '{}'))",
+                INITIAL_FEN, INITIAL_FEN
+            )]
+        );
+
+        assert!(build_position_where_clauses(&GameQuery::default(), Some("garbage")).is_empty());
+        assert!(build_position_where_clauses(&GameQuery::default(), Some("too few")).is_empty());
+    }
+
+    #[test]
+    fn position_cache_reuses_computed_stats() {
+        let mut cache = PositionCache::default();
+        let mut calls = 0;
+        let computed = cache
+            .get_or_compute("key".to_string(), || {
+                calls += 1;
+                Ok(vec![stats("e4", 1, 1, 0, 0)])
+            })
+            .unwrap();
+        assert_eq!(calls, 1);
+        assert_eq!(computed, vec![stats("e4", 1, 1, 0, 0)]);
+
+        let cached = cache
+            .get_or_compute("key".to_string(), || {
+                calls += 1;
+                Ok(vec![])
+            })
+            .unwrap();
+        assert_eq!(calls, 1);
+        assert_eq!(cached, computed);
+    }
+
+    #[test]
+    fn position_cache_evicts_oldest_entry_at_capacity() {
+        let mut cache = PositionCache::default();
+        for i in 0..POSITION_CACHE_CAPACITY {
+            cache
+                .get_or_compute(format!("key-{i}"), || Ok(vec![stats("e4", 1, 1, 0, 0)]))
+                .unwrap();
+        }
+        assert_eq!(cache.entries.len(), POSITION_CACHE_CAPACITY);
+
+        cache
+            .get_or_compute("new-key".to_string(), || Ok(vec![stats("e4", 1, 1, 0, 0)]))
+            .unwrap();
+        assert_eq!(cache.entries.len(), POSITION_CACHE_CAPACITY);
+        assert!(!cache.entries.contains_key("key-0"));
+        assert!(cache.entries.contains_key("new-key"));
+    }
+
+    #[test]
+    fn query_position_stats_aggregates_matches() {
+        let db = Connection::open_in_memory().unwrap();
+        let matching = "SELECT result, next_move FROM (
+                SELECT '1-0' AS result, 'e2e4' AS next_move
+                UNION ALL
+                SELECT '1/2-1/2', 'e2e4'
+                UNION ALL
+                SELECT '0-1', 'd2d4') t";
+        let stats = query_position_stats(&db, matching).unwrap();
+        assert_eq!(stats.len(), 2);
+        let e4 = stats.iter().find(|s| s.move_ == "e2e4").unwrap();
+        assert_eq!(e4.total, 2);
+        assert_eq!(e4.white, 1);
+        assert_eq!(e4.draw, 1);
+        assert_eq!(e4.black, 0);
+        let d4 = stats.iter().find(|s| s.move_ == "d2d4").unwrap();
+        assert_eq!(d4.total, 1);
+        assert_eq!(d4.black, 1);
+    }
+
+    #[tokio::test]
+    async fn search_position_inner_without_position_returns_empty() {
+        let state = AppState::default();
+        let (stats, games) =
+            search_position_inner(PathBuf::from("unused.duckdb"), GameQuery::default(), &state)
+                .await
+                .unwrap();
+        assert!(stats.is_empty());
+        assert!(games.is_empty());
+    }
+
+    #[tokio::test]
+    async fn search_position_inner_rejects_non_exact_position_type() {
+        let state = AppState::default();
+        let (stats, games) = search_position_inner(
+            PathBuf::from("unused.duckdb"),
+            query_with_position(initial_fen().as_str(), "fuzzy"),
+            &state,
+        )
+        .await
+        .unwrap();
+        assert!(stats.is_empty());
+        assert!(games.is_empty());
+    }
+
+    #[tokio::test]
+    async fn search_position_inner_rejects_invalid_fen() {
+        let state = AppState::default();
+        let result = search_position_inner(
+            PathBuf::from("unused.duckdb"),
+            query_with_position("not a fen", "exact"),
+            &state,
+        )
+        .await;
+        assert!(result.is_err());
+    }
+
+    #[tokio::test]
+    async fn is_position_in_db_inner_without_position_returns_false() {
+        let state = AppState::default();
+        assert!(!is_position_in_db_inner(
+            PathBuf::from("unused.duckdb"),
+            GameQuery::default(),
+            &state,
+        )
+        .await
+        .unwrap());
+    }
+
+    #[tokio::test]
+    async fn is_position_in_db_inner_rejects_non_exact_position_type() {
+        let state = AppState::default();
+        assert!(!is_position_in_db_inner(
+            PathBuf::from("unused.duckdb"),
+            query_with_position(initial_fen().as_str(), "fuzzy"),
+            &state,
+        )
+        .await
+        .unwrap());
+    }
+
+    #[tokio::test]
+    async fn search_position_inner_finds_next_moves() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("games.duckdb");
+        let state = AppState::default();
+        let extension = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("aixchess.duckdb_extension");
+        *state.aixchess_extension_path.lock().unwrap() = Some(extension);
+
+        {
+            let pool = get_duckdb_pool(&state, &path).unwrap();
+            let db = pool.get().unwrap();
+            db.execute_batch(include_str!("init-database.sql")).unwrap();
+            let game = crate::db::pgn::parse_single_game(
+                "[Event \"Test\"]\n[White \"Alice\"]\n[Black \"Bob\"]\n[Result \"1/2-1/2\"]\n\n1. e4 e5 2. Nf3 Nc6 1/2-1/2",
+            )
+            .unwrap();
+            let mut appender = crate::db::game_appender(&db).unwrap();
+            appender
+                .append_row(duckdb::appender_params_from_iter(game.database_values()))
+                .unwrap();
+            appender.flush().unwrap();
+        }
+
+        let query = query_with_position(INITIAL_FEN, "exact");
+        let (stats, _) = search_position_inner(path.clone(), query, &state)
+            .await
+            .unwrap();
+        assert_eq!(stats.len(), 1);
+        assert_eq!(stats[0].move_, "e4");
+        assert_eq!(stats[0].total, 1);
+        assert_eq!(stats[0].draw, 1);
+
+        assert!(
+            is_position_in_db_inner(path, query_with_position(INITIAL_FEN, "exact"), &state,)
+                .await
+                .unwrap()
+        );
+    }
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::*;
+    use tauri::Manager;
+
+    fn query_with_position(fen: &str, type_: &str) -> GameQuery {
+        GameQuery {
+            position: Some(PositionQueryJs {
+                fen: fen.to_string(),
+                type_: type_.to_string(),
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn position_cache_returns_the_same_arc_per_path() {
+        let state = AppState::default();
+        let path = PathBuf::from("cache-identity.duckdb");
+        let first = position_cache(&state, &path);
+        let second = position_cache(&state, &path);
+        assert!(Arc::ptr_eq(&first, &second));
+
+        let other = position_cache(&state, &PathBuf::from("other.duckdb"));
+        assert!(!Arc::ptr_eq(&first, &other));
+    }
+
+    async fn temp_db_with_game(state: &AppState) -> (tempfile::TempDir, PathBuf) {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("games.duckdb");
+        let extension = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("aixchess.duckdb_extension");
+        *state.aixchess_extension_path.lock().unwrap() = Some(extension);
+        {
+            let pool = get_duckdb_pool(state, &path).unwrap();
+            let db = pool.get().unwrap();
+            db.execute_batch(include_str!("init-database.sql")).unwrap();
+            let game = crate::db::pgn::parse_single_game(
+                "[Event \"Test\"]\n[White \"Alice\"]\n[Black \"Bob\"]\n[Result \"1/2-1/2\"]\n\n1. e4 e5 2. Nf3 Nc6 1/2-1/2",
+            )
+            .unwrap();
+            let mut appender = crate::db::game_appender(&db).unwrap();
+            appender
+                .append_row(duckdb::appender_params_from_iter(game.database_values()))
+                .unwrap();
+            appender.flush().unwrap();
+        }
+        (directory, path)
+    }
+
+    #[tokio::test]
+    async fn search_position_command_matches_inner_result() {
+        let app = tauri::test::mock_app();
+        app.manage(AppState::default());
+        let state = app.state::<AppState>();
+        let (_directory, path) = temp_db_with_game(&state).await;
+        let query = query_with_position(INITIAL_FEN, "exact");
+        let (command_stats, _) = search_position(
+            path.clone(),
+            query.clone(),
+            "tab-1".to_string(),
+            state.clone(),
+        )
+        .await
+        .unwrap();
+        let (inner_stats, _) = search_position_inner(path.clone(), query, &state)
+            .await
+            .unwrap();
+        assert_eq!(command_stats.len(), inner_stats.len());
+        assert_eq!(command_stats[0].move_, "e4");
+        assert_eq!(command_stats[0].total, 1);
+    }
+
+    #[tokio::test]
+    async fn is_position_in_db_command_returns_false_without_position() {
+        let app = tauri::test::mock_app();
+        app.manage(AppState::default());
+        let state = app.state::<AppState>();
+        let in_db = is_position_in_db(PathBuf::from("unused.duckdb"), GameQuery::default(), state)
+            .await
+            .unwrap();
+        assert!(!in_db);
+    }
+
+    #[tokio::test]
+    async fn is_position_in_db_command_matches_inner_result() {
+        let app = tauri::test::mock_app();
+        app.manage(AppState::default());
+        let state = app.state::<AppState>();
+        let (_directory, path) = temp_db_with_game(&state).await;
+        let query = query_with_position(INITIAL_FEN, "exact");
+        let command_result = is_position_in_db(path.clone(), query.clone(), state.clone())
+            .await
+            .unwrap();
+        let inner_result = is_position_in_db_inner(path, query, &state).await.unwrap();
+        assert_eq!(command_result, inner_result);
+        assert!(command_result);
+    }
 }

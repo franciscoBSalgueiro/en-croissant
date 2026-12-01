@@ -3,8 +3,11 @@ import type { save } from "@tauri-apps/plugin-dialog";
 import type { copyFile } from "@tauri-apps/plugin-fs";
 import type { error } from "@tauri-apps/plugin-log";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import legacyFileOpenSession from "./fixtures/legacy-file-open-session.json";
 import type { commands } from "@/bindings";
 import type { FileMetadata } from "@/components/files/file";
+import { createStore } from "jotai/vanilla";
+import { activeTabAtom, tabsAtom } from "@/state/atoms";
 import { createTreeStore } from "@/state/store/tree";
 import {
     createTab,
@@ -233,6 +236,97 @@ test("should append a tab without PGN to an existing workspace", async () => {
     expect(getTabs()[1]).toMatchObject({ value: id, name: "Second", gameOrigin: { kind: "none" } });
     expect(setActiveTab).toHaveBeenCalledExactlyOnceWith(id);
     expect(sessionStorage.getItem(id)).toBeNull();
+});
+
+test("legacy file-open callbacks persist tabs and active tab through the session atoms", async () => {
+    const store = createStore();
+    const placeholder = makeTab({ value: "placeholder", type: "new" });
+    store.set(tabsAtom, [placeholder]);
+    store.set(activeTabAtom, "placeholder");
+    const setTabs: SetTabs = (update) => {
+        store.set(tabsAtom, (prev) => (typeof update === "function" ? update(prev) : update));
+    };
+    const setActiveTab: SetActiveTab = (update) => {
+        store.set(activeTabAtom, (prev) => (typeof update === "function" ? update(prev) : update));
+    };
+    vi.spyOn(Math, "random").mockReturnValue(0);
+
+    const id = await createTab({
+        tab: { name: "Imported", type: "analysis" },
+        setTabs,
+        setActiveTab,
+        pgn: "1. e4 *",
+    });
+
+    expect(id).toBe("00000000");
+    expect(
+        Object.fromEntries(
+            ["tabs", "activeTab", id].map((key) => [key, sessionStorage.getItem(key)]),
+        ),
+    ).toEqual(legacyFileOpenSession);
+});
+
+test("overlapping legacy opens publish in I/O completion order and activate the last completion", async () => {
+    const { setTabs, getTabs } = createSetTabs();
+    const active: string[] = [];
+    let activeTab: string | null = null;
+    const setActiveTab: SetActiveTab = (update) => {
+        activeTab = typeof update === "function" ? update(activeTab) : update;
+        active.push(activeTab ?? "");
+    };
+    type Tokens = Extract<Awaited<ReturnType<typeof commands.lexPgn>>, { status: "ok" }>["data"];
+    let finishFirst!: (tokens: Tokens) => void;
+    let finishSecond!: (tokens: Tokens) => void;
+    mocks.lexPgn
+        .mockImplementationOnce(
+            () =>
+                new Promise((resolve) => (finishFirst = (data) => resolve({ status: "ok", data }))),
+        )
+        .mockImplementationOnce(
+            () =>
+                new Promise(
+                    (resolve) => (finishSecond = (data) => resolve({ status: "ok", data })),
+                ),
+        );
+    const first = createTab({
+        tab: { name: "First", type: "analysis" },
+        setTabs,
+        setActiveTab,
+        pgn: "first",
+    });
+    const second = createTab({
+        tab: { name: "Second", type: "analysis" },
+        setTabs,
+        setActiveTab,
+        pgn: "second",
+    });
+    finishSecond([{ type: "San", value: "e4" }]);
+    await second;
+    finishFirst([{ type: "San", value: "d4" }]);
+    await first;
+    expect(getTabs().map(({ name }) => name)).toEqual(["Second", "First"]);
+    expect(active).toEqual([getTabs()[0].value, getTabs()[1].value]);
+});
+
+test("PGN parse failure happens before publishing a tab or seeding its session record", async () => {
+    mocks.lexPgn.mockResolvedValue({ status: "error", error: "invalid PGN" });
+    const { setTabs, getTabs } = createSetTabs([makeTab({ value: "existing" })]);
+    const setActiveTab = vi.fn<SetActiveTab>();
+    vi.spyOn(Math, "random").mockReturnValue(0);
+
+    await expect(
+        createTab({
+            tab: { name: "Broken import", type: "analysis" },
+            setTabs,
+            setActiveTab,
+            pgn: "bad pgn",
+        }),
+    ).rejects.toThrow("invalid PGN");
+
+    expect(getTabs()).toEqual([makeTab({ value: "existing" })]);
+    expect(setTabs).not.toHaveBeenCalled();
+    expect(setActiveTab).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem("00000000")).toBeNull();
 });
 
 test("should replace a sole new tab with the first real tab", async () => {

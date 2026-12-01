@@ -1,20 +1,9 @@
-import type { Color } from "@lichess-org/chessground/types";
-import { notifications } from "@mantine/notifications";
-import { IconX } from "@tabler/icons-react";
-import { resolve } from "@tauri-apps/api/path";
 import { fetch } from "@tauri-apps/plugin-http";
-import { error } from "@tauri-apps/plugin-log";
 import { parseUci } from "chessops";
 import { makeFen } from "chessops/fen";
 import { makeSan } from "chessops/san";
 import { match, P } from "ts-pattern";
-import {
-  type BestMoves,
-  commands,
-  type EngineOptions,
-  type GoMode,
-  type NormalizedGame,
-} from "@/bindings";
+import { type BestMoves, type EngineOptions, type GoMode, type NormalizedGame } from "@/bindings";
 import { parsePGN, uciNormalize } from "@/utils/chess";
 import { positionFromFen } from "@/utils/chessops";
 import { apiHeaders } from "@/utils/http";
@@ -25,7 +14,7 @@ import {
   type MasterGamesOptions,
 } from "@/utils/lichess/explorer";
 import { countMainPly } from "@/utils/treeReducer";
-import { getDatabasesDir } from "../directories";
+import { gameImports } from "@/presentation/gameImports";
 
 const baseURL = "https://lichess.org/api";
 const explorerURL = "https://explorer.lichess.org";
@@ -71,81 +60,8 @@ export type TablebaseMove = {
   category: TablebaseCategory;
 };
 
-type LichessPerf = {
-  games: number;
-  rating: number;
-  rd: number;
-  prog: number;
-  prov: boolean;
-};
-
-export type LichessAccount = {
-  id: string;
-  username: string;
-  perfs?: {
-    chess960?: LichessPerf;
-    atomic?: LichessPerf;
-    racingKings?: LichessPerf;
-    ultraBullet?: LichessPerf;
-    blitz?: LichessPerf;
-    kingOfTheHill?: LichessPerf;
-    bullet?: LichessPerf;
-    correspondence?: LichessPerf;
-    horde?: LichessPerf;
-    puzzle?: LichessPerf;
-    classical?: LichessPerf;
-    rapid?: LichessPerf;
-    storm?: {
-      runs: number;
-      score: number;
-    };
-  };
-  createdAt: number;
-  disabled: boolean;
-  tosViolation: boolean;
-  profile: {
-    country: string;
-    location: string;
-    bio: string;
-    firstName: string;
-    lastName: string;
-    fideRating: number;
-    uscfRating: number;
-    ecfRating: number;
-    links: string;
-  };
-  seenAt: number;
-  patron: boolean;
-  verified: boolean;
-  playTime: {
-    total: number;
-    tv: number;
-  };
-  title: string;
-  url: string;
-  playing: string;
-  completionRate: number;
-  count: {
-    all: number;
-    rated: number;
-    ai: number;
-    draw: number;
-    drawH: number;
-    loss: number;
-    lossH: number;
-    win: number;
-    winH: number;
-    bookmark: number;
-    playing: number;
-    import: number;
-    me: number;
-  };
-  streaming: boolean;
-  followable: boolean;
-  following: boolean;
-  blocking: boolean;
-  followsYou: boolean;
-};
+export type { LichessAccount } from "@/application/accounts/ports";
+import type { LichessAccount } from "@/application/accounts/ports";
 
 type PositionGames = {
   uci: string;
@@ -201,34 +117,11 @@ type PositionData = {
   topGames?: PositionGames;
 };
 
-export async function getLichessAccount({
-  token,
-  username,
-}: {
+export async function getLichessAccount(input: {
   token?: string;
   username?: string;
 }): Promise<LichessAccount | null> {
-  let response: Response;
-  if (token) {
-    response = await fetch(`${baseURL}/account`, {
-      method: "GET",
-      headers: apiHeaders({ Authorization: `Bearer ${token}` }),
-    });
-  } else {
-    const url = `${baseURL}/user/${username}`;
-    response = await fetch(url, { headers: apiHeaders() });
-  }
-  if (!response.ok) {
-    error(`Failed to fetch Lichess account: ${response.status} ${response.url}`);
-    notifications.show({
-      title: "Failed to fetch Lichess account",
-      message: `Could not find account "${username}" on lichess.org`,
-      color: "red",
-      icon: <IconX />,
-    });
-    return null;
-  }
-  return response.json();
+  return gameImports.lookupLichessAccount(input);
 }
 
 export async function getBestMoves(
@@ -362,51 +255,18 @@ export async function getMasterGames(
   return await res.json();
 }
 
-export async function getPlayerGames(fen: string, player: string, color: Color, token?: string) {
-  const res = await fetch(`${explorerURL}/player?fen=${fen}&player=${player}&color=${color}`, {
-    headers: apiHeaders(
-      token
-        ? {
-            Authorization: `Bearer ${token}`,
-          }
-        : undefined,
-    ),
-  });
-  if (!res.ok) {
-    throw new Error(`Failed to fetch player games: ${res.status} ${res.statusText}`);
-  }
-  return await res.json();
-}
-
 export async function downloadLichess(
   player: string,
   timestamp: number | null,
   games: number,
-  setProgress: (progress: number) => void,
+  _setProgress: (progress: number) => void,
   token?: string,
 ) {
-  let url = `${baseURL}/games/user/${player}?perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&rated=true&sort=dateAsc`;
-  if (timestamp) {
-    url += `&since=${timestamp}`;
-  }
-  const path = await resolve(await getDatabasesDir(), `${player}_lichess.pgn`);
-
-  await commands.downloadFile(
-    `lichess_${player}`,
-    url,
-    path,
-    token ?? null,
-    null,
-    games > 0 ? games * 900 : null, // approx. size of a game
-  );
+  return gameImports.downloadLichessGames(player, timestamp, games, token);
 }
 
 export async function getLichessGame(gameId: string): Promise<string> {
-  const response = await fetch(`https://lichess.org/game/export/${gameId.slice(0, 8)}`);
-  if (!response.ok) {
-    throw new Error(`Failed to load lichess game ${gameId} - ${response.statusText}`);
-  }
-  return await response.text();
+  return gameImports.getLichessGame(gameId);
 }
 
 export async function getTablebaseInfo(fen: string): Promise<TablebaseData> {

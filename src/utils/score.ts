@@ -1,7 +1,8 @@
 import { minMax } from "@tiptap/react";
 import type { Color } from "chessops";
 import { match } from "ts-pattern";
-import type { BestMoves, Score, ScoreValue } from "@/bindings";
+import type { Score, ScoreValue } from "@/bindings";
+import type { AnalysisMove } from "@/domain/tree";
 import type { Annotation } from "./annotation";
 
 export const INITIAL_SCORE: Score = {
@@ -77,7 +78,7 @@ export function getAnnotation(
     prev: ScoreValue | null,
     next: ScoreValue,
     color: Color,
-    prevMoves: BestMoves[],
+    prevMoves: AnalysisMove[],
     is_sacrifice?: boolean,
     move?: string,
 ): Annotation {

@@ -32,7 +32,7 @@ import { getDatabases, type Opening, query_games, searchPosition } from "@/utils
 import { formatNumber } from "@/utils/format";
 import { convertToNormalized, getLichessGames, getMasterGames } from "@/utils/lichess/api";
 import type { LichessGamesOptions, MasterGamesOptions } from "@/utils/lichess/explorer";
-import type { GameQuery } from "@/bindings";
+import type { DatabaseGameQuery } from "@/application/databases/types";
 import DatabaseLoader from "./DatabaseLoader";
 import GamesTable from "./GamesTable";
 import NoDatabaseWarning from "./NoDatabaseWarning";
@@ -56,7 +56,7 @@ type DBType =
       token: string;
     };
 
-export type LocalOptions = Omit<GameQuery, "options"> & {
+export type LocalOptions = Omit<DatabaseGameQuery, "options"> & {
   path: string | null;
 };
 

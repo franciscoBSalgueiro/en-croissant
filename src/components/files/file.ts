@@ -1,30 +1,12 @@
 import { BaseDirectory, basename, join } from "@tauri-apps/api/path";
 import { type DirEntry, exists, readDir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
-import { z } from "zod";
 import { commands } from "@/bindings";
+import { fileInfoMetadataSchema, fileMetadataSchema } from "@/adapters/session/tabSchema";
+import type { FileInfoMetadata, FileMetadata, FileType } from "@/application/files/types";
 import { unwrap } from "@/utils/unwrap";
 
-const fileTypeSchema = z.enum(["repertoire", "game", "tournament", "puzzle", "other"]);
-
-export type FileType = z.infer<typeof fileTypeSchema>;
-
-const fileInfoMetadataSchema = z.object({
-    type: fileTypeSchema,
-    tags: z.array(z.string()),
-});
-
-export type FileInfoMetadata = z.infer<typeof fileInfoMetadataSchema>;
-
-export const fileMetadataSchema = z.object({
-    type: z.literal("file"),
-    name: z.string(),
-    path: z.string(),
-    numGames: z.number(),
-    metadata: fileInfoMetadataSchema,
-    lastModified: z.number(),
-});
-
-export type FileMetadata = z.infer<typeof fileMetadataSchema>;
+export { fileInfoMetadataSchema, fileMetadataSchema };
+export type { FileInfoMetadata, FileMetadata, FileType };
 
 export type FileData = {
     metadata: FileInfoMetadata;

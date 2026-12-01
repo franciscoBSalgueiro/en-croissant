@@ -6,7 +6,8 @@ import { useHotkeys } from "react-hotkeys-hook";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
 import { useStore } from "zustand";
-import { commands, type Event, type TournamentSort } from "@/bindings";
+import { commands } from "@/bindings";
+import type { Tournament, TournamentSort } from "@/application/databases/types";
 import { unwrap } from "@/utils/unwrap";
 import { DatabaseViewStateContext } from "./DatabaseViewStateContext";
 import GridLayout from "./GridLayout";
@@ -68,7 +69,7 @@ function TournamentTable() {
         </Flex>
       }
       table={
-        <DataTable<Event>
+        <DataTable<Tournament>
           withTableBorder
           highlightOnHover
           records={tournaments}
