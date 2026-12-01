@@ -16,18 +16,18 @@ import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import { useState, type ChangeEvent } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import type { GameQuery, NormalizedGame } from "@/bindings";
+import type { DatabaseGameQuery, NormalizedGame } from "@/application/databases/types";
 import { getDatabases, normalizeGameQuery } from "@/utils/db";
 import { getDatabasesDir } from "@/utils/directories";
 
-export function collectionKey(file: string, query: GameQuery) {
+export function collectionKey(file: string, query: DatabaseGameQuery) {
   const { options: _, ...filters } = normalizeGameQuery(query);
   return JSON.stringify([file, filters]);
 }
 
 export function useGameCollection(
   file: string,
-  query: GameQuery,
+  query: DatabaseGameQuery,
   games: NormalizedGame[],
   loading: boolean,
   onDeleted?: () => void,

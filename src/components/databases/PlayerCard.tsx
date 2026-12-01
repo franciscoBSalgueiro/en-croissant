@@ -1,7 +1,8 @@
 import { Center, Loader, Paper, Stack, Text } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import useSWRImmutable from "swr/immutable";
-import { commands, type Player } from "@/bindings";
+import { commands } from "@/bindings";
+import type { Player } from "@/application/databases/types";
 import { unwrap } from "@/utils/unwrap";
 import PersonalPlayerCard from "../home/PersonalCard";
 

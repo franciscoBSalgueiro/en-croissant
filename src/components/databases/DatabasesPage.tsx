@@ -5,7 +5,7 @@ import { useAtom } from "jotai";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
-import type { DatabaseInfo } from "@/bindings";
+import type { DatabaseInfo } from "@/application/databases/types";
 import { commands } from "@/bindings";
 import type { SuccessDatabaseInfo } from "@/utils/db";
 import {

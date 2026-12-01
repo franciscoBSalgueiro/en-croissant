@@ -23,7 +23,7 @@ import { exists } from "@tauri-apps/plugin-fs";
 import { useSWRConfig } from "swr";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DatabaseInfo } from "@/bindings";
+import type { DatabaseInfo } from "@/application/databases/types";
 import { commands } from "@/bindings";
 import type { SuccessDatabaseInfo } from "@/utils/db";
 import { tabsAtom } from "@/state/atoms";
@@ -204,8 +204,12 @@ function DatabasePanelFrame({ children }: { children: React.ReactNode }) {
 function DatabaseStat({ label, value }: { label: string; value: string }) {
   return (
     <Stack gap={0} justify="center" ta="center">
-      <Text size="md" tt="uppercase" fw="bold" c="dimmed">{label}</Text>
-      <Text fw={700} size="lg">{value}</Text>
+      <Text size="md" tt="uppercase" fw="bold" c="dimmed">
+        {label}
+      </Text>
+      <Text fw={700} size="lg">
+        {value}
+      </Text>
     </Stack>
   );
 }

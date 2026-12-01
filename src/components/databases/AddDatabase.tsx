@@ -23,14 +23,11 @@ import { useAtom, useSetAtom } from "jotai";
 import { type Dispatch, type SetStateAction, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { KeyedMutator } from "swr";
-import { commands, type DatabaseInfo } from "@/bindings";
+import { commands } from "@/bindings";
+import type { DatabaseInfo } from "@/application/databases/types";
 import { databaseConversionStateAtom, storedDatabasesDirAtom } from "@/state/atoms";
-import {
-  getDatabases,
-  isDefaultDatabaseInstalled,
-  type SuccessDatabaseInfo,
-  useDefaultDatabases,
-} from "@/utils/db";
+import { getDatabases, isDefaultDatabaseInstalled, type SuccessDatabaseInfo } from "@/utils/db";
+import { useDefaultDatabases } from "@/hooks/useDefaultDatabases";
 import { capitalize, formatBytes, formatNumber } from "@/utils/format";
 import { unwrap } from "@/utils/unwrap";
 import FileInput from "../common/FileInput";

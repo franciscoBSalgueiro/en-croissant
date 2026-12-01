@@ -1,7 +1,7 @@
 import { Badge, Box, Group, Rating, Text } from "@mantine/core";
 import { IconDatabase } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import type { DatabaseInfo } from "@/bindings";
+import type { DatabaseInfo } from "@/application/databases/types";
 import type { SuccessDatabaseInfo } from "@/utils/db";
 import { formatBytes, formatNumber } from "@/utils/format";
 import GenericCard from "../common/GenericCard";

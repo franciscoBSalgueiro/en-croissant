@@ -1,10 +1,8 @@
 import { Result } from "@badrap/result";
 import { resolve } from "@tauri-apps/api/path";
 import { exists, writeTextFile } from "@tauri-apps/plugin-fs";
-import { platform } from "@tauri-apps/plugin-os";
 import { defaultGame, makePgn } from "chessops/pgn";
 import { getDefaultStore } from "jotai";
-import useSWR from "swr";
 import { CommandError } from "@/application/errors";
 import { openFile as openFileUseCase } from "@/application/files/openFile";
 import type { FileMetadata } from "@/application/files/types";
@@ -15,13 +13,6 @@ import { createJotaiTabsAdapter } from "@/state/adapters/jotaiTabs";
 import { unwrap } from "@/utils/unwrap";
 import type { Tab } from "@/application/tabs/types";
 import { genID } from "./tabs";
-
-export function usePlatform() {
-    const r = useSWR("os", async () => {
-        return platform();
-    });
-    return { os: r.data, ...r };
-}
 
 function fileOpenDependencies(
     store: ReturnType<typeof getDefaultStore>,

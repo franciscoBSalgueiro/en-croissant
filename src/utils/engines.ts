@@ -1,6 +1,3 @@
-import { fetch } from "@tauri-apps/plugin-http";
-import type { Platform } from "@tauri-apps/plugin-os";
-import useSWR from "swr";
 import { z } from "zod";
 import { type BestMoves, commands, type EngineOptions, type GoMode } from "@/bindings";
 import { unwrap } from "./unwrap";
@@ -90,24 +87,4 @@ export function getBestMoves(
     return commands
         .getBestMoves(engine.id, engine.path, tab, goMode, options)
         .then((r) => unwrap(r));
-}
-
-export function useDefaultEngines(os: Platform | undefined, opened: boolean) {
-    const { data, error, isLoading } = useSWR(opened ? os : null, async (os: Platform) => {
-        const bmi2: boolean = await commands.isBmi2Compatible();
-        const data = await fetch(`https://www.encroissant.org/engines?os=${os}&bmi2=${bmi2}`, {
-            method: "GET",
-        });
-        if (!data.ok) {
-            throw new Error("Failed to fetch engines");
-        }
-        return (await data.json()).filter(
-            (e: { os: Platform; bmi2: boolean }) => e.os === os && e.bmi2 === bmi2,
-        );
-    });
-    return {
-        defaultEngines: data as LocalEngine[],
-        error,
-        isLoading,
-    };
 }

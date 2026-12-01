@@ -16,7 +16,7 @@ import {
 } from "@mantine/core";
 import { IconDatabase, IconPlus, IconSearch } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import type { DatabaseInfo } from "@/bindings";
+import type { DatabaseInfo } from "@/application/databases/types";
 import type { DatabaseConversionState } from "@/state/atoms";
 import type { SuccessDatabaseInfo } from "@/utils/db";
 import DatabaseCard from "./DatabaseCard";
@@ -110,10 +110,7 @@ function DatabaseSearchBar({
   );
 }
 
-function conversionLabel(
-  state: DatabaseConversionState,
-  convertLabel: string,
-): string {
+function conversionLabel(state: DatabaseConversionState, convertLabel: string): string {
   const subject = state.sourceFileName ?? state.targetDatabaseTitle;
   return subject ? `${convertLabel}: ${subject}` : convertLabel;
 }
