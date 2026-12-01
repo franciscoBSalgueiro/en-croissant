@@ -1,6 +1,6 @@
 import { useAtomValue } from "jotai";
 import { useCallback, useContext } from "react";
-import { commands } from "@/bindings";
+import { tauriGameCommands } from "@/adapters/tauri/gameCommands";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { currentGameIdAtom, currentGameStateAtom, currentTabAtom } from "@/state/atoms";
 
@@ -18,7 +18,7 @@ export function useDeleteMove() {
             if (tab?.type === "play" && gameState === "playing") {
                 if (!gameId || movePath.some((index) => index !== 0)) return;
                 try {
-                    const result = await commands.takeBackGameMove(gameId, movePath.length - 1);
+                    const result = await tauriGameCommands.takeBack(gameId, movePath.length - 1);
                     if (result.status === "error") {
                         console.error("Failed to delete game move:", result.error);
                         return;

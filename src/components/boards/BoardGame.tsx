@@ -4,7 +4,7 @@ import type { Piece } from "chessops";
 import { useAtomValue } from "jotai";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
-import { commands } from "@/bindings";
+import { tauriGameCommands } from "@/adapters/tauri/gameCommands";
 import type { ChessgroundRef } from "@/chessground/Chessground";
 import {
   currentGameIdAtom,
@@ -54,7 +54,7 @@ function useHumanMove(playing: boolean) {
     async (uci: string) => {
       if (!gameId || !playing) return;
       try {
-        await commands.makeGameMove(gameId, uci);
+        await tauriGameCommands.makeMove(gameId, uci);
       } catch (err) {
         console.error("Failed to make move:", err);
       }

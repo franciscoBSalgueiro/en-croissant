@@ -5,9 +5,10 @@ import { makeSan, parseSan } from "chessops/san";
 import { type Draft, produce } from "immer";
 import { createStore, type StateCreator } from "zustand";
 import { persist } from "zustand/middleware";
+import { toBoardShapes } from "@/adapters/chessground/shapes";
 import { treeSessionStorage } from "@/adapters/session/treeSessionStorage";
-import type { BestMoves } from "@/bindings";
-import type { Outcome, Score } from "@/domain/tree";
+import { nextPosition } from "@/application/tree/nextPosition";
+import type { AnalysisMove, Outcome, Score } from "@/domain/tree";
 import { ANNOTATION_INFO, type Annotation } from "@/utils/annotation";
 import { getPGN } from "@/utils/chess";
 import { parseSanOrUci, positionFromFen } from "@/utils/chessops";
@@ -74,7 +75,7 @@ export interface TreeStoreState extends TreeState {
 
     addAnalysis: (
         analysis: {
-            best: BestMoves[];
+            best: AnalysisMove[];
             novelty: boolean;
             is_sacrifice: boolean;
         }[],
@@ -170,19 +171,10 @@ type NavigationActions = Pick<
 type StateMutator = (state: TreeStoreState) => TreeStoreState;
 
 function goToNextNode(state: TreeStoreState): TreeStoreState {
-    const { practicePath } = state;
-
-    // In practice mode, block navigation past the drill position
-    if (practicePath && state.position.length >= practicePath.length) return state;
-
-    // In practice mode, follow the drill path; otherwise take first child
-    const childIndex = practicePath ? practicePath[state.position.length] : 0;
-    const node = getNodeAtPath(state.root, state.position);
-    const child = node?.children[childIndex];
-    if (!child?.move || !child.san) return state;
-
-    playSound(child.san.includes("x"), child.san.includes("+"));
-    return { ...state, position: [...state.position, childIndex] };
+    const next = nextPosition(state);
+    if (next.position === state.position) return state;
+    if (next.sound) playSound(next.sound.capture, next.sound.check);
+    return { ...state, position: next.position };
 }
 
 function goToPreviousNode(state: TreeStoreState): TreeStoreState {
@@ -704,11 +696,11 @@ function promoteVariation(state: TreeState, path: number[]) {
     state.position[i] = 0;
 }
 
-function setShapes(state: TreeState, shapes: DrawShape[]) {
+function setShapes(state: TreeState, chessgroundShapes: DrawShape[]) {
     const node = getNodeAtPath(state.root, state.position);
     if (!node) return state;
 
-    const [shape] = shapes;
+    const [shape] = toBoardShapes(chessgroundShapes);
     if (shape) {
         const index = node.shapes.findIndex((s) => s.orig === shape.orig && s.dest === shape.dest);
 
@@ -789,7 +781,7 @@ function sortAnnotations(annotations: Annotation[]) {
 }
 
 type AnalysisStep = {
-    best: BestMoves[];
+    best: AnalysisMove[];
     novelty: boolean;
     is_sacrifice: boolean;
 };
@@ -801,7 +793,7 @@ function getTrendAnnotation(
 ): ReturnType<typeof getAnnotation> {
     let prevScore = null;
     let prevprevScore = null;
-    let prevMoves: BestMoves[] = [];
+    let prevMoves: AnalysisMove[] = [];
     if (i > 0) {
         prevScore = analysis[i - 1].best[0].score;
         prevMoves = analysis[i - 1].best;
@@ -822,7 +814,7 @@ function getTrendAnnotation(
     );
 }
 
-function addBestMoveVariation(parent: TreeNode, bestMoveEntry: BestMoves) {
+function addBestMoveVariation(parent: TreeNode, bestMoveEntry: AnalysisMove) {
     const bestMoveUci = bestMoveEntry.uciMoves[0];
     const [parentPos] = positionFromFen(parent.fen);
     if (!parentPos) return;

@@ -2,7 +2,7 @@ import { Stack } from "@mantine/core";
 import type { Piece } from "chessops";
 import { useAtomValue } from "jotai";
 import type { RefObject } from "react";
-import { commands } from "@/bindings";
+import { tauriGameCommands } from "@/adapters/tauri/gameCommands";
 import { currentGameIdAtom, currentGameStateAtom, currentPlayersAtom } from "@/state/atoms";
 import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
@@ -31,7 +31,7 @@ export default function GameBoardControls({
   const players = useAtomValue(currentPlayersAtom);
 
   async function takeBack() {
-    if (gameId && gameState === "playing") await commands.takeBackGameMove(gameId, null);
+    if (gameId && gameState === "playing") await tauriGameCommands.takeBack(gameId, null);
   }
 
   if (editing) {

@@ -21,6 +21,7 @@ import { useTranslation } from "react-i18next";
 import { match } from "ts-pattern";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
+import { toChessgroundShapes } from "@/adapters/chessground/shapes";
 import { Chessground, type ChessgroundRef } from "@/chessground/Chessground";
 import {
   autoPromoteAtom,
@@ -265,7 +266,7 @@ function Board({
 
   const awaitingMove = practicing && practiceState.phase === "waiting";
   if (!awaitingMove && currentNode.shapes.length > 0) {
-    shapes = shapes.concat(currentNode.shapes);
+    shapes = shapes.concat(toChessgroundShapes(currentNode.shapes));
   }
 
   const hasClock =

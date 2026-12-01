@@ -4,6 +4,7 @@ import { IconFileText, IconPlus, IconX, IconZoomCheck } from "@tabler/icons-reac
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useContext, useEffect, useState } from "react";
 import { useStore } from "zustand";
+import { tauriGameCommands } from "@/adapters/tauri/gameCommands";
 import { commands, type EngineLog } from "@/bindings";
 import {
   activeTabAtom,
@@ -90,7 +91,7 @@ function useGameActions(turn: Color | undefined, resetClocks: () => void) {
 
   async function abort() {
     if (!gameId) return;
-    await commands.abortGame(gameId);
+    await tauriGameCommands.abort(gameId);
     setGameState("gameOver");
     store.getState().setResult("*");
   }
@@ -103,7 +104,7 @@ function useGameActions(turn: Color | undefined, resetClocks: () => void) {
           ? "white"
           : "black"
         : (turn ?? "black");
-    await commands.resignGame(gameId, color);
+    await tauriGameCommands.resign(gameId, color);
   }
 
   function newGame() {

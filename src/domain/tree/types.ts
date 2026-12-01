@@ -40,6 +40,17 @@ export type Score = {
     wdl: [number, number, number] | null;
 };
 
+/** Structural portion of engine output consumed by tree analysis transitions. */
+export type AnalysisMove = {
+    nodes: number;
+    depth: number;
+    multipv: number;
+    score: Score;
+    nps: number;
+    uciMoves: string[];
+    sanMoves: string[];
+};
+
 type BoardFile = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h";
 type BoardRank = "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8";
 

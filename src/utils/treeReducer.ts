@@ -3,11 +3,12 @@ import {
     createNode,
     defaultTree,
     getGameName,
+    getNodeAtPath,
     type GameHeaders,
     type TreeNode,
     type TreeState,
 } from "@/domain/tree";
-export { createNode, defaultTree, getGameName } from "@/domain/tree";
+export { createNode, defaultTree, getGameName, getNodeAtPath } from "@/domain/tree";
 export type { GameHeaders, ReportState, TreeNode, TreeState } from "@/domain/tree";
 
 export type ListNode = {
@@ -56,17 +57,6 @@ export function countMainPly(node: TreeNode): number {
     }
     return count;
 }
-
-export const getNodeAtPath = (node: TreeNode, path: number[]): TreeNode => {
-    let currentNode = node;
-    for (const index of path) {
-        if (!currentNode.children || index >= currentNode.children.length) {
-            return currentNode;
-        }
-        currentNode = currentNode.children[index];
-    }
-    return currentNode;
-};
 
 export function getTreeStructureHash(node: TreeNode): string {
     const parts: string[] = [];

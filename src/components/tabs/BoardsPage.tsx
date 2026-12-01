@@ -7,6 +7,7 @@ import { type ReactNode, startTransition, useCallback, useEffect, useState } fro
 import { useTranslation } from "react-i18next";
 import { Mosaic, type MosaicNode } from "react-mosaic-component";
 import { match } from "ts-pattern";
+import { tauriGameCommands } from "@/adapters/tauri/gameCommands";
 import { commands } from "@/bindings";
 import { activeTabAtom, isCompactLayoutAtom, showTabBarAtom, tabsAtom } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
@@ -78,7 +79,7 @@ export default function BoardsPage() {
         }
         startTransition(() => setTabs((prev) => prev.filter((tab) => tab.value !== value)));
         unwrap(await commands.killEngines(value));
-        await commands.abortGame(`${value}-game`);
+        await tauriGameCommands.abort(`${value}-game`);
       }
     },
     [atomStore, pendingClose, setTabs, setActiveTab],

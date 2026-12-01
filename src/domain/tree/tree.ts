@@ -34,6 +34,16 @@ export function defaultTree(fen?: string): TreeState {
     };
 }
 
+/** Resolves a tree path, falling back to the last valid ancestor for stale positions. */
+export function getNodeAtPath(node: TreeNode, path: number[]): TreeNode {
+    let currentNode = node;
+    for (const index of path) {
+        if (!currentNode.children || index >= currentNode.children.length) return currentNode;
+        currentNode = currentNode.children[index];
+    }
+    return currentNode;
+}
+
 export function createNode({
     fen,
     move,

@@ -1,5 +1,6 @@
 export type {
     Annotation,
+    AnalysisMove,
     BoardKey,
     BoardShape,
     GameHeaders,
@@ -18,5 +19,5 @@ export {
     isBasicAnnotation,
 } from "./annotation";
 export { getGameName } from "./gameName";
-export { createNode, defaultTree } from "./tree";
+export { createNode, defaultTree, getNodeAtPath } from "./tree";
 export type { PgnToken } from "@/domain/pgn/types";
