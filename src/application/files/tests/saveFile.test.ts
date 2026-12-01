@@ -173,6 +173,26 @@ describe("saveFile", () => {
         expect(state.saveTree).not.toHaveBeenCalled();
     });
 
+    it("uses the injected clock for the fallback filename", async () => {
+        const port = makePort();
+        const blankHeaders: GameHeaders = {
+            ...headers,
+            event: "",
+            white: "",
+            black: "",
+            date: "????.??.??",
+        };
+
+        await saveFile(
+            { directory: "/docs", headers: blankHeaders, pgn: "pgn" },
+            port,
+            makeState(),
+            now,
+        );
+
+        expect(port.resolvePath).toHaveBeenCalledWith("/docs", "2026-12-01_10.20_analysis.pgn");
+    });
+
     it("keeps write failures typed and skips state changes", async () => {
         const failure = new CommandError("backend write failed");
         const port = makePort({

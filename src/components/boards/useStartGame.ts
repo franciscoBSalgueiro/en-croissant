@@ -1,4 +1,5 @@
 import { useAtomValue, useSetAtom } from "jotai";
+import { CommandError } from "@/application/errors";
 import {
     startGame as startGameUseCase,
     type StartGameOpponent,
@@ -19,6 +20,7 @@ import {
     type OpponentSettings,
 } from "@/state/atoms";
 import type { TreeStore } from "@/state/store/tree";
+import { reportCommandError } from "@/utils/unwrap";
 import { appendBackendMoves, mainlineMoves } from "./gameMoves";
 import { gameClocks } from "./useLiveGame";
 
@@ -90,6 +92,9 @@ export function useStartGame(
                 ),
             );
         } catch (err) {
+            if (err instanceof CommandError) {
+                reportCommandError(err.rawMessage);
+            }
             console.error("Failed to start game:", err);
         }
     };

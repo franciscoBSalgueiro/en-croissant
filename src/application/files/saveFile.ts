@@ -85,7 +85,7 @@ export async function saveFile(
     } else {
         const defaultPath = await port.resolvePath(
             input.directory,
-            `${getDefaultGameFilename(input.headers)}.pgn`,
+            `${getDefaultGameFilename(input.headers, now())}.pgn`,
         );
 
         const choice = await port.choosePath(defaultPath);
