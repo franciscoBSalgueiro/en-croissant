@@ -4,6 +4,7 @@
     "public/**/*",
     "src-tauri/**/*",
     ".github/**/*",
+    ".claude/**",
     ".repowise/**/*",
     "graphify-out/**/*",
     "gitfault-report.html",

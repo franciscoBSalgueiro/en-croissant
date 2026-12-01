@@ -165,9 +165,6 @@ export function createTauriDatabaseAdapter(api: DatabaseTauriApi = tauri): Tauri
                 },
                 tabId,
             );
-            if (result.status === "error" && result.error === "Search stopped") {
-                return Promise.reject();
-            }
             return fromTauriResult(result, (data) => data);
         },
     };

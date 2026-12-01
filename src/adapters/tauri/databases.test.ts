@@ -183,7 +183,7 @@ describe("Tauri database adapter", () => {
         );
     });
 
-    it("preserves Search stopped as a rejection and returns other position errors", async () => {
+    it("returns typed errors for stopped and failed position searches", async () => {
         const api = makeApi({
             searchPosition: vi.fn<DatabaseTauriApi["searchPosition"]>(async () => ({
                 status: "error",
@@ -192,7 +192,10 @@ describe("Tauri database adapter", () => {
         });
         const adapter = createTauriDatabaseAdapter(api);
 
-        await expect(adapter.searchPosition("/db.sqlite", {}, "tab-1")).rejects.toBeUndefined();
+        const stopped = await adapter.searchPosition("/db.sqlite", {}, "tab-1");
+        expect(stopped).toHaveProperty("status", "error");
+        expect(stopped).toHaveProperty("error", expect.any(CommandError));
+        expect(stopped).toHaveProperty("error.rawMessage", "Search stopped");
         api.searchPosition = vi.fn<DatabaseTauriApi["searchPosition"]>(async () => ({
             status: "error",
             error: "position failed",
