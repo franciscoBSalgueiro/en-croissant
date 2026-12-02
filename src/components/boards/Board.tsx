@@ -46,6 +46,7 @@ import {
   showDestsAtom,
   showVariationArrowsAtom,
   snapArrowsAtom,
+  sessionsAtom,
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import classes from "@/styles/Chessboard.module.css";
@@ -153,7 +154,11 @@ function Board({
   const [pendingMove, setPendingMove] = useState<NormalMove | null>(null);
 
   const turn = pos?.turn || "white";
-  const orientation = headers.orientation || "white";
+  const blackName = headers.black.toLowerCase();
+  const isBlackUser = useAtomValue(sessionsAtom).some(({ chessCom, lichess }) =>
+    [chessCom?.username, lichess?.username].some((name) => name?.toLowerCase() === blackName),
+  );
+  const orientation = isBlackUser ? "black" : headers.orientation || "white";
   const toggleOrientation = () =>
     setHeaders({
       ...headers,
