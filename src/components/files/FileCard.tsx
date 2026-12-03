@@ -8,6 +8,7 @@ import { commands } from "@/bindings";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
 import { openFile } from "@/utils/files";
 import { capitalize } from "@/utils/format";
+import { movedIndex } from "@/utils/misc";
 import { unwrap } from "@/utils/unwrap";
 import GamePreview from "../databases/GamePreview";
 import GameSelector from "../panels/info/GameSelector";
@@ -45,6 +46,11 @@ function FileCard({
     }
     loadGames();
   }, [selected, page]);
+
+  async function moveGame(from: number, to: number) {
+    unwrap(await commands.moveGame(selected.path, from, to));
+    setPage((prev) => movedIndex(prev, from, to));
+  }
 
   async function openGame() {
     await openFile(selected, setTabs, setActiveTab, {
@@ -93,6 +99,7 @@ function FileCard({
               activePage={page}
               path={selected.path}
               setPage={setPage}
+              moveGame={moveGame}
               total={selected.numGames}
             />
             <Divider />
