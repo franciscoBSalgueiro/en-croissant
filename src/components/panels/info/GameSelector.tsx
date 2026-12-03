@@ -1,15 +1,23 @@
+import {
+  DragDropContext,
+  Draggable,
+  type DraggableProvided,
+  Droppable,
+  type DropResult,
+} from "@hello-pangea/dnd";
 import { ActionIcon, Box, Group, ScrollArea, Text } from "@mantine/core";
-import { useToggle } from "@mantine/hooks";
+import { mergeRefs, useToggle } from "@mantine/hooks";
 import { IconX } from "@tabler/icons-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import cx from "clsx";
 import { useAtomValue } from "jotai";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { commands } from "@/bindings";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import { fontSizeAtom } from "@/state/atoms";
 import { parsePGN } from "@/utils/chess";
 import { formatNumber } from "@/utils/format";
+import { movedIndex } from "@/utils/misc";
 import { getGameName } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import classes from "./GameSelector.module.css";
@@ -22,6 +30,7 @@ export default function GameSelector({
   path,
   activePage,
   deleteGame,
+  moveGame,
 }: {
   games: Map<number, string>;
   setGames: React.Dispatch<React.SetStateAction<Map<number, string>>>;
@@ -30,6 +39,7 @@ export default function GameSelector({
   path: string;
   activePage: number;
   deleteGame?: (index: number) => void;
+  moveGame?: (from: number, to: number) => Promise<void>;
 }) {
   function isRowLoaded(index: number) {
     return games.has(index);
@@ -80,38 +90,100 @@ export default function GameSelector({
     }
   }, [games.size, loadMoreRows, rowVirtualizer.getVirtualItems()]);
 
+  // One move at a time: moves rewrite the same file.
+  const [moving, setMoving] = useState(false);
+
+  async function onDragEnd({ source, destination }: DropResult) {
+    if (!moveGame || !destination || source.index === destination.index) {
+      return;
+    }
+    const from = source.index;
+    const to = destination.index;
+    // Reorder the loaded names right away, so the row doesn't jump back while
+    // the file is rewritten.
+    setGames(
+      (prev) => new Map(Array.from(prev, ([index, name]) => [movedIndex(index, from, to), name])),
+    );
+    setMoving(true);
+    try {
+      await moveGame(from, to);
+    } catch {
+      // The file is the source of truth: reload the names from it.
+      setGames(new Map());
+    } finally {
+      setMoving(false);
+    }
+  }
+
   return (
-    <ScrollArea viewportRef={parentRef} h="100%">
-      <Box
-        style={{
-          height: rowVirtualizer.getTotalSize(),
-          width: "100%",
-          position: "relative",
-        }}
-      >
-        {rowVirtualizer.getVirtualItems().map((virtualRow) => (
+    <DragDropContext onDragEnd={onDragEnd}>
+      <Droppable
+        droppableId="games"
+        mode="virtual"
+        renderClone={(provided, snapshot, rubric) => (
           <GameRow
-            key={virtualRow.index}
-            index={virtualRow.index}
-            game={games.get(virtualRow.index)}
+            provided={provided}
+            isDragging={snapshot.isDragging}
+            index={rubric.source.index}
+            game={games.get(rubric.source.index)}
             setGames={setGames}
             setPage={setPage}
             deleteGame={deleteGame}
             activePage={activePage}
             path={path}
             total={total}
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              width: "100%",
-              height: virtualRow.size,
-              transform: `translateY(${virtualRow.start}px)`,
-            }}
           />
-        ))}
-      </Box>
-    </ScrollArea>
+        )}
+      >
+        {(droppableProvided) => (
+          <ScrollArea
+            viewportRef={mergeRefs(parentRef, droppableProvided.innerRef)}
+            viewportProps={droppableProvided.droppableProps as React.ComponentProps<"div">}
+            h="100%"
+          >
+            <Box
+              style={{
+                height: rowVirtualizer.getTotalSize(),
+                width: "100%",
+                position: "relative",
+              }}
+            >
+              {rowVirtualizer.getVirtualItems().map((virtualRow) => (
+                <Draggable
+                  key={virtualRow.index}
+                  draggableId={String(virtualRow.index)}
+                  index={virtualRow.index}
+                  isDragDisabled={!moveGame || moving}
+                >
+                  {(provided) => (
+                    <GameRow
+                      provided={provided}
+                      index={virtualRow.index}
+                      game={games.get(virtualRow.index)}
+                      setGames={setGames}
+                      setPage={setPage}
+                      deleteGame={deleteGame}
+                      activePage={activePage}
+                      path={path}
+                      total={total}
+                      style={{
+                        position: "absolute",
+                        // `top` instead of a transform, which is used to
+                        // animate the rows while dragging.
+                        top: virtualRow.start,
+                        left: 0,
+                        width: "100%",
+                        height: virtualRow.size,
+                      }}
+                    />
+                  )}
+                </Draggable>
+              ))}
+            </Box>
+          </ScrollArea>
+        )}
+      </Droppable>
+    </DragDropContext>
   );
 }
 
@@ -122,6 +194,8 @@ function GameRow({
   setPage,
   activePage,
   deleteGame,
+  provided,
+  isDragging,
 }: {
   style?: React.CSSProperties;
   index: number;
@@ -132,6 +206,8 @@ function GameRow({
   total: number;
   activePage: number;
   deleteGame?: (indxe: number) => void;
+  provided?: DraggableProvided;
+  isDragging?: boolean;
 }) {
   const [deleteModal, toggleDelete] = useToggle();
 
@@ -150,12 +226,16 @@ function GameRow({
         />
       )}
       <Group
-        style={style}
+        ref={provided?.innerRef}
+        {...provided?.draggableProps}
+        {...provided?.dragHandleProps}
+        style={{ ...style, ...provided?.draggableProps.style }}
         justify="space-between"
         wrap="nowrap"
         gap="xs"
         className={cx(classes.row, {
           [classes.active]: index === activePage,
+          [classes.dragging]: isDragging,
         })}
         onClick={() => {
           setPage(index);
