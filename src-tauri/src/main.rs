@@ -53,7 +53,7 @@ use crate::game::{
 use crate::fs::set_file_as_executable;
 use crate::lexer::lex_pgn;
 use crate::oauth::authenticate;
-use crate::pgn::{count_pgn_games, delete_game, read_games, write_game};
+use crate::pgn::{count_pgn_games, delete_game, move_game, read_games, write_game};
 use crate::puzzle::{
     delete_puzzle_database, get_puzzle, get_puzzle_db_info, get_puzzle_themes,
     get_themes_for_puzzle,
@@ -153,6 +153,7 @@ fn main() {
             lex_pgn,
             is_bmi2_compatible,
             delete_game,
+            move_game,
             delete_duplicated_games,
             delete_empty_games,
             compact_database,
