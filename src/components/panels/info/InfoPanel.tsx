@@ -24,6 +24,7 @@ import { currentTabAtom, tabsAtom } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import { parsePGN } from "@/utils/chess";
 import { formatNumber } from "@/utils/format";
+import { movedIndex } from "@/utils/misc";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
 import { unwrap } from "@/utils/unwrap";
 import FenSearch from "./FenSearch";
@@ -220,6 +221,29 @@ function GameSelectorAccordion({
     setGames(new Map());
   }
 
+  async function moveGame(from: number, to: number) {
+    unwrap(await commands.moveGame(filePath, from, to));
+    // Keep the open game (and its unsaved changes) pointing to the same game.
+    // Look the tab up by id, in case another tab became active in the meantime.
+    atomStore.set(tabsAtom, (tabs) =>
+      tabs.map((tab) => {
+        if (
+          tab.value !== tabId ||
+          (tab.gameOrigin.kind !== "file" && tab.gameOrigin.kind !== "temp_file")
+        ) {
+          return tab;
+        }
+        return {
+          ...tab,
+          gameOrigin: {
+            ...tab.gameOrigin,
+            gameNumber: movedIndex(tab.gameOrigin.gameNumber, from, to),
+          },
+        };
+      }),
+    );
+  }
+
   return (
     <>
       <ConfirmChangesModal
@@ -269,6 +293,7 @@ function GameSelectorAccordion({
                 setGames={setGames}
                 setPage={setPage}
                 deleteGame={deleteGame}
+                moveGame={moveGame}
                 path={filePath}
                 activePage={gameNumber || 0}
                 total={tabFile.numGames}

@@ -90,3 +90,20 @@ export function harmonicMean(arr: number[]): number {
     const sum = arr.reduce((a, b) => a + 1 / Math.max(1, b), 0);
     return arr.length / sum;
 }
+
+/**
+ * The new index of the item at `index` after the item at `from` has been
+ * moved to `to`, shifting the items in between by one position.
+ */
+export function movedIndex(index: number, from: number, to: number): number {
+    if (index === from) {
+        return to;
+    }
+    if (from < index && index <= to) {
+        return index - 1;
+    }
+    if (to <= index && index < from) {
+        return index + 1;
+    }
+    return index;
+}
