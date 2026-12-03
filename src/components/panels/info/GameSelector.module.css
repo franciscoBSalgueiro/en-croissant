@@ -3,6 +3,12 @@
   border-left: 3px solid transparent;
 }
 
+/* Clicking opens the game, so keep the pointer instead of the grab cursor
+   added to drag handles. The grabbing cursor still shows while dragging. */
+.row[data-rfd-drag-handle-draggable-id] {
+  cursor: pointer;
+}
+
 [data-mantine-color-scheme="light"] .row:hover {
   background-color: var(--mantine-color-gray-1);
 }
