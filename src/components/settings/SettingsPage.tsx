@@ -1,5 +1,6 @@
 import {
   ActionIcon,
+  Autocomplete,
   Card,
   Group,
   ScrollArea,
@@ -35,6 +36,9 @@ import posthog from "posthog-js";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  AI_PROVIDER_DEFAULTS,
+  type AiProvider,
+  CLAUDE_MODEL_IDS,
   aiBaseUrlAtom,
   aiModelAtom,
   aiProviderAtom,
@@ -591,31 +595,28 @@ export default function Page() {
         category: "ai",
         title: t("Settings.AI.Provider"),
         description: t("Settings.AI.Provider.Desc"),
-        keywords: ["ai", "llm", "provider", "openai", "local", "coach"],
+        keywords: ["ai", "llm", "provider", "openai", "anthropic", "claude", "local", "coach"],
         render: () => (
           <Select
             data={[
               { label: "OpenAI-compatible", value: "openai" },
+              { label: "Claude subscription (Claude Code app)", value: "claude-code" },
+              { label: "Anthropic API key (Claude)", value: "anthropic" },
               { label: "Local model (Ollama / LM Studio)", value: "local" },
             ]}
             allowDeselect={false}
             value={aiProvider}
             onChange={(val) => {
-              const provider = val as "openai" | "local";
+              const provider = val as AiProvider;
               setAiProvider(provider);
               // Prefill sensible defaults when switching, without overwriting
-              // values the user has already customized.
-              if (provider === "local") {
-                setAiBaseUrl((prev) =>
-                  prev && prev !== "https://api.openai.com/v1" ? prev : "http://localhost:11434",
-                );
-                setAiModel((prev) => (prev && prev !== "gpt-4o-mini" ? prev : "llama3.2"));
-              } else {
-                setAiBaseUrl((prev) =>
-                  prev && prev !== "http://localhost:11434" ? prev : "https://api.openai.com/v1",
-                );
-                setAiModel((prev) => (prev && prev !== "llama3.2" ? prev : "gpt-4o-mini"));
-              }
+              // values the user has already customized (i.e. anything that
+              // isn't empty or another provider's default).
+              const defaults = AI_PROVIDER_DEFAULTS[provider];
+              const knownUrls = Object.values(AI_PROVIDER_DEFAULTS).map((d) => d.baseUrl);
+              const knownModels = Object.values(AI_PROVIDER_DEFAULTS).map((d) => d.model);
+              setAiBaseUrl((prev) => (prev && !knownUrls.includes(prev) ? prev : defaults.baseUrl));
+              setAiModel((prev) => (prev && !knownModels.includes(prev) ? prev : defaults.model));
             }}
           />
         ),
@@ -631,7 +632,11 @@ export default function Page() {
             w={260}
             value={aiBaseUrl}
             onChange={(e) => setAiBaseUrl(e.currentTarget.value)}
-            placeholder="https://api.openai.com/v1"
+            placeholder={
+              aiProvider === "claude-code"
+                ? "Path to claude (blank: auto-detect)"
+                : (AI_PROVIDER_DEFAULTS[aiProvider]?.baseUrl ?? "https://api.openai.com/v1")
+            }
           />
         ),
       },
@@ -641,14 +646,30 @@ export default function Page() {
         title: t("Settings.AI.Model"),
         description: t("Settings.AI.Model.Desc"),
         keywords: ["ai", "model", "gpt", "llama", "coach"],
-        render: () => (
-          <TextInput
-            w={200}
-            value={aiModel}
-            onChange={(e) => setAiModel(e.currentTarget.value)}
-            placeholder="gpt-4o-mini"
-          />
-        ),
+        render: () =>
+          aiProvider === "claude-code" || aiProvider === "anthropic" ? (
+            // Suggests valid Claude model ids; any other id can still be typed
+            <Autocomplete
+              w={200}
+              value={aiModel}
+              onChange={setAiModel}
+              data={
+                aiProvider === "claude-code"
+                  ? ["opus", "sonnet", "haiku", ...CLAUDE_MODEL_IDS]
+                  : CLAUDE_MODEL_IDS
+              }
+              placeholder={
+                aiProvider === "claude-code" ? "Default (blank)" : "claude-sonnet-5-5"
+              }
+            />
+          ) : (
+            <TextInput
+              w={200}
+              value={aiModel}
+              onChange={(e) => setAiModel(e.currentTarget.value)}
+              placeholder={AI_PROVIDER_DEFAULTS[aiProvider]?.model ?? "gpt-4o-mini"}
+            />
+          ),
       },
       {
         id: "ai-token",
@@ -662,7 +683,14 @@ export default function Page() {
             type="password"
             value={aiToken}
             onChange={(e) => setAiToken(e.currentTarget.value)}
-            placeholder="sk-…"
+            disabled={aiProvider === "claude-code"}
+            placeholder={
+              aiProvider === "claude-code"
+                ? "Not needed (uses your Claude login)"
+                : aiProvider === "anthropic"
+                  ? "sk-ant-…"
+                  : "sk-…"
+            }
           />
         ),
       },
