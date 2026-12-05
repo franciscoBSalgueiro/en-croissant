@@ -255,6 +255,29 @@ export const telemetryEnabledAtom = atomWithStorage<boolean>("telemetry-enabled"
     getOnInit: true,
 });
 
+// AI coach
+
+export type AiProvider = "openai" | "anthropic" | "claude-code" | "local";
+export const aiProviderAtom = atomWithStorage<AiProvider>("ai-provider", "openai");
+/** Claude model ids suggested in Settings (any other id can be typed). */
+export const CLAUDE_MODEL_IDS = [
+  "claude-opus-5-5",
+  "claude-sonnet-5-5",
+  "claude-haiku-5-5",
+];
+/** Values prefilled in Settings when switching provider. */
+export const AI_PROVIDER_DEFAULTS: Record<AiProvider, { baseUrl: string; model: string }> = {
+  openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+  anthropic: { baseUrl: "https://api.anthropic.com", model: "claude-sonnet-5-5" },
+  // URL = optional path to the `claude` executable (blank: found automatically);
+  // model = optional (blank: Claude Code's default; aliases like "sonnet" work)
+  "claude-code": { baseUrl: "", model: "" },
+  local: { baseUrl: "http://localhost:11434", model: "llama3.2" },
+};
+export const aiBaseUrlAtom = atomWithStorage<string>("ai-base-url", "https://api.openai.com/v1");
+export const aiModelAtom = atomWithStorage<string>("ai-model", "gpt-4o-mini");
+export const aiTokenAtom = atomWithStorage<string>("ai-token", "");
+
 // Recent Files
 
 export type RecentFile = {
@@ -473,6 +496,16 @@ export const currentDbTabAtom = tabValue(dbTabFamily);
 
 const analysisTabFamily = atomFamily((_tab: string) => atom("engines"));
 export const currentAnalysisTabAtom = tabValue(analysisTabFamily);
+
+// AI coach: the summary is kept per tab (survives navigation within a session),
+// the chat history is in-memory only, like the engine transcripts.
+const aiSummaryFamily = atomFamily((_tab: string) => atom<string | null>(null));
+export const currentAiSummaryAtom = tabValue(aiSummaryFamily);
+
+const aiChatHistoryFamily = atomFamily((_tab: string) =>
+    atom<{ role: "user" | "assistant"; content: string }[]>([]),
+);
+export const currentAiChatHistoryAtom = tabValue(aiChatHistoryFamily);
 
 const practiceTabFamily = atomFamily((_tab: string) => atom("train"));
 export const currentPracticeTabAtom = tabValue(practiceTabFamily);
