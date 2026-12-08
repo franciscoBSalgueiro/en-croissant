@@ -143,7 +143,7 @@ export function GameFilters({
     (query.sides && query.sides !== "WhiteBlack")
   );
   const ratingsActive = [query.range1, query.range2].some(
-    (range) => range && (range[0] !== 0 || range[1] !== 3000),
+    (range) => range && (range[0] !== 0 || range[1] !== 4000),
   );
   const hasFilters =
     playersActive ||
@@ -197,13 +197,14 @@ export function GameFilters({
         <RatingSlider
           step={10}
           min={0}
-          max={3000}
+          max={4000}
           marks={[
             { value: 1000, label: "1k" },
             { value: 2000, label: "2k" },
             { value: 3000, label: "3k" },
+            { value: 4000, label: "4k" },
           ]}
-          value={query.range1 ?? [0, 3000]}
+          value={query.range1 ?? [0, 4000]}
           thumbFromLabel={`${t("Databases.Game.Filters.PlayerOneElo")} — ${t("Common.From")}`}
           thumbToLabel={`${t("Databases.Game.Filters.PlayerOneElo")} — ${t("Common.To")}`}
           onChangeEnd={(value) => setQuery({ ...query, range1: value as [number, number] })}
@@ -213,13 +214,14 @@ export function GameFilters({
         <RatingSlider
           step={10}
           min={0}
-          max={3000}
+          max={4000}
           marks={[
             { value: 1000, label: "1k" },
             { value: 2000, label: "2k" },
             { value: 3000, label: "3k" },
+            { value: 4000, label: "4k" },
           ]}
-          value={query.range2 ?? [0, 3000]}
+          value={query.range2 ?? [0, 4000]}
           thumbFromLabel={`${t("Databases.Game.Filters.PlayerTwoElo")} — ${t("Common.From")}`}
           thumbToLabel={`${t("Databases.Game.Filters.PlayerTwoElo")} — ${t("Common.To")}`}
           onChangeEnd={(value) => setQuery({ ...query, range2: value as [number, number] })}
@@ -347,12 +349,12 @@ export function GameFilters({
               active={ratingsActive}
               summary={
                 ratingsActive
-                  ? [query.range1 ?? [0, 3000], query.range2 ?? [0, 3000]]
+                  ? [query.range1 ?? [0, 4000], query.range2 ?? [0, 4000]]
                       .map((range) => range.join("–"))
                       .join(" / ")
                   : undefined
               }
-              onClear={() => setQuery({ ...query, range1: [0, 3000], range2: [0, 3000] })}
+              onClear={() => setQuery({ ...query, range1: [0, 4000], range2: [0, 4000] })}
             >
               {ratings}
             </FilterDropdown>
@@ -452,8 +454,8 @@ export function GameFilters({
                   onClick={() =>
                     setQuery({
                       options: query.options,
-                      range1: [0, 3000],
-                      range2: [0, 3000],
+                      range1: [0, 4000],
+                      range2: [0, 4000],
                       sides: "WhiteBlack",
                     })
                   }

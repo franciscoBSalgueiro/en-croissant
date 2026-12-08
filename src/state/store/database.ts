@@ -45,9 +45,9 @@ const defaultGamesState: DatabaseViewStore["games"] = {
     selectedGame: undefined,
     query: {
         player1: undefined,
-        range1: [0, 3000],
+        range1: [0, 4000],
         player2: undefined,
-        range2: [0, 3000],
+        range2: [0, 4000],
         sides: "WhiteBlack",
         outcome: undefined,
         position: undefined,

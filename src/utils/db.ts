@@ -38,7 +38,7 @@ export type Speed =
     | "Unknown";
 
 function normalizeRange(range?: [number, number] | null): [number, number] | undefined {
-    if (!range || range[1] - range[0] === 3000) {
+    if (!range || range[1] - range[0] === 4000) {
         return undefined;
     }
     return range;

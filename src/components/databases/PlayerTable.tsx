@@ -101,14 +101,14 @@ function PlayerTable() {
                   })
                 }
                 min={0}
-                max={3000}
+                max={4000}
                 step={100}
               />
               <NumberInput
                 label={t("Databases.Player.MaxELO")}
                 value={query.range?.[1]}
                 min={0}
-                max={3000}
+                max={4000}
                 step={100}
                 onChange={(v) =>
                   setQuery({
