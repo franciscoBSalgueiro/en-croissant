@@ -66,10 +66,6 @@ pub enum Error {
     #[error("No puzzles")]
     NoPuzzles,
 
-    #[error("Players aren't the same. They have played against each other")]
-    #[allow(dead_code)]
-    NotDistinctPlayers,
-
     #[error("Game not found: {0}")]
     GameNotFound(String),
 
