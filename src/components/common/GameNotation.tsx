@@ -10,8 +10,8 @@ import {
   Table,
   Text,
   Tooltip,
+  useComputedColorScheme,
 } from "@mantine/core";
-import { useColorScheme } from "@mantine/hooks";
 import {
   IconArrowRight,
   IconArrowsSplit,
@@ -81,7 +81,7 @@ function GameNotation({ topBar, controls }: { topBar?: boolean; controls?: React
   const showVariations = useAtomValue(currentShowVariationsAtom);
   const showComments = useAtomValue(currentShowCommentsAtom);
   const [tableView, setTableView] = useAtom(tableViewAtom);
-  const colorScheme = useColorScheme();
+  const colorScheme = useComputedColorScheme("dark");
 
   const keyMap = useAtomValue(keyMapAtom);
   useHotkeys(keyMap.TOGGLE_BLUR.keys, () => setInvisible((v) => !v));
