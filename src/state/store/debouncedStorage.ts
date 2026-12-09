@@ -11,11 +11,16 @@ function flush() {
         return;
     }
 
-    for (const [name, value] of pendingWrites) {
-        sessionStorage.setItem(name, JSON.stringify(value));
-    }
-
+    const entries = Array.from(pendingWrites.entries());
     pendingWrites.clear();
+
+    for (const [name, value] of entries) {
+        try {
+            sessionStorage.setItem(name, JSON.stringify(value));
+        } catch (err) {
+            console.warn(`Failed to persist "${name}" to sessionStorage:`, err);
+        }
+    }
 }
 
 function scheduleFlush(delay: number) {
@@ -59,8 +64,13 @@ export function createDebouncedSessionStorage<S>(delay = DEBOUNCE_MS) {
                 return pending as StorageValue<S>;
             }
 
-            const stored = sessionStorage.getItem(name);
-            return stored ? (JSON.parse(stored) as StorageValue<S>) : null;
+            try {
+                const stored = sessionStorage.getItem(name);
+                return stored ? (JSON.parse(stored) as StorageValue<S>) : null;
+            } catch (err) {
+                console.warn(`Failed to read "${name}" from sessionStorage:`, err);
+                return null;
+            }
         },
         setItem: (name, value) => {
             pendingWrites.set(name, value as StorageValue<unknown>);
@@ -68,7 +78,11 @@ export function createDebouncedSessionStorage<S>(delay = DEBOUNCE_MS) {
         },
         removeItem: (name) => {
             pendingWrites.delete(name);
-            sessionStorage.removeItem(name);
+            try {
+                sessionStorage.removeItem(name);
+            } catch (err) {
+                console.warn(`Failed to remove "${name}" from sessionStorage:`, err);
+            }
         },
     } satisfies PersistStorage<S>;
 }
