@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "mutate": ["src/utils/tabs.ts"],
+  "testRunner": "vitest",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "vitest": { "configFile": "vite.config.ts" },
+  "ignorePatterns": ["src-tauri", "sound", ".agent", "tsconfig.json"],
+  "reporters": ["clear-text", "progress", "html", "json"],
+  "clearTextReporter": { "reportTests": false },
+  "thresholds": { "high": 95, "low": 90, "break": 95 },
+  "concurrency": 4
+}
