@@ -658,9 +658,7 @@ export default function Page() {
                   ? ["opus", "sonnet", "haiku", ...CLAUDE_MODEL_IDS]
                   : CLAUDE_MODEL_IDS
               }
-              placeholder={
-                aiProvider === "claude-code" ? "Default (blank)" : "claude-sonnet-5-5"
-              }
+              placeholder={aiProvider === "claude-code" ? "Default (blank)" : "claude-sonnet-5-5"}
             />
           ) : (
             <TextInput
