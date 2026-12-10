@@ -1,7 +1,8 @@
 # Analyze in En Croissant
 
 A shared Manifest V3 extension for desktop Chrome/Chromium and Firefox. Adds an
-**Analyze in En Croissant** link inside Chess.com and Lichess game controls.
+**Analyze in En Croissant** link inside Chess.com and Lichess game controls,
+including the Chess.com post-game **Game over** modal.
 En Croissant must be installed with its `encroissant:` protocol registered.
 
 ## Build and install
@@ -48,8 +49,10 @@ automatically open the desktop app or enable engine analysis during play.
 
 Each adapter uses several ordered control selectors and puts the link inside the
 first visible match. Lichess uses its metal button styling and theme variables;
-Chess.com uses its button classes with scoped secondary-button styling. The
-ordinary anchor supports keyboard focus, Enter, and external-protocol prompts.
+Chess.com uses its button classes with scoped secondary-button styling. Inside
+the post-game modal the link reuses the native secondary-button classes and
+copies the Rematch/New game row's insets and height. The ordinary anchor supports
+keyboard focus, Enter, and external-protocol prompts.
 The browser may ask permission to launch En Croissant. If no app launches, check
 the desktop installation/protocol registration; browsers do not reliably expose
 whether an external application is installed or launched successfully.

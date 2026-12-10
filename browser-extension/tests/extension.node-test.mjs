@@ -75,6 +75,23 @@ const lichessRound =
   '<main class="round__app"><div class="moves"></div><div class="rcontrols"></div></main>';
 const lichessAnalysis =
   '<main class="analyse"><div class="analyse__tools"><div class="result">½-½</div></div><div class="analyse__underboard"></div></main>';
+const chessGameOver = `<main id="board-layout-main">
+  <div class="game-over-modal-shell-container">
+    <div class="game-over-modal-shell-content">
+      <div class="game-over-modal-header-component">Game over</div>
+      <div class="game-over-stats-component">1-0</div>
+      <div class="game-over-modal-shell-buttons">
+        <a class="cc-button-component_b359d5b cc-button-primary_b359d5b cc-button-x-large_b359d5b" href="/game/live/189040724834">Game Review</a>
+        <div class="game-over-secondary-actions-row-component">
+          <button class="cc-button-component_b359d5b cc-button-secondary_b359d5b cc-button-large_b359d5b">Rematch</button>
+          <button class="cc-button-component_b359d5b cc-button-secondary_b359d5b cc-button-large_b359d5b">New game</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>`;
+const chessAnalysisNative =
+  '<main class="analysis-layout-main"><aside class="board-layout-sidebar"><div class="analysis-controls-component"><button class="cc-button-component_b359d5b cc-button-secondary_b359d5b cc-button-large_b359d5b">Analyze</button></div></aside></main>';
 
 function setup(t, url, html) {
   const instance = new JSDOM(html, { url, runScripts: "outside-only", pretendToBeVisual: true });
@@ -236,6 +253,79 @@ test("bfcache pagehide tears down and pageshow restores the controller", (t) => 
   assert.ok(getButton(window));
   window.dispatchEvent(new window.PageTransitionEvent("pageshow", { persisted: true }));
   assert.equal(window.document.querySelectorAll(".ec-analyze").length, 1);
+});
+
+test("Chess.com game-over modal appends the link inside the button column", (t) => {
+  const window = setup(t, "https://www.chess.com/play/online", chessGameOver);
+  window.eval(content);
+  const button = getButton(window);
+  const container = window.document.querySelector(".game-over-modal-shell-buttons");
+  assert.ok(button);
+  assert.equal(button.parentElement, container);
+  assert.equal(container.lastElementChild, button);
+  assert.ok(
+    button.previousElementSibling?.classList.contains("game-over-secondary-actions-row-component"),
+  );
+  assert.equal(
+    button.getAttribute("href"),
+    "encroissant://import?url=https%3A%2F%2Fwww.chess.com%2Fgame%2Flive%2F189040724834",
+  );
+});
+
+test("Chess.com game-over modal clones the native secondary classes", (t) => {
+  const window = setup(t, "https://www.chess.com/play/online", chessGameOver);
+  window.eval(content);
+  const button = getButton(window);
+  for (const name of [
+    "ec-analyze--native",
+    "cc-button-component_b359d5b",
+    "cc-button-secondary_b359d5b",
+    "cc-button-large_b359d5b",
+  ])
+    assert.ok(button.classList.contains(name), name);
+  assert.equal(button.classList.contains("cc-button-secondary"), false);
+});
+
+test("Chess.com game-over link matches the secondary row insets and height", (t) => {
+  const window = setup(t, "https://www.chess.com/play/online", chessGameOver);
+  const container = window.document.querySelector(".game-over-modal-shell-buttons");
+  const row = window.document.querySelector(".game-over-secondary-actions-row-component");
+  const box = (left, top, width, height) => () => ({
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    width,
+    height,
+    x: left,
+    y: top,
+    toJSON() {
+      return this;
+    },
+  });
+  container.getBoundingClientRect = box(0, 0, 480, 200);
+  row.getBoundingClientRect = box(24, 120, 432, 56);
+  window.eval(content);
+  const button = getButton(window);
+  assert.equal(button.style.getPropertyValue("--ec-inset-left"), "24px");
+  assert.equal(button.style.getPropertyValue("--ec-inset-right"), "24px");
+  assert.equal(button.style.getPropertyValue("--ec-height"), "56px");
+});
+
+test("Chess.com analysis panels keep the scoped classes instead of native ones", (t) => {
+  const window = setup(t, chess.replace("/game/", "/analysis/game/"), chessAnalysisNative);
+  window.eval(content);
+  const button = getButton(window);
+  assert.ok(button);
+  assert.equal(button.classList.contains("ec-analyze--native"), false);
+  assert.ok(button.classList.contains("cc-button-secondary"));
+  assert.equal(button.hasAttribute("style"), false);
+});
+
+test("content styles embed the app icon as a data URL", async () => {
+  const css = await readFile(new URL("../src/content.css", import.meta.url), "utf8");
+  assert.match(css, /a\.ec-analyze\[data-en-croissant="analyze"\]::before/);
+  assert.ok(css.includes("data:image/png;base64,"));
 });
 
 test("manifest limits site access and uses no privileged APIs or remote code", async () => {

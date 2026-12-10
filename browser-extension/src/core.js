@@ -71,8 +71,9 @@
     chess: {
       root: "#board-layout-main, .board-layout-main, .analysis-layout-main, #board-layout-sidebar, .board-layout-sidebar",
       complete:
-        ".game-over-modal-content, .game-over-modal, [data-cy='game-over-modal'], .game-over-component, .game-over-header-component, .game-controls-component .game-result, .game-controls-component .result-component",
+        ".game-over-modal-shell-container, .game-over-modal-shell-buttons, .game-over-modal-content, .game-over-modal, [data-cy='game-over-modal'], .game-over-component, .game-over-header-component, .game-controls-component .game-result, .game-controls-component .result-component",
       controls: [
+        ".game-over-modal-shell-buttons",
         ".game-over-modal-content",
         "[data-cy='game-over-modal']",
         ".game-over-modal",
@@ -114,6 +115,29 @@
     return Array.from(document.querySelectorAll(selector)).find(visible) || null;
   }
 
+  function allVisible(document, selector) {
+    return Array.from(document.querySelectorAll(selector)).filter(visible);
+  }
+
+  // The game-over modal ships its own button skin. Reuse those hashed classes
+  // so the link matches the adjacent Rematch/New game row, but never copy them
+  // onto the regular analysis panels.
+  function nativeControls(target) {
+    if (!target.classList.contains("game-over-modal-shell-buttons")) {
+      return { nativeClasses: [], nativeButton: null };
+    }
+    const nativeButton =
+      Array.from(
+        target.querySelectorAll('[class*="cc-button-secondary_"], .cc-button-secondary'),
+      ).find((element) => visible(element) && !element.matches("[data-en-croissant]")) || null;
+    const nativeClasses = nativeButton
+      ? Array.from(nativeButton.classList).filter((name) =>
+          /^cc-button-[a-z-]+(?:_[a-z0-9]+)?$/i.test(name),
+        )
+      : [];
+    return { nativeClasses, nativeButton };
+  }
+
   function getContext(document, href) {
     const page = parseUrl(href);
     if (!page) return null;
@@ -150,15 +174,20 @@
           ".analysis-layout-main, .analysis-controls-component, .review-buttons-component",
         );
       const historical = analysisRoute || historicalGame;
-      const completion = firstVisible(document, config.complete);
+      // Completion UI can be split across sibling subtrees on /play/online,
+      // so scan every visible completion root rather than only the first one.
+      const completions = allVisible(document, config.complete);
+      const completion = completions[0] || null;
       if (!historical && !completion) return null;
       // Chess.com's live SPA may keep /play/online in the address bar.
       // Only consult the current game UI, never archive cards or global links.
       if (!gameUrl && /^\/(?:play\/(?:online|daily)|live)\/?$/.test(page.pathname) && completion) {
         const candidates = new Set();
-        for (const anchor of completion.querySelectorAll("a[href]")) {
-          const candidate = canonicalGameUrl(anchor.getAttribute("href"), page.href);
-          if (candidate?.startsWith("https://www.chess.com/")) candidates.add(candidate);
+        for (const root of completions) {
+          for (const anchor of root.querySelectorAll("a[href]")) {
+            const candidate = canonicalGameUrl(anchor.getAttribute("href"), page.href);
+            if (candidate?.startsWith("https://www.chess.com/")) candidates.add(candidate);
+          }
         }
         if (candidates.size === 1) gameUrl = candidates.values().next().value;
       }
@@ -171,7 +200,8 @@
       target = firstVisible(document, selector);
       if (target) break;
     }
-    return target ? { site, gameUrl, target } : null;
+    if (!target) return null;
+    return { site, gameUrl, target, ...nativeControls(target) };
   }
 
   globalThis.EnCroissantExtension = Object.freeze({ canonicalGameUrl, deepLink, getContext });

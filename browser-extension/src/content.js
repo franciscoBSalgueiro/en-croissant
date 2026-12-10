@@ -15,6 +15,29 @@
     button = null;
   }
 
+  // The game-over modal sizes its secondary row with flex insets. Copy the row
+  // geometry so the injected link lines up with Rematch/New game.
+  function applyNativeGeometry(context) {
+    if (context.site !== "chess" || !context.nativeClasses?.length) {
+      if (button?.hasAttribute("style")) button.removeAttribute("style");
+      return;
+    }
+    const row = context.nativeButton?.closest(
+      '[class*="game-over-secondary-actions-row-component"]',
+    );
+    const parent = button.parentElement;
+    if (!row || !parent) return;
+    const parentBox = parent.getBoundingClientRect();
+    const rowBox = row.getBoundingClientRect();
+    if (!parentBox.width || !rowBox.width) return;
+    const parentStyle = parent.ownerDocument.defaultView.getComputedStyle(parent);
+    const left = parentBox.left + (parseFloat(parentStyle.paddingLeft) || 0);
+    const right = parentBox.right - (parseFloat(parentStyle.paddingRight) || 0);
+    button.style.setProperty("--ec-inset-left", `${Math.round(rowBox.left - left)}px`);
+    button.style.setProperty("--ec-inset-right", `${Math.round(right - rowBox.right)}px`);
+    button.style.setProperty("--ec-height", `${Math.round(rowBox.height)}px`);
+  }
+
   function reconcile() {
     timer = null;
     const context = getContext(document, location.href);
@@ -44,14 +67,18 @@
       button.addEventListener("click", activate);
       button.addEventListener("auxclick", activate);
     }
+    const nativeClasses = context.nativeClasses ?? [];
     const className =
       context.site === "lichess"
         ? "ec-analyze ec-analyze--lichess button button-metal"
-        : "ec-analyze ec-analyze--chess cc-button-component cc-button-secondary";
+        : nativeClasses.length
+          ? ["ec-analyze", "ec-analyze--chess", "ec-analyze--native", ...nativeClasses].join(" ")
+          : "ec-analyze ec-analyze--chess cc-button-component cc-button-secondary";
     if (button.className !== className) button.className = className;
     const href = deepLink(context.gameUrl);
     if (button.getAttribute("href") !== href) button.setAttribute("href", href);
     if (button.parentElement !== context.target) context.target.append(button);
+    applyNativeGeometry(context);
   }
 
   function schedule() {

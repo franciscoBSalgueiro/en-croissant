@@ -5,7 +5,7 @@ a.ec-analyze[data-en-croissant="analyze"] {
   align-items: center;
   justify-content: center;
   flex: 1 1 100%;
-  gap: 0.45em;
+  gap: 0.5em;
   width: 100%;
   min-height: 40px;
   margin: 8px 0;
@@ -21,15 +21,47 @@ a.ec-analyze[data-en-croissant="analyze"] {
   cursor: pointer;
 }
 
-a.ec-analyze--chess[data-en-croissant="analyze"] {
+/* The app icon is embedded to stay inside the extension's CSP and avoid
+   web_accessible_resources or extra host permissions. */
+a.ec-analyze[data-en-croissant="analyze"]::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: url("data:image/png;base64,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")
+    center / contain no-repeat;
+}
+
+/* Native game-over modal: mirror the secondary action row's box exactly. */
+a.ec-analyze--native[data-en-croissant="analyze"] {
+  flex: 1 1 auto;
+  width: calc(100% - var(--ec-inset-left, 0px) - var(--ec-inset-right, 0px));
+  margin-left: var(--ec-inset-left, 0px);
+  margin-right: var(--ec-inset-right, 0px);
+  height: var(--ec-height, auto);
+}
+
+/* The host container already spaces children with flex gap. */
+.game-over-modal-shell-buttons > a.ec-analyze:not(.ec-analyze--native) {
+  margin: 0;
+}
+
+/* Scoped Chess.com fallback for the panels that do not expose native classes. */
+a.ec-analyze--chess[data-en-croissant="analyze"]:not(.ec-analyze--native) {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 700;
   color: #fff;
-  background: #454341;
-  border: 1px solid #77736f;
+  background: #3f3e3c;
+  border: 1px solid #5b5855;
   box-shadow: 0 2px 0 #262522;
 }
 
-a.ec-analyze--chess[data-en-croissant="analyze"]:hover {
-  background: #575450;
+a.ec-analyze--chess[data-en-croissant="analyze"]:not(.ec-analyze--native):hover {
+  background: #4a4845;
 }
 
 a.ec-analyze--lichess[data-en-croissant="analyze"] {
