@@ -41,7 +41,7 @@ are fixed for reproducible builds. Update the version in both `package.json` and
 | Chess.com `/live/game/ID`, `/play/online/game/ID`, `/play/daily/game/ID` | After visible game completion                                                                 |
 | Chess.com `/play/online`, `/play/daily`, `/live`                         | After completion, using `gameId` in the URL or an unambiguous game link in the end-of-game UI |
 | Chess.com `/analysis?gameId=ID`                                          | Historical game controls; `gameType=daily` preserves daily games                              |
-| Lichess `/GAMEID`, `/GAMEID/white`, `/GAMEID/black`, player links        | After a rendered terminal result, including historical analysis pages                         |
+| Lichess `/game/ID`, `/game/ID/white`, `/game/ID/black`, legacy `/ID`, player links | After a rendered terminal result, including historical analysis pages                |
 
 Lichess studies, puzzles, broadcasts, arbitrary FEN analysis, Chess.com events,
 and games without a discoverable supported ID are intentionally excluded.
@@ -117,9 +117,10 @@ Before publishing each release, smoke-test both signed/loaded browser builds:
    play and that closing one surface never leaves a duplicate.
 2. Open Chess.com live and daily historical analysis; use next/previous game
    navigation, then Back/Forward. Confirm exactly one button targets that game.
-3. Finish a Lichess game, open its historical computer-analysis page, flip the
-   board, and open a 12-character player link. Confirm only the public 8-character
-   ID reaches En Croissant. Check an ongoing game and ongoing analysis as well.
+3. Finish a Lichess game, open its historical computer-analysis page
+   (`/game/ID/color/analysis`), flip the board, and open a 12-character player
+   link. Confirm only the public 8-character ID reaches En Croissant. Check an
+   ongoing game and ongoing analysis as well.
 4. Exercise lazy-loaded/replaced controls, narrow layouts, light/dark themes,
    keyboard focus/Enter, background tabs and bfcache restoration.
 5. With En Croissant closed and already running, activate the button and accept
