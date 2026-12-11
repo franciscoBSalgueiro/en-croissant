@@ -23,7 +23,7 @@ jobs:
             args: ""
             aix_target: "linux_amd64"
           - platform: "windows-latest"
-            args: "--bundles nsis"
+            args: "--bundles nsis --config src-tauri/target/windows-runtime.json"
             aix_target: "windows_amd64"
     runs-on: ${{ matrix.platform }}
     steps:
@@ -67,6 +67,10 @@ jobs:
 
       - name: Install app dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Include the Visual C++ runtime beside the Windows executable
+        if: runner.os == 'Windows'
+        run: ./scripts/prepare-windows-runtime.ps1
 
       - name: Build the app
         uses: tauri-apps/tauri-action@v0
