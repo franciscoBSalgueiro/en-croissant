@@ -2,7 +2,8 @@
 
 A shared Manifest V3 extension for desktop Chrome/Chromium and Firefox. Adds an
 **Analyze in En Croissant** link inside Chess.com and Lichess game controls,
-including the Chess.com post-game **Game over** modal.
+including the Chess.com post-game **Game over** modal and the sidebar controls
+that replace it once the modal is dismissed.
 En Croissant must be installed with its `encroissant:` protocol registered.
 
 ## Build and install
@@ -21,8 +22,8 @@ npm run build
 - **Firefox (development):** open `about:debugging#/runtime/this-firefox`, choose
   **Load Temporary Add-on**, and select `dist/firefox/manifest.json`. Temporary
   installations are removed when Firefox exits.
-- **Distribution:** upload `dist/en-croissant-chrome-1.0.0.zip` to the Chrome Web
-  Store and `dist/en-croissant-firefox-1.0.0.zip` to Mozilla Add-ons for review and
+- **Distribution:** upload `dist/en-croissant-chrome-1.0.1.zip` to the Chrome Web
+  Store and `dist/en-croissant-firefox-1.0.1.zip` to Mozilla Add-ons for review and
   signing. Firefox requires signing for permanent installation. The source
   `manifest.json` contains the stable Firefox ID; do not change it after release.
   Both packages use identical JavaScript/CSS. Chrome omits Firefox metadata.
@@ -48,11 +49,14 @@ Ongoing Lichess analysis pages do not enable the button. The extension does not
 automatically open the desktop app or enable engine analysis during play.
 
 Each adapter uses several ordered control selectors and puts the link inside the
-first visible match. Lichess uses its metal button styling and theme variables;
-Chess.com uses its button classes with scoped secondary-button styling. Inside
-the post-game modal the link reuses the native secondary-button classes and
-copies the Rematch/New game row's insets and height. The ordinary anchor supports
-keyboard focus, Enter, and external-protocol prompts.
+first visible match. Chess.com collects the visible post-game button columns
+separately, so the centered Game over modal and the sidebar footer can each show
+their own link when both are present. The link reuses the native secondary-button
+classes (including the `cc-bg-*` skin) and, inside the modal, copies the
+Rematch/New game row's insets and height. In the sidebar it is appended below the
+New game/Rematch stack instead. Lichess uses its metal button styling and theme
+variables. The ordinary anchor supports keyboard focus, Enter, and
+external-protocol prompts.
 The browser may ask permission to launch En Croissant. If no app launches, check
 the desktop installation/protocol registration; browsers do not reliably expose
 whether an external application is installed or launched successfully.
@@ -107,8 +111,10 @@ of this repository. Unknown markup fails closed instead of guessing a game.
 
 Before publishing each release, smoke-test both signed/loaded browser builds:
 
-1. Finish a Chess.com live game, including a draw; test after dismissing the
-   result modal, and test a rematch. Confirm no stale link remains during play.
+1. Finish a Chess.com live game, including a draw; confirm the link appears in
+   the Game over modal and in the sidebar footer both while the modal is open and
+   after dismissing it, then test a rematch. Confirm no stale link remains during
+   play and that closing one surface never leaves a duplicate.
 2. Open Chess.com live and daily historical analysis; use next/previous game
    navigation, then Back/Forward. Confirm exactly one button targets that game.
 3. Finish a Lichess game, open its historical computer-analysis page, flip the

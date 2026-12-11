@@ -4,29 +4,32 @@
   if (globalThis[key]) return;
   const { getContext, deepLink } = globalThis.EnCroissantExtension;
   const label = "Analyze in En Croissant";
-  let button = null;
+  const buttons = new Map();
   let timer = null;
   let interval = null;
   let observer = null;
   let running = false;
 
-  function removeButton() {
-    button?.remove();
-    button = null;
+  function removeAll() {
+    for (const button of buttons.values()) button.remove();
+    buttons.clear();
   }
 
   // The game-over modal sizes its secondary row with flex insets. Copy the row
-  // geometry so the injected link lines up with Rematch/New game.
-  function applyNativeGeometry(context) {
-    if (context.site !== "chess" || !context.nativeClasses?.length) {
-      if (button?.hasAttribute("style")) button.removeAttribute("style");
-      return;
+  // geometry so the injected link lines up with Rematch/New game. The sidebar
+  // stacks its buttons natively, so it only needs a clean inline style.
+  function applyNativeGeometry(button, spec, site) {
+    const clear = () => {
+      if (button.hasAttribute("style")) button.removeAttribute("style");
+    };
+    if (site !== "chess" || spec.kind !== "modal" || !spec.nativeClasses?.length) {
+      return clear();
     }
-    const row = context.nativeButton?.closest(
+    const row = spec.nativeButton?.closest(
       '[class*="game-over-secondary-actions-row-component"]',
     );
     const parent = button.parentElement;
-    if (!row || !parent) return;
+    if (!row || !parent) return clear();
     const parentBox = parent.getBoundingClientRect();
     const rowBox = row.getBoundingClientRect();
     if (!parentBox.width || !rowBox.width) return;
@@ -38,47 +41,70 @@
     button.style.setProperty("--ec-height", `${Math.round(rowBox.height)}px`);
   }
 
+  function createButton() {
+    const button = document.createElement("a");
+    button.dataset.enCroissant = "analyze";
+    button.textContent = label;
+    button.title = "Open this game in the En Croissant desktop app (installation required)";
+    button.setAttribute("aria-label", label);
+    // A real link preserves keyboard access and the browser's user gesture
+    // for external-protocol prompts. Revalidate synchronously on activation
+    // so a SPA cannot launch the previous game's stale URL.
+    const activate = (event) => {
+      const current = getContext(document, location.href);
+      if (!current || !event.isTrusted) {
+        event.preventDefault();
+        if (!current) reconcile();
+        return;
+      }
+      button.href = deepLink(current.gameUrl);
+      event.stopPropagation();
+    };
+    button.addEventListener("click", activate);
+    button.addEventListener("auxclick", activate);
+    return button;
+  }
+
   function reconcile() {
     timer = null;
     const context = getContext(document, location.href);
     if (!context) {
-      removeButton();
+      removeAll();
       return;
     }
-    if (!button) {
-      button = document.createElement("a");
-      button.dataset.enCroissant = "analyze";
-      button.textContent = label;
-      button.title = "Open this game in the En Croissant desktop app (installation required)";
-      button.setAttribute("aria-label", label);
-      // A real link preserves keyboard access and the browser's user gesture
-      // for external-protocol prompts. Revalidate synchronously on activation
-      // so a SPA cannot launch the previous game's stale URL.
-      const activate = (event) => {
-        const current = getContext(document, location.href);
-        if (!current || !event.isTrusted) {
-          event.preventDefault();
-          if (!current) reconcile();
-          return;
-        }
-        button.href = deepLink(current.gameUrl);
-        event.stopPropagation();
-      };
-      button.addEventListener("click", activate);
-      button.addEventListener("auxclick", activate);
+    const active = new Set();
+    for (const spec of context.targets) {
+      active.add(spec.kind);
+      let button = buttons.get(spec.kind);
+      if (!button) {
+        button = createButton();
+        buttons.set(spec.kind, button);
+      }
+      const nativeClasses = spec.nativeClasses ?? [];
+      const className =
+        context.site === "lichess"
+          ? "ec-analyze ec-analyze--lichess button button-metal"
+          : nativeClasses.length
+            ? ["ec-analyze", "ec-analyze--chess", "ec-analyze--native", ...nativeClasses].join(" ")
+            : "ec-analyze ec-analyze--chess cc-button-component cc-button-secondary";
+      if (button.className !== className) button.className = className;
+      const href = deepLink(context.gameUrl);
+      if (button.getAttribute("href") !== href) button.setAttribute("href", href);
+      if (button.parentElement !== spec.target) spec.target.append(button);
+      applyNativeGeometry(button, spec, context.site);
     }
-    const nativeClasses = context.nativeClasses ?? [];
-    const className =
-      context.site === "lichess"
-        ? "ec-analyze ec-analyze--lichess button button-metal"
-        : nativeClasses.length
-          ? ["ec-analyze", "ec-analyze--chess", "ec-analyze--native", ...nativeClasses].join(" ")
-          : "ec-analyze ec-analyze--chess cc-button-component cc-button-secondary";
-    if (button.className !== className) button.className = className;
-    const href = deepLink(context.gameUrl);
-    if (button.getAttribute("href") !== href) button.setAttribute("href", href);
-    if (button.parentElement !== context.target) context.target.append(button);
-    applyNativeGeometry(context);
+    for (const [kind, button] of buttons) {
+      if (active.has(kind)) continue;
+      button.remove();
+      buttons.delete(kind);
+    }
+  }
+
+  function insideInjected(node) {
+    for (const button of buttons.values()) {
+      if (button.contains(node)) return true;
+    }
+    return false;
   }
 
   function schedule() {
@@ -89,7 +115,7 @@
     if (running) return;
     running = true;
     observer = new MutationObserver((records) => {
-      if (records.some((record) => !button?.contains(record.target))) schedule();
+      if (records.some((record) => !insideInjected(record.target))) schedule();
     });
     observer.observe(document.documentElement, {
       childList: true,
@@ -112,7 +138,7 @@
     clearInterval(interval);
     clearTimeout(timer);
     timer = null;
-    removeButton();
+    removeAll();
   }
 
   addEventListener("popstate", schedule);

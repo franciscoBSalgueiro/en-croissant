@@ -81,15 +81,27 @@ const chessGameOver = `<main id="board-layout-main">
       <div class="game-over-modal-header-component">Game over</div>
       <div class="game-over-stats-component">1-0</div>
       <div class="game-over-modal-shell-buttons">
-        <a class="cc-button-component_b359d5b cc-button-primary_b359d5b cc-button-x-large_b359d5b" href="/game/live/189040724834">Game Review</a>
+        <a class="cc-button-component cc-button-primary cc-bg-primary cc-button-x-large" href="/analysis/game/live/189040724834">Game Review</a>
         <div class="game-over-secondary-actions-row-component">
-          <button class="cc-button-component_b359d5b cc-button-secondary_b359d5b cc-button-large_b359d5b">Rematch</button>
-          <button class="cc-button-component_b359d5b cc-button-secondary_b359d5b cc-button-large_b359d5b">New game</button>
+          <button class="cc-button-component cc-button-secondary cc-bg-secondary cc-button-large">Rematch</button>
+          <button class="cc-button-component cc-button-secondary cc-bg-secondary cc-button-large">New game</button>
         </div>
       </div>
     </div>
   </div>
 </main>`;
+const chessSidebar = `<aside class="board-layout-sidebar">
+  <div class="live-game-tab">
+    <div class="game-review-emphasis-component">
+      <div class="game-review-emphasis-content">
+        <a class="cc-button-component cc-button-primary cc-bg-primary cc-button-x-large" href="/analysis/game/live/189040724834?tab=review">Game Review</a>
+        <button class="cc-button-component cc-button-secondary cc-bg-secondary cc-button-large">New game</button>
+        <button class="cc-button-component cc-button-secondary cc-bg-secondary cc-button-large">Rematch</button>
+      </div>
+    </div>
+  </div>
+</aside>`;
+const chessGameOverSidebar = `<main id="board-layout-main"></main>${chessSidebar}`;
 const chessAnalysisNative =
   '<main class="analysis-layout-main"><aside class="board-layout-sidebar"><div class="analysis-controls-component"><button class="cc-button-component_b359d5b cc-button-secondary_b359d5b cc-button-large_b359d5b">Analyze</button></div></aside></main>';
 
@@ -278,12 +290,47 @@ test("Chess.com game-over modal clones the native secondary classes", (t) => {
   const button = getButton(window);
   for (const name of [
     "ec-analyze--native",
-    "cc-button-component_b359d5b",
-    "cc-button-secondary_b359d5b",
-    "cc-button-large_b359d5b",
+    "cc-button-component",
+    "cc-button-secondary",
+    "cc-bg-secondary",
+    "cc-button-large",
   ])
     assert.ok(button.classList.contains(name), name);
-  assert.equal(button.classList.contains("cc-button-secondary"), false);
+  assert.equal(button.classList.contains("cc-button-primary"), false);
+  assert.equal(button.classList.contains("cc-bg-primary"), false);
+});
+
+test("Chess.com sidebar gets its own link below the new game buttons", (t) => {
+  const window = setup(t, "https://www.chess.com/play/online", chessGameOverSidebar);
+  window.eval(content);
+  const button = getButton(window);
+  const container = window.document.querySelector(".game-review-emphasis-content");
+  assert.ok(button);
+  assert.equal(button.parentElement, container);
+  assert.equal(container.lastElementChild, button);
+  assert.ok(button.classList.contains("cc-button-secondary"));
+  assert.ok(button.classList.contains("cc-bg-secondary"));
+  assert.equal(button.hasAttribute("style"), false);
+  assert.equal(
+    button.getAttribute("href"),
+    "encroissant://import?url=https%3A%2F%2Fwww.chess.com%2Fgame%2Flive%2F189040724834",
+  );
+});
+
+test("Chess.com modal and sidebar both keep one link while visible", (t) => {
+  const window = setup(
+    t,
+    "https://www.chess.com/play/online",
+    chessGameOver.replace("</main>", `</main>${chessSidebar}`),
+  );
+  window.eval(content);
+  const modal = window.document.querySelector(".game-over-modal-shell-buttons");
+  const sidebar = window.document.querySelector(".game-review-emphasis-content");
+  assert.equal(modal.querySelectorAll('[data-en-croissant="analyze"]').length, 1);
+  assert.equal(sidebar.querySelectorAll('[data-en-croissant="analyze"]').length, 1);
+  assert.equal(window.document.querySelectorAll(".ec-analyze").length, 2);
+  window.eval(content);
+  assert.equal(window.document.querySelectorAll(".ec-analyze").length, 2);
 });
 
 test("Chess.com game-over link matches the secondary row insets and height", (t) => {

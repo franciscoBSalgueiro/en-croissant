@@ -47,6 +47,12 @@ a.ec-analyze--native[data-en-croissant="analyze"] {
   margin: 0;
 }
 
+/* The sidebar stacks its native buttons in a column; match their box. */
+.game-review-emphasis-content > a.ec-analyze[data-en-croissant="analyze"] {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
 /* Scoped Chess.com fallback for the panels that do not expose native classes. */
 a.ec-analyze--chess[data-en-croissant="analyze"]:not(.ec-analyze--native) {
   min-height: 44px;

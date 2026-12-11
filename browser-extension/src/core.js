@@ -71,9 +71,10 @@
     chess: {
       root: "#board-layout-main, .board-layout-main, .analysis-layout-main, #board-layout-sidebar, .board-layout-sidebar",
       complete:
-        ".game-over-modal-shell-container, .game-over-modal-shell-buttons, .game-over-modal-content, .game-over-modal, [data-cy='game-over-modal'], .game-over-component, .game-over-header-component, .game-controls-component .game-result, .game-controls-component .result-component",
+        ".game-over-modal-shell-container, .game-over-modal-shell-buttons, .game-over-modal-content, .game-over-modal, [data-cy='game-over-modal'], .game-over-component, .game-over-header-component, .game-review-emphasis-component, .game-review-emphasis-content, .game-controls-component .game-result, .game-controls-component .result-component",
       controls: [
         ".game-over-modal-shell-buttons",
+        ".game-review-emphasis-content",
         ".game-over-modal-content",
         "[data-cy='game-over-modal']",
         ".game-over-modal",
@@ -119,23 +120,48 @@
     return Array.from(document.querySelectorAll(selector)).filter(visible);
   }
 
-  // The game-over modal ships its own button skin. Reuse those hashed classes
-  // so the link matches the adjacent Rematch/New game row, but never copy them
-  // onto the regular analysis panels.
-  function nativeControls(target) {
-    if (!target.classList.contains("game-over-modal-shell-buttons")) {
+  // Chess.com's post-game controls ship their own button skin. Reuse those
+  // classes so the link matches the adjacent Rematch/New game buttons, but never
+  // copy them onto the regular analysis panels.
+  const NATIVE_CLASS = /^(?:cc-button|cc-bg)-[a-z-]+(?:_[a-z0-9]+)?$/i;
+
+  function nativeControls(target, kind) {
+    if (!kind || kind === "generic") {
       return { nativeClasses: [], nativeButton: null };
     }
+    const isInjected = (element) => element.matches("[data-en-croissant]");
+    const pick = (selector) =>
+      Array.from(target.querySelectorAll(selector)).find(
+        (element) => visible(element) && !isInjected(element),
+      ) || null;
     const nativeButton =
-      Array.from(
-        target.querySelectorAll('[class*="cc-button-secondary_"], .cc-button-secondary'),
-      ).find((element) => visible(element) && !element.matches("[data-en-croissant]")) || null;
+      pick('[class*="cc-button-secondary_"], .cc-button-secondary') ||
+      pick('[class*="cc-button-primary_"], .cc-button-primary');
     const nativeClasses = nativeButton
-      ? Array.from(nativeButton.classList).filter((name) =>
-          /^cc-button-[a-z-]+(?:_[a-z0-9]+)?$/i.test(name),
-        )
+      ? Array.from(nativeButton.classList).filter((name) => NATIVE_CLASS.test(name))
       : [];
     return { nativeClasses, nativeButton };
+  }
+
+  // The post-game UI can be split across the board modal and the sidebar, and
+  // both may be visible at once. Collect every visible button column so each
+  // gets its own link, then fall back to the legacy single-control lookup.
+  function collectTargets(document, site, config) {
+    const targets = [];
+    if (site === "chess") {
+      const modal = firstVisible(document, ".game-over-modal-shell-buttons");
+      if (modal) targets.push({ target: modal, kind: "modal" });
+      const sidebar = firstVisible(document, ".game-review-emphasis-content");
+      if (sidebar && !sidebar.closest(".game-over-modal-shell-buttons")) {
+        targets.push({ target: sidebar, kind: "sidebar" });
+      }
+      if (targets.length) return targets;
+    }
+    for (const selector of config.controls) {
+      const target = firstVisible(document, selector);
+      if (target) return [{ target, kind: "generic" }];
+    }
+    return [];
   }
 
   function getContext(document, href) {
@@ -195,13 +221,13 @@
       if (!gameUrl) return null;
     }
 
-    let target = null;
-    for (const selector of config.controls) {
-      target = firstVisible(document, selector);
-      if (target) break;
-    }
-    if (!target) return null;
-    return { site, gameUrl, target, ...nativeControls(target) };
+    const targets = collectTargets(document, site, config).map(({ target, kind }) => ({
+      target,
+      kind,
+      ...nativeControls(target, kind),
+    }));
+    if (!targets.length) return null;
+    return { site, gameUrl, target: targets[0].target, targets };
   }
 
   globalThis.EnCroissantExtension = Object.freeze({ canonicalGameUrl, deepLink, getContext });
