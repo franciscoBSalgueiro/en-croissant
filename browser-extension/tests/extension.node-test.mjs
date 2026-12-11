@@ -397,6 +397,7 @@ test("Chess.com sidebar balances the gaps around the link", async (t) => {
   const container = window.document.querySelector(".game-review-emphasis-content");
   const primary = window.document.querySelector(".game-review-emphasis-content .cc-button-primary");
   const next = window.document.querySelector(".game-review-emphasis-content .new-game-buttons");
+  const nextButton = next.querySelector("button");
   const button = getButton(window);
   const box = (left, top, width, height) => () => ({
     left,
@@ -413,11 +414,12 @@ test("Chess.com sidebar balances the gaps around the link", async (t) => {
   });
   container.getBoundingClientRect = box(0, 0, 480, 400);
   primary.getBoundingClientRect = box(8, 120, 464, 56); // bottom 176
-  next.getBoundingClientRect = box(8, 244, 464, 40); // top 244
-  button.getBoundingClientRect = box(8, 188, 464, 36); // 12 above, 20 below
+  next.getBoundingClientRect = box(8, 244, 464, 48); // padded wrapper top 244
+  nextButton.getBoundingClientRect = box(8, 252, 464, 36); // visible control top 252
+  button.getBoundingClientRect = box(8, 188, 464, 36); // 12 above, 28 below
   window.dispatchEvent(new window.Event("visibilitychange"));
   await settle();
-  assert.equal(button.style.marginTop, "8px");
+  assert.equal(button.style.marginTop, "16px");
 });
 
 test("Chess.com modal and sidebar both keep one link while visible", (t) => {

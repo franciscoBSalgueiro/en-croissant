@@ -39,19 +39,37 @@
       button.style.setProperty("--ec-inset-left", `${Math.round(box.left - left)}px`);
       button.style.setProperty("--ec-inset-right", `${Math.round(right - box.right)}px`);
       if (button.style.getPropertyValue("--ec-height")) button.style.removeProperty("--ec-height");
-      // Balance the gap above and below so the link does not sit closer to one
-      // neighbour. Margins add to the host flex gap asymmetrically, so nudge the
-      // top margin by the measured difference.
-      const next = button.nextElementSibling;
+      // Balance the visible gaps above and below so the link sits centered
+      // between its neighbours. Measure the real controls, not their wrappers:
+      // New game/Rematch are inside a row that may carry its own padding.
+      const edge = (element, side) => {
+        if (!element) return null;
+        const nodes = element.matches("a, button")
+          ? [element]
+          : Array.from(element.querySelectorAll("a, button")).filter((node) => {
+              const rect = node.getBoundingClientRect();
+              return rect.height > 0 && rect.width > 0;
+            });
+        if (!nodes.length) {
+          const rect = element.getBoundingClientRect();
+          return rect.height ? rect[side] : null;
+        }
+        const boxes = nodes.map((node) => node.getBoundingClientRect());
+        return side === "bottom"
+          ? Math.max(...boxes.map((rect) => rect.bottom))
+          : Math.min(...boxes.map((rect) => rect.top));
+      };
+      const prevTop = edge(button.previousElementSibling, "bottom");
+      const nextTop = edge(button.nextElementSibling, "top");
       const buttonBox = button.getBoundingClientRect();
-      if (next && buttonBox.height) {
-        const nextBox = next.getBoundingClientRect();
-        const above = Math.round(buttonBox.top - box.bottom);
-        const below = Math.round(nextBox.top - buttonBox.bottom);
-        const delta = below - above;
+      if (prevTop !== null && nextTop !== null && buttonBox.height) {
+        const above = buttonBox.top - prevTop;
+        const below = nextTop - buttonBox.bottom;
+        const delta = Math.round(below - above);
         if (Math.abs(delta) >= 2) {
-          const current = parseFloat(getComputedStyle(button).marginTop) || 0;
-          button.style.marginTop = `${Math.max(0, Math.round(current + delta))}px`;
+          const view = button.ownerDocument.defaultView;
+          const current = parseFloat(view.getComputedStyle(button).marginTop) || 0;
+          button.style.marginTop = `${Math.round(current + delta)}px`;
         }
       } else {
         button.style.removeProperty("margin-top");
