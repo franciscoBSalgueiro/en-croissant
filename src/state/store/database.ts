@@ -2,7 +2,7 @@ import { type Draft, produce } from "immer";
 import { createStore, useStore } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { GameQuery, PlayerQuery, TournamentQuery } from "@/bindings";
-import type { SuccessDatabaseInfo } from "@/utils/db";
+import { MAX_ELO, type SuccessDatabaseInfo } from "@/utils/db";
 
 export interface DatabaseViewStore {
     database?: SuccessDatabaseInfo;
@@ -45,9 +45,9 @@ const defaultGamesState: DatabaseViewStore["games"] = {
     selectedGame: undefined,
     query: {
         player1: undefined,
-        range1: [0, 4000],
+        range1: [0, MAX_ELO],
         player2: undefined,
-        range2: [0, 4000],
+        range2: [0, MAX_ELO],
         sides: "WhiteBlack",
         outcome: undefined,
         position: undefined,

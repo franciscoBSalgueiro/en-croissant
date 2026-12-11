@@ -19,20 +19,28 @@ import dayjs from "dayjs";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { GameQuery, Outcome, Sides } from "@/bindings";
+import { MAX_ELO } from "@/utils/db";
 import { EventSearchInput } from "./EventSearchInput";
 import { PlayerSearchInput } from "./PlayerSearchInput";
 import { ScoutfishQueryModal } from "./ScoutfishQueryModal";
 import { SideInput } from "./SideInput";
 import classes from "./GameFilters.module.css";
 
-function RatingSlider({ value = [0, 3000], ...props }: RangeSliderProps) {
+const ratingMarks = Array.from({ length: MAX_ELO / 1000 }, (_, i) => ({
+  value: (i + 1) * 1000,
+  label: `${i + 1}k`,
+}));
+
+function RatingSlider({ value = [0, MAX_ELO], ...props }: RangeSliderProps) {
   const [draft, setDraft] = useState(value);
   const [committed, setCommitted] = useState(value);
   if (value[0] !== committed[0] || value[1] !== committed[1]) {
     setCommitted(value);
     setDraft(value);
   }
-  return <RangeSlider {...props} value={draft} onChange={setDraft} />;
+  return (
+    <RangeSlider {...props} max={MAX_ELO} marks={ratingMarks} value={draft} onChange={setDraft} />
+  );
 }
 
 function FilterDropdown({
@@ -143,7 +151,7 @@ export function GameFilters({
     (query.sides && query.sides !== "WhiteBlack")
   );
   const ratingsActive = [query.range1, query.range2].some(
-    (range) => range && (range[0] !== 0 || range[1] !== 4000),
+    (range) => range && (range[0] !== 0 || range[1] !== MAX_ELO),
   );
   const hasFilters =
     playersActive ||
@@ -197,14 +205,7 @@ export function GameFilters({
         <RatingSlider
           step={10}
           min={0}
-          max={4000}
-          marks={[
-            { value: 1000, label: "1k" },
-            { value: 2000, label: "2k" },
-            { value: 3000, label: "3k" },
-            { value: 4000, label: "4k" },
-          ]}
-          value={query.range1 ?? [0, 4000]}
+          value={query.range1 ?? [0, MAX_ELO]}
           thumbFromLabel={`${t("Databases.Game.Filters.PlayerOneElo")} — ${t("Common.From")}`}
           thumbToLabel={`${t("Databases.Game.Filters.PlayerOneElo")} — ${t("Common.To")}`}
           onChangeEnd={(value) => setQuery({ ...query, range1: value as [number, number] })}
@@ -214,14 +215,7 @@ export function GameFilters({
         <RatingSlider
           step={10}
           min={0}
-          max={4000}
-          marks={[
-            { value: 1000, label: "1k" },
-            { value: 2000, label: "2k" },
-            { value: 3000, label: "3k" },
-            { value: 4000, label: "4k" },
-          ]}
-          value={query.range2 ?? [0, 4000]}
+          value={query.range2 ?? [0, MAX_ELO]}
           thumbFromLabel={`${t("Databases.Game.Filters.PlayerTwoElo")} — ${t("Common.From")}`}
           thumbToLabel={`${t("Databases.Game.Filters.PlayerTwoElo")} — ${t("Common.To")}`}
           onChangeEnd={(value) => setQuery({ ...query, range2: value as [number, number] })}
@@ -349,12 +343,12 @@ export function GameFilters({
               active={ratingsActive}
               summary={
                 ratingsActive
-                  ? [query.range1 ?? [0, 4000], query.range2 ?? [0, 4000]]
+                  ? [query.range1 ?? [0, MAX_ELO], query.range2 ?? [0, MAX_ELO]]
                       .map((range) => range.join("–"))
                       .join(" / ")
                   : undefined
               }
-              onClear={() => setQuery({ ...query, range1: [0, 4000], range2: [0, 4000] })}
+              onClear={() => setQuery({ ...query, range1: [0, MAX_ELO], range2: [0, MAX_ELO] })}
             >
               {ratings}
             </FilterDropdown>
@@ -454,8 +448,8 @@ export function GameFilters({
                   onClick={() =>
                     setQuery({
                       options: query.options,
-                      range1: [0, 4000],
-                      range2: [0, 4000],
+                      range1: [0, MAX_ELO],
+                      range2: [0, MAX_ELO],
                       sides: "WhiteBlack",
                     })
                   }
