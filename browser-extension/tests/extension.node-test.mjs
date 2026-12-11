@@ -104,6 +104,22 @@ const chessSidebar = `<aside class="board-layout-sidebar">
   </div>
 </aside>`;
 const chessGameOverSidebar = `<main id="board-layout-main"></main>${chessSidebar}`;
+const chessSidebarWrapped = `<main id="board-layout-main"></main>
+<aside class="board-layout-sidebar">
+  <div class="live-game-tab">
+    <div class="game-review-emphasis-component">
+      <div class="game-review-emphasis-content">
+        <div class="game-review-button-wrapper">
+          <a class="cc-button-component cc-button-primary cc-bg-primary cc-button-x-large" href="/analysis/game/live/189040724834?tab=review">Game Review</a>
+        </div>
+        <div class="new-game-buttons">
+          <button class="cc-button-component cc-button-secondary cc-bg-secondary cc-button-large">New game</button>
+          <button class="cc-button-component cc-button-secondary cc-bg-secondary cc-button-large">Rematch</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</aside>`;
 const chessAnalysisNative =
   '<main class="analysis-layout-main"><aside class="board-layout-sidebar"><div class="analysis-controls-component"><button class="cc-button-component_b359d5b cc-button-secondary_b359d5b cc-button-large_b359d5b">Analyze</button></div></aside></main>';
 
@@ -344,6 +360,35 @@ test("Chess.com sidebar link matches the Game Review button insets", (t) => {
   assert.equal(button.style.getPropertyValue("--ec-inset-left"), "8px");
   assert.equal(button.style.getPropertyValue("--ec-inset-right"), "8px");
   assert.equal(button.style.getPropertyValue("--ec-height"), "");
+});
+
+test("Chess.com sidebar width accounts for a wrapped Game Review button", (t) => {
+  const window = setup(t, "https://www.chess.com/play/online", chessSidebarWrapped);
+  const container = window.document.querySelector(".game-review-emphasis-content");
+  const wrapper = window.document.querySelector(".game-review-button-wrapper");
+  const primary = wrapper.querySelector(".cc-button-primary");
+  const box = (left, top, width, height) => () => ({
+    left,
+    top,
+    right: left + width,
+    bottom: top + height,
+    width,
+    height,
+    x: left,
+    y: top,
+    toJSON() {
+      return this;
+    },
+  });
+  container.getBoundingClientRect = box(0, 0, 480, 320);
+  wrapper.getBoundingClientRect = box(10, 120, 460, 56);
+  primary.getBoundingClientRect = box(10, 120, 460, 56);
+  window.eval(content);
+  const button = getButton(window);
+  assert.equal(button.parentElement, container);
+  assert.ok(button.previousElementSibling?.classList.contains("game-review-button-wrapper"));
+  assert.equal(button.style.getPropertyValue("--ec-inset-left"), "10px");
+  assert.equal(button.style.getPropertyValue("--ec-inset-right"), "10px");
 });
 
 test("Chess.com modal and sidebar both keep one link while visible", (t) => {

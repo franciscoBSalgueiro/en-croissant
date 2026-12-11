@@ -28,8 +28,8 @@
     }
     if (spec.kind === "sidebar") {
       const primary = spec.nativePrimary;
-      const parent = primary?.parentElement;
-      if (!parent) return clear();
+      const parent = button.parentElement;
+      if (!primary || !parent) return clear();
       const box = primary.getBoundingClientRect();
       const parentBox = parent.getBoundingClientRect();
       if (!box.width || !parentBox.width) return clear();

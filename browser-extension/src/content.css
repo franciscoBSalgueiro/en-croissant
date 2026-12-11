@@ -5,6 +5,7 @@ a.ec-analyze[data-en-croissant="analyze"] {
   align-items: center;
   justify-content: center;
   flex: 1 1 100%;
+  flex: 1;
   gap: 0.5em;
   width: 100%;
   min-height: 40px;
