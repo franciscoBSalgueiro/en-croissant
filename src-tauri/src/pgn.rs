@@ -1,7 +1,8 @@
 use std::{
     fs::{File, OpenOptions},
     io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write},
-    path::PathBuf,
+    ops::Range,
+    path::{Path, PathBuf},
 };
 
 use crate::{error::Error, AppState};
@@ -161,7 +162,16 @@ pub async fn count_pgn_games(
 
     let file = File::open(&file)?;
 
-    let mut parser = PgnParser::new(file.try_clone()?);
+    let (count, offsets) = index_games(file)?;
+
+    state.pgn_offsets.insert(files_string, offsets);
+    Ok(count)
+}
+
+/// Count the games in a PGN file and collect the offset of every
+/// `GAME_OFFSET_FREQ`-th game, which is what `pgn_offsets` caches.
+fn index_games(file: File) -> io::Result<(i32, Vec<u64>)> {
+    let mut parser = PgnParser::new(file);
 
     let mut offsets = Vec::new();
 
@@ -178,8 +188,7 @@ pub async fn count_pgn_games(
         }
     }
 
-    state.pgn_offsets.insert(files_string, offsets);
-    Ok(count)
+    Ok((count, offsets))
 }
 
 #[tauri::command]
@@ -233,6 +242,134 @@ pub async fn delete_game(
     Ok(())
 }
 
+#[tauri::command]
+#[specta::specta]
+pub async fn move_game(
+    file: PathBuf,
+    from: i32,
+    to: i32,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), Error> {
+    let from = usize::try_from(from).map_err(|_| Error::GameNotFound(from.to_string()))?;
+    let to = usize::try_from(to).map_err(|_| Error::GameNotFound(to.to_string()))?;
+
+    move_game_in_file(&file, from, to)?;
+
+    let (_, offsets) = index_games(File::open(&file)?)?;
+    state
+        .pgn_offsets
+        .insert(file.to_string_lossy().to_string(), offsets);
+    Ok(())
+}
+
+/// Move the game at index `from` to index `to`, shifting the games in between
+/// by one position.
+///
+/// The games keep their total size, so only the bytes from the start of the
+/// first game involved to the end of the last one are rewritten, in place.
+/// Only the moved game is kept in memory: the games in between are shifted in
+/// chunks.
+fn move_game_in_file(path: &Path, from: usize, to: usize) -> Result<(), Error> {
+    if from == to {
+        return Ok(());
+    }
+    let (first, last) = (from.min(to), from.max(to));
+
+    // Find the byte ranges of the first and last game involved. Scanning from
+    // the start (instead of using `pgn_offsets`) can't be misled by a stale cache.
+    let mut parser = PgnParser::new(File::open(path)?);
+    parser.skip_games(first)?;
+    let first_start = parser.position()?;
+    parser.skip_games(1)?;
+    let first_end = parser.position()?;
+    parser.skip_games(last - first - 1)?;
+    let last_start = parser.position()?;
+    if parser.skip_games(1)? == 0 {
+        return Err(Error::GameNotFound(last.to_string()));
+    }
+    let last_end = parser.position()?;
+    drop(parser);
+
+    let mut file = OpenOptions::new().read(true).write(true).open(path)?;
+
+    // The last game of the file may not end with a blank line. If it is moved
+    // away from the end, it needs one to stay separate from the next game.
+    let ends_file = last_end == file.metadata()?.len();
+    let last_game = read_range(&mut file, last_start..last_end)?;
+    let separator = if ends_file {
+        missing_separator(&last_game)
+    } else {
+        b""
+    };
+
+    if from < to {
+        // Moving down: the games after `from` shift back, `from` goes after them.
+        let moved = read_range(&mut file, first_start..first_end)?;
+        copy_within_file(&mut file, first_end..last_end, first_start)?;
+        file.seek(SeekFrom::Start(first_start + (last_end - first_end)))?;
+        file.write_all(separator)?;
+        file.write_all(&moved)?;
+    } else {
+        // Moving up: the games before `from` shift forward, `from` goes before them.
+        let shift = (last_game.len() + separator.len()) as u64;
+        copy_within_file(&mut file, first_start..last_start, first_start + shift)?;
+        file.seek(SeekFrom::Start(first_start))?;
+        file.write_all(&last_game)?;
+        file.write_all(separator)?;
+    }
+    Ok(())
+}
+
+fn read_range(file: &mut File, range: Range<u64>) -> io::Result<Vec<u8>> {
+    let mut buf = vec![0; (range.end - range.start) as usize];
+    file.seek(SeekFrom::Start(range.start))?;
+    file.read_exact(&mut buf)?;
+    Ok(buf)
+}
+
+/// Copy the bytes in `src` to the position `dst` of the same file. Like
+/// `slice::copy_within`, it works even when the two ranges overlap.
+fn copy_within_file(file: &mut File, src: Range<u64>, dst: u64) -> io::Result<()> {
+    const CHUNK_SIZE: u64 = 64 * 1024;
+    let len = src.end - src.start;
+    let mut buf = vec![0; CHUNK_SIZE.min(len) as usize];
+    let mut copied = 0;
+    while copied < len {
+        let n = CHUNK_SIZE.min(len - copied);
+        // When moving forward, copy from the end, so that no byte is
+        // overwritten before it has been read.
+        let offset = if dst <= src.start {
+            copied
+        } else {
+            len - copied - n
+        };
+        let chunk = &mut buf[..n as usize];
+        file.seek(SeekFrom::Start(src.start + offset))?;
+        file.read_exact(chunk)?;
+        file.seek(SeekFrom::Start(dst + offset))?;
+        file.write_all(chunk)?;
+        copied += n;
+    }
+    Ok(())
+}
+
+/// The line breaks to append to a game so that it ends with a blank line,
+/// using the game's own line ending.
+fn missing_separator(game: &[u8]) -> &'static [u8] {
+    let crlf = game.windows(2).any(|w| w == b"\r\n");
+    if game.ends_with(b"\n\n") || game.ends_with(b"\r\n\r\n") {
+        b""
+    } else if crlf && game.ends_with(b"\r\n") {
+        b"\r\n"
+    } else if crlf {
+        b"\r\n\r\n"
+    } else if game.ends_with(b"\n") {
+        b"\n"
+    } else {
+        b"\n\n"
+    }
+}
+
 fn write_to_end<R: Read>(reader: &mut R, writer: &mut File) -> io::Result<()> {
     io::copy(reader, writer)?;
     let end = writer.stream_position()?;
@@ -276,4 +413,146 @@ pub async fn write_game(
     write_to_end(&mut tmpf, &mut file_w)?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn game(n: usize) -> String {
+        format!("[Event \"Game {n}\"]\n[Result \"*\"]\n\n1. e4 e5 *\n\n")
+    }
+
+    fn pgn_file(content: &str) -> tempfile::NamedTempFile {
+        let mut file = tempfile::NamedTempFile::new().unwrap();
+        file.write_all(content.as_bytes()).unwrap();
+        file
+    }
+
+    fn read(file: &tempfile::NamedTempFile) -> String {
+        std::fs::read_to_string(file.path()).unwrap()
+    }
+
+    /// Move a game in a file of `count` games and check the result against
+    /// the same move done on a list.
+    fn check_move(count: usize, from: usize, to: usize) {
+        let mut games: Vec<String> = (0..count).map(game).collect();
+        let file = pgn_file(&games.concat());
+
+        move_game_in_file(file.path(), from, to).unwrap();
+
+        let moved = games.remove(from);
+        games.insert(to, moved);
+        assert_eq!(read(&file), games.concat(), "move {from} -> {to}");
+    }
+
+    #[test]
+    fn moves_games_down_and_up() {
+        check_move(5, 0, 4);
+        check_move(5, 4, 0);
+        check_move(5, 1, 3);
+        check_move(5, 3, 1);
+    }
+
+    #[test]
+    fn moves_adjacent_games() {
+        check_move(3, 0, 1);
+        check_move(3, 1, 0);
+        check_move(3, 1, 2);
+        check_move(3, 2, 1);
+    }
+
+    #[test]
+    fn moving_a_game_to_its_own_position_changes_nothing() {
+        check_move(3, 1, 1);
+    }
+
+    #[test]
+    fn moves_games_across_many_copy_chunks() {
+        // About 75 KB per 2000 games, more than one 64 KB chunk.
+        check_move(2000, 0, 1999);
+        check_move(2000, 1999, 0);
+        check_move(2000, 10, 1500);
+        check_move(2000, 1500, 10);
+    }
+
+    #[test]
+    fn adds_a_blank_line_after_the_last_game_when_moved_up() {
+        let file = pgn_file(&format!(
+            "{}{}[Event \"Last\"]\n\n1. d4 *",
+            game(0),
+            game(1)
+        ));
+
+        move_game_in_file(file.path(), 2, 0).unwrap();
+
+        let expected = format!("[Event \"Last\"]\n\n1. d4 *\n\n{}{}", game(0), game(1));
+        assert_eq!(read(&file), expected);
+    }
+
+    #[test]
+    fn adds_a_blank_line_after_the_last_game_when_moved_down() {
+        let file = pgn_file(&format!(
+            "{}{}[Event \"Last\"]\n\n1. d4 *\n",
+            game(0),
+            game(1)
+        ));
+
+        move_game_in_file(file.path(), 0, 2).unwrap();
+
+        let expected = format!("{}[Event \"Last\"]\n\n1. d4 *\n\n{}", game(1), game(0));
+        assert_eq!(read(&file), expected);
+    }
+
+    #[test]
+    fn keeps_windows_line_endings() {
+        let first = "[Event \"First\"]\r\n\r\n1. e4 *\r\n\r\n";
+        let last = "[Event \"Last\"]\r\n\r\n1. d4 *";
+        let file = pgn_file(&format!("{first}{last}"));
+
+        move_game_in_file(file.path(), 1, 0).unwrap();
+
+        assert_eq!(read(&file), format!("{last}\r\n\r\n{first}"));
+    }
+
+    #[test]
+    fn keeps_the_bom_at_the_start_of_the_file() {
+        let file = pgn_file(&format!("\u{feff}{}{}", game(0), game(1)));
+
+        move_game_in_file(file.path(), 1, 0).unwrap();
+
+        assert_eq!(read(&file), format!("\u{feff}{}{}", game(1), game(0)));
+    }
+
+    #[test]
+    fn ignores_brackets_inside_comments() {
+        let commented = "[Event \"Commented\"]\n\n1. e4 {a comment\n[not a header]\n} *\n\n";
+        let file = pgn_file(&format!("{}{commented}{}", game(0), game(2)));
+
+        move_game_in_file(file.path(), 1, 2).unwrap();
+
+        assert_eq!(read(&file), format!("{}{}{commented}", game(0), game(2)));
+    }
+
+    #[test]
+    fn fails_without_changes_when_an_index_is_out_of_range() {
+        let content = format!("{}{}{}", game(0), game(1), game(2));
+        let file = pgn_file(&content);
+
+        assert!(move_game_in_file(file.path(), 0, 3).is_err());
+        assert!(move_game_in_file(file.path(), 5, 1).is_err());
+        assert_eq!(read(&file), content);
+    }
+
+    #[test]
+    fn index_games_counts_games_and_caches_offsets() {
+        let games: Vec<String> = (0..250).map(game).collect();
+        let file = pgn_file(&games.concat());
+
+        let (count, offsets) = index_games(File::open(file.path()).unwrap()).unwrap();
+
+        let offset_of = |n: usize| games[..n].concat().len() as u64;
+        assert_eq!(count, 250);
+        assert_eq!(offsets, vec![offset_of(100), offset_of(200)]);
+    }
 }
