@@ -153,6 +153,38 @@ export async function isInTempDir(filePath: string): Promise<boolean> {
     return normalize(filePath).startsWith(normalize(tmp));
 }
 
+export async function deleteGameFromFile(
+    tabId: string,
+    path: string,
+    index: number,
+    setTabs: React.Dispatch<React.SetStateAction<Tab[]>>,
+): Promise<boolean> {
+    try {
+        const result = await commands.deleteGame(path, index).catch((error: unknown) => ({
+            status: "error" as const,
+            error: error instanceof Error ? error.message : String(error),
+        }));
+        unwrap(result);
+    } catch {
+        return false;
+    }
+
+    setTabs((tabs) =>
+        tabs.map((tab) => {
+            const origin = tab.gameOrigin;
+            if (
+                tab.value !== tabId ||
+                (origin.kind !== "file" && origin.kind !== "temp_file") ||
+                origin.file.path !== path
+            )
+                return tab;
+            const file = { ...origin.file, numGames: origin.file.numGames - 1 };
+            return { ...tab, gameOrigin: { ...origin, file } };
+        }),
+    );
+    return true;
+}
+
 export async function saveToFile({
     dir,
     tab,
