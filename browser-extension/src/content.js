@@ -17,14 +17,31 @@
 
   // The game-over modal sizes its secondary row with flex insets. Copy the row
   // geometry so the injected link lines up with Rematch/New game. The sidebar
-  // stacks its buttons natively, so it only needs a clean inline style.
+  // stacks its buttons natively, so it only mirrors the Game Review button's
+  // width instead.
   function applyNativeGeometry(button, spec, site) {
     const clear = () => {
       if (button.hasAttribute("style")) button.removeAttribute("style");
     };
-    if (site !== "chess" || spec.kind !== "modal" || !spec.nativeClasses?.length) {
+    if (site !== "chess" || !spec.nativeClasses?.length) {
       return clear();
     }
+    if (spec.kind === "sidebar") {
+      const primary = spec.nativePrimary;
+      const parent = primary?.parentElement;
+      if (!parent) return clear();
+      const box = primary.getBoundingClientRect();
+      const parentBox = parent.getBoundingClientRect();
+      if (!box.width || !parentBox.width) return clear();
+      const parentStyle = parent.ownerDocument.defaultView.getComputedStyle(parent);
+      const left = parentBox.left + (parseFloat(parentStyle.paddingLeft) || 0);
+      const right = parentBox.right - (parseFloat(parentStyle.paddingRight) || 0);
+      button.style.setProperty("--ec-inset-left", `${Math.round(box.left - left)}px`);
+      button.style.setProperty("--ec-inset-right", `${Math.round(right - box.right)}px`);
+      if (button.style.getPropertyValue("--ec-height")) button.style.removeProperty("--ec-height");
+      return;
+    }
+    if (spec.kind !== "modal") return clear();
     const row = spec.nativeButton?.closest(
       '[class*="game-over-secondary-actions-row-component"]',
     );
@@ -39,6 +56,25 @@
     button.style.setProperty("--ec-inset-left", `${Math.round(rowBox.left - left)}px`);
     button.style.setProperty("--ec-inset-right", `${Math.round(right - rowBox.right)}px`);
     button.style.setProperty("--ec-height", `${Math.round(rowBox.height)}px`);
+  }
+
+  // The sidebar places Game Review first and the New game/Rematch stack after
+  // it. Keep the link between the two, not at the bottom of the column.
+  function placeSidebar(button, spec) {
+    const secondary = spec.nativeButton;
+    let stack = secondary;
+    while (stack && stack.parentElement !== spec.target) stack = stack.parentElement;
+    if (!stack || stack.parentElement !== spec.target) {
+      if (button.parentElement !== spec.target) spec.target.append(button);
+      return;
+    }
+    const primary = spec.nativePrimary;
+    if (primary && stack.contains(primary)) {
+      if (button.previousElementSibling !== primary) primary.after(button);
+      return;
+    }
+    if (button.parentElement === spec.target && button.nextElementSibling === stack) return;
+    spec.target.insertBefore(button, stack);
   }
 
   function createButton() {
@@ -90,7 +126,8 @@
       if (button.className !== className) button.className = className;
       const href = deepLink(context.gameUrl);
       if (button.getAttribute("href") !== href) button.setAttribute("href", href);
-      if (button.parentElement !== spec.target) spec.target.append(button);
+      if (spec.kind === "sidebar") placeSidebar(button, spec);
+      else if (button.parentElement !== spec.target) spec.target.append(button);
       applyNativeGeometry(button, spec, context.site);
     }
     for (const [kind, button] of buttons) {

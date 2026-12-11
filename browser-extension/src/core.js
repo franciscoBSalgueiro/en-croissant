@@ -134,13 +134,13 @@
       Array.from(target.querySelectorAll(selector)).find(
         (element) => visible(element) && !isInjected(element),
       ) || null;
+    const nativePrimary = pick('[class*="cc-button-primary_"], .cc-button-primary');
     const nativeButton =
-      pick('[class*="cc-button-secondary_"], .cc-button-secondary') ||
-      pick('[class*="cc-button-primary_"], .cc-button-primary');
+      pick('[class*="cc-button-secondary_"], .cc-button-secondary') || nativePrimary;
     const nativeClasses = nativeButton
       ? Array.from(nativeButton.classList).filter((name) => NATIVE_CLASS.test(name))
       : [];
-    return { nativeClasses, nativeButton };
+    return { nativeClasses, nativeButton, nativePrimary };
   }
 
   // The post-game UI can be split across the board modal and the sidebar, and

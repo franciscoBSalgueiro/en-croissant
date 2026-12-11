@@ -50,6 +50,9 @@ a.ec-analyze--native[data-en-croissant="analyze"] {
 /* The sidebar stacks its native buttons in a column; match their box. */
 .game-review-emphasis-content > a.ec-analyze[data-en-croissant="analyze"] {
   flex: 0 0 auto;
+}
+
+.game-review-emphasis-content > a.ec-analyze:not(.ec-analyze--native) {
   margin: 0;
 }
 

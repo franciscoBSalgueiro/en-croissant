@@ -53,10 +53,10 @@ first visible match. Chess.com collects the visible post-game button columns
 separately, so the centered Game over modal and the sidebar footer can each show
 their own link when both are present. The link reuses the native secondary-button
 classes (including the `cc-bg-*` skin) and, inside the modal, copies the
-Rematch/New game row's insets and height. In the sidebar it is appended below the
-New game/Rematch stack instead. Lichess uses its metal button styling and theme
-variables. The ordinary anchor supports keyboard focus, Enter, and
-external-protocol prompts.
+Rematch/New game row's insets and height. In the sidebar it sits between the
+Game Review button and the New game/Rematch stack, mirroring Game Review's
+width. Lichess uses its metal button styling and theme variables. The ordinary
+anchor supports keyboard focus, Enter, and external-protocol prompts.
 The browser may ask permission to launch En Croissant. If no app launches, check
 the desktop installation/protocol registration; browsers do not reliably expose
 whether an external application is installed or launched successfully.
