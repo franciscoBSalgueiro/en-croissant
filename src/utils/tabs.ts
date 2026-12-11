@@ -1,6 +1,7 @@
 import { resolve, tempDir } from "@tauri-apps/api/path";
 import { save } from "@tauri-apps/plugin-dialog";
 import { copyFile } from "@tauri-apps/plugin-fs";
+import { mutate } from "swr";
 import { z } from "zod";
 import type { StoreApi } from "zustand";
 import { commands } from "@/bindings";
@@ -185,6 +186,21 @@ export async function saveToFile({
     if (databaseOrigin) {
         unwrap(await commands.writeDbGame(databaseOrigin.database, databaseOrigin.gameId, pgn));
         store.getState().save();
+        await mutate(
+            (cacheKey) =>
+                cacheKey === "databases" ||
+                (Array.isArray(cacheKey) &&
+                    [
+                        "games",
+                        "position-games",
+                        "tournament-games",
+                        "players",
+                        "tournaments",
+                        "player-game-info",
+                    ].includes(cacheKey[0])),
+            undefined,
+            { revalidate: true },
+        );
         return true;
     }
 
