@@ -54,9 +54,15 @@
         }
       }
     } else if (url.hostname === "lichess.org") {
-      const match = url.pathname.match(
-        /^\/([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:\/(?:white|black))?\/?$/,
-      );
+      // Lichess moved game pages from /<id> to /game/<id>. Keep accepting the
+      // legacy path and the full 12-character player id.
+      const match =
+        url.pathname.match(
+          /^\/([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:\/(?:white|black))?\/?$/,
+        ) ||
+        url.pathname.match(
+          /^\/game\/([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:\/(?:white|black))?(?:\/analysis)?\/?$/,
+        );
       if (match && !RESERVED.has(match[1])) return `https://lichess.org/${match[1]}`;
     }
     return null;

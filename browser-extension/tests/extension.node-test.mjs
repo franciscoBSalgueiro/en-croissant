@@ -21,7 +21,15 @@ for (const input of [
 ])
   test(`canonical Chess.com URL: ${input}`, () => assert.equal(canonicalGameUrl(input), chess));
 
-for (const input of [lichess, `${lichess}/black#42`, `${lichess}SeCr/white?foo=bar`]) {
+for (const input of [
+  lichess,
+  `${lichess}/black#42`,
+  `${lichess}SeCr/white?foo=bar`,
+  "https://lichess.org/game/Ab12Cd34",
+  "https://lichess.org/game/Ab12Cd34/black#42",
+  "https://lichess.org/game/Ab12Cd34SeCr/white?foo=bar",
+  "https://lichess.org/game/Ab12Cd34/white/analysis",
+]) {
   test(`canonical Lichess URL: ${input}`, () => assert.equal(canonicalGameUrl(input), lichess));
 }
 
@@ -45,6 +53,9 @@ for (const input of [
   "https://www.chess.com/analysis?gameId=1&gameId=2",
   "https://lichess.org/Ab12Cd34/evil",
   "https://lichess.org/Ab12%2f34",
+  "https://lichess.org/game/export/Ab12Cd34",
+  "https://lichess.org/game/Ab12Cd34/note",
+  "https://lichess.org/game/Ab12Cd34/evil",
 ])
   test(`reject unsupported URL: ${input}`, () => assert.equal(canonicalGameUrl(input), null));
 
@@ -73,6 +84,8 @@ const chessLive =
   '<main id="board-layout-main"></main><aside class="board-layout-sidebar"><div class="game-controls-component"></div></aside>';
 const lichessRound =
   '<main class="round__app"><div class="moves"></div><div class="rcontrols"></div></main>';
+const lichessRoundEnd =
+  '<main class="round__app"><div class="moves"><div class="result-wrap"><p class="result">1-0</p></div></div><div class="rcontrols"></div></main>';
 const lichessAnalysis =
   '<main class="analyse"><div class="analyse__tools"><div class="result">½-½</div></div><div class="analyse__underboard"></div></main>';
 const chessGameOver = `<main id="board-layout-main">
@@ -197,6 +210,15 @@ test("unrelated archive links and hidden completion dialogs cannot enable import
   assert.equal(getButton(window), null);
 });
 
+test("completed Lichess round on the /game/ route gets the button", (t) => {
+  const window = setup(t, "https://lichess.org/game/Ab12Cd34/black", lichessRoundEnd);
+  window.eval(content);
+  const button = getButton(window);
+  assert.ok(button);
+  assert.equal(new URL(button.href).searchParams.get("url"), lichess);
+  assert.ok(button.closest(".rcontrols"));
+});
+
 test("completed Lichess analysis uses native button classes and public game ID", (t) => {
   const window = setup(t, `${lichess}SeCr/black`, lichessAnalysis);
   window.eval(content);
@@ -224,6 +246,7 @@ test("Lichess round button appears on terminal result text updates", async (t) =
 test("ongoing Lichess analysis, studies, puzzles, and tools do not get a button", (t) => {
   for (const [path, html] of [
     ["/Ab12Cd34", lichessAnalysis.replace("½-½", "*")],
+    ["/game/Ab12Cd34", lichessAnalysis.replace("½-½", "*")],
     ["/study/Ab12Cd34", lichessAnalysis],
     ["/analysis", lichessAnalysis],
     ["/training/Ab12Cd34", lichessAnalysis],
