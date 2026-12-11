@@ -39,6 +39,23 @@
       button.style.setProperty("--ec-inset-left", `${Math.round(box.left - left)}px`);
       button.style.setProperty("--ec-inset-right", `${Math.round(right - box.right)}px`);
       if (button.style.getPropertyValue("--ec-height")) button.style.removeProperty("--ec-height");
+      // Balance the gap above and below so the link does not sit closer to one
+      // neighbour. Margins add to the host flex gap asymmetrically, so nudge the
+      // top margin by the measured difference.
+      const next = button.nextElementSibling;
+      const buttonBox = button.getBoundingClientRect();
+      if (next && buttonBox.height) {
+        const nextBox = next.getBoundingClientRect();
+        const above = Math.round(buttonBox.top - box.bottom);
+        const below = Math.round(nextBox.top - buttonBox.bottom);
+        const delta = below - above;
+        if (Math.abs(delta) >= 2) {
+          const current = parseFloat(getComputedStyle(button).marginTop) || 0;
+          button.style.marginTop = `${Math.max(0, Math.round(current + delta))}px`;
+        }
+      } else {
+        button.style.removeProperty("margin-top");
+      }
       return;
     }
     if (spec.kind !== "modal") return clear();
