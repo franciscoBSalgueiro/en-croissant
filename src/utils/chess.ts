@@ -13,10 +13,15 @@ import {
 import { type Chess, normalizeMove } from "chessops/chess";
 import { INITIAL_FEN, makeFen, parseFen } from "chessops/fen";
 import { isPawns, parseComment } from "chessops/pgn";
-import { makeSan, parseSan } from "chessops/san";
 import { commands, type Outcome, type Score, type Token } from "@/bindings";
 import { ANNOTATION_INFO, isBasicAnnotation, NAG_INFO } from "./annotation";
-import { parseSanOrUci, positionFromFen } from "./chessops";
+import {
+    formatMoveSan,
+    parseMoveNotation,
+    parseSanOrUci,
+    playMove,
+    positionFromFen,
+} from "./chessops";
 import { harmonicMean, isPrefix, mean } from "./misc";
 import { formatScore, getAccuracy, getCPLoss, INITIAL_SCORE, resolveMateScore } from "./score";
 import {
@@ -69,6 +74,10 @@ export function getMoveText(
     let moveText = opt.comments
         ? (tree.startingComments ?? []).map((comment) => `{${comment}} `).join("")
         : "";
+
+    if (tree.illegalMove && tree.move) {
+        moveText += `{[%ec-illegal ${makeUci(tree.move)}]} `;
+    }
 
     if (tree.san) {
         if (isBlack) {
@@ -181,7 +190,7 @@ export function getVariationLine(
 ): string[] {
     const moves = [];
     let node = root;
-    const [chess] = positionFromFen(root.fen);
+    let [chess] = positionFromFen(root.fen);
     if (!chess) {
         return [];
     }
@@ -190,14 +199,28 @@ export function getVariationLine(
         if (!child) break;
         node = child;
         if (node.move) {
-            moves.push(uciNormalize(chess, node.move));
-            chess.play(node.move);
+            moves.push(
+                chess.isLegal(node.move) ? uciNormalize(chess, node.move) : makeUci(node.move),
+            );
+            const [nextPosition] = positionFromFen(node.fen);
+            if (!nextPosition) break;
+            chess = nextPosition;
         }
     }
-    if (includeLastMove && node.children.length > 0) {
-        moves.push(uciNormalize(chess, node.children[0].move!));
+    if (includeLastMove && chess && node.children.length > 0) {
+        const move = node.children[0].move!;
+        moves.push(chess.isLegal(move) ? uciNormalize(chess, move) : makeUci(move));
     }
     return moves;
+}
+
+export function getEngineSearchPosition(
+    rootFen: string,
+    currentFen: string,
+    moves: string[],
+    hasIllegalMoves: boolean,
+) {
+    return hasIllegalMoves ? { fen: currentFen, moves: [] } : { fen: rootFen, moves };
 }
 
 /** Highest rating representable by the database `SMALLINT` rating columns. */
@@ -389,6 +412,8 @@ export function innerParsePGN(
     const tree = defaultTree(fen);
     let root = tree.root;
     let prevNode = root;
+    let pendingIllegalMove: Move | null = null;
+    let pendingForceIllegal = false;
     const setup = parseFen(fen).unwrap();
     root.halfMoves = halfMoves ?? (setup.fullmoves - 1) * 2 + (setup.turn === "black" ? 1 : 0);
 
@@ -397,6 +422,12 @@ export function innerParsePGN(
 
         if (token.type === "Comment") {
             const comment = parseComment(token.value);
+            const illegalMove = /\[%ec-illegal\s+([^\]]+)\]/.exec(token.value);
+            if (illegalMove) {
+                pendingIllegalMove = parseUci(illegalMove[1]) ?? null;
+                pendingForceIllegal = pendingIllegalMove !== null;
+            }
+            const visibleComment = comment.text.replace(/\[%ec-illegal\s+[^\]]+\]/g, "").trim();
 
             if (comment.evaluation) {
                 root.depth = comment.evaluation.depth ?? null;
@@ -434,7 +465,7 @@ export function innerParsePGN(
 
             if (comment.emt !== undefined) root.elapsedTime = comment.emt;
             // Preserve unrecognised directives and every comment on this node.
-            root.comment = [root.comment, comment.text].filter(Boolean).join("\n");
+            root.comment = [root.comment, visibleComment].filter(Boolean).join("\n");
         } else if (token.type === "ParenOpen") {
             const variation = [];
             let subvariations = 0;
@@ -460,7 +491,8 @@ export function innerParsePGN(
                         (token): token is Extract<Token, { type: "Comment" }> =>
                             token.type === "Comment",
                     )
-                    .map((token) => token.value);
+                    .map((token) => token.value.replace(/\[%ec-illegal\s+[^\]]+\]/g, "").trim())
+                    .filter(Boolean);
                 prevNode.children.push(first);
             }
         } else if (token.type === "ParenClose") {
@@ -476,20 +508,24 @@ export function innerParsePGN(
             if (error) {
                 continue;
             }
-            let move = parseSan(pos, token.value);
+            const forceIllegal = pendingForceIllegal;
+            const move = pendingIllegalMove ?? parseMoveNotation(pos, token.value);
+            pendingIllegalMove = null;
+            pendingForceIllegal = false;
             if (!move) {
-                move = parseUci(token.value);
-                if (!move) {
-                    continue;
-                }
+                continue;
             }
-            const san = makeSan(pos, move);
-            pos.play(move);
+            const legal = !forceIllegal && pos.isLegal(move);
+            const san = formatMoveSan(pos, move, true, forceIllegal);
+            if (san === "--" || !playMove(pos, move, true, forceIllegal)) {
+                continue;
+            }
 
             const newTree = createNode({
                 fen: makeFen(pos.toSetup()),
                 move,
                 san,
+                illegalMove: !legal,
                 halfMoves: root.halfMoves + 1,
             });
             root.children.push(newTree);

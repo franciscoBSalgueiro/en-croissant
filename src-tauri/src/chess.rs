@@ -29,7 +29,8 @@ use vampirc_uci::{
 use crate::{
     db::{is_position_in_db, GameQuery, PositionQueryJs},
     engine::{
-        parse_fen_and_apply_moves, BaseEngine, EngineLog, EngineOption, EngineReader, GoMode,
+        parse_fen_and_apply_moves, parse_fen_for_engine_analysis, BaseEngine, EngineLog,
+        EngineOption, EngineReader, GoMode,
     },
     error::Error,
     progress::update_progress,
@@ -84,7 +85,11 @@ impl EngineProcess {
         let fen: Fen = options.fen.parse()?;
         let setup = fen.as_setup();
         let castling_mode = CastlingMode::detect(setup);
-        let pos = parse_fen_and_apply_moves(&options.fen, &options.moves)?;
+        let pos = if options.moves.is_empty() {
+            parse_fen_for_engine_analysis(&options.fen)?
+        } else {
+            Some(parse_fen_and_apply_moves(&options.fen, &options.moves)?)
+        };
 
         if fen_changed {
             if castling_mode.is_chess960() {
@@ -101,7 +106,9 @@ impl EngineProcess {
             .map(|x| x.value.parse().unwrap_or(1))
             .unwrap_or(1);
 
-        self.real_multipv = multipv.min(pos.legal_moves().len() as u16);
+        self.real_multipv = pos
+            .map(|position| multipv.min(position.legal_moves().len() as u16))
+            .unwrap_or(multipv);
 
         for option in &options.extra_options {
             if !self.options.extra_options.contains(option) && option.name != "UCI_Chess960" {
@@ -201,17 +208,28 @@ fn parse_uci_attrs(
 ) -> Result<BestMoves, Error> {
     let mut best_moves = BestMoves::default();
 
-    let mut pos = parse_fen_and_apply_moves(&fen.to_string(), moves)?;
-    let turn = pos.turn();
+    let mut pos = if moves.is_empty() {
+        parse_fen_for_engine_analysis(&fen.to_string())?
+    } else {
+        Some(parse_fen_and_apply_moves(&fen.to_string(), moves)?)
+    };
+    let turn = pos
+        .as_ref()
+        .map(Position::turn)
+        .unwrap_or(fen.as_setup().turn);
 
     for a in attrs {
         match a {
             UciInfoAttribute::Pv(m) => {
                 for mv in m {
                     let uci: UciMove = mv.to_string().parse()?;
-                    let m = uci.to_move(&pos)?;
-                    let san = SanPlus::from_move_and_play_unchecked(&mut pos, m);
-                    best_moves.san_moves.push(san.to_string());
+                    if let Some(position) = pos.as_mut() {
+                        let chess_move = uci.to_move(position)?;
+                        let san = SanPlus::from_move_and_play_unchecked(position, chess_move);
+                        best_moves.san_moves.push(san.to_string());
+                    } else {
+                        best_moves.san_moves.push(uci.to_string());
+                    }
                     best_moves.uci_moves.push(uci.to_string());
                 }
             }
@@ -335,7 +353,11 @@ pub async fn get_best_moves(
 
     let key = (tab.clone(), id.clone());
 
-    let setup_validation = parse_fen_and_apply_moves(&options.fen, &options.moves);
+    let setup_validation = if options.moves.is_empty() {
+        parse_fen_for_engine_analysis(&options.fen).map(|_| ())
+    } else {
+        parse_fen_and_apply_moves(&options.fen, &options.moves).map(|_| ())
+    };
     if let Err(e) = setup_validation {
         warn!("Invalid position for engine: {:?}", e);
         if let Some(process) = state.engine_processes.get(&key) {
