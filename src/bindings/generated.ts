@@ -488,6 +488,20 @@ async getSoundServerPort() : Promise<Result<number, string>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Calls the configured AI provider and returns the assistant's reply.
+ * `provider` is "anthropic" for the Claude Messages API; anything else
+ * (or null) uses an OpenAI-compatible chat-completions endpoint. All
+ * failures are mapped to friendly, user-facing messages.
+ */
+async aiChat(provider: string | null, baseUrl: string, model: string, messages: AiMessage[], token: string | null, timeoutSecs: number | null) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("ai_chat", { provider, baseUrl, model, messages, token, timeoutSecs }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -516,6 +530,15 @@ progressEvent: "progress-event"
 
 /** user-defined types **/
 
+/**
+ * A single chat message ("system", "user" or "assistant"). Sent as-is to
+ * OpenAI-compatible endpoints and converted for the Anthropic Messages API.
+ */
+export type AiMessage = { 
+/**
+ * One of "system", "user" or "assistant"
+ */
+role: string; content: string }
 export type AnalysisOptions = { fen: string; moves: string[]; annotateNovelties: boolean; referenceDb: string | null; reversed: boolean }
 export type BestMoves = { nodes: number; depth: number; score: Score; uciMoves: string[]; sanMoves: string[]; multipv: number; nps: number }
 export type BestMovesPayload = { bestLines: BestMoves[]; engine: string; tab: string; fen: string; moves: string[]; progress: number }
