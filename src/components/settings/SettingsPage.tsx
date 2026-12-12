@@ -465,6 +465,7 @@ export default function Page() {
               { value: "ko_KR", label: "한국어" },
               { value: "de_DE", label: "Deutsch" },
               { value: "cs_CZ", label: "Čeština" },
+              { value: "ar_EG", label: "العربية" },
             ]}
             value={i18n.language.replace("-", "_")}
             onChange={(val) => {
