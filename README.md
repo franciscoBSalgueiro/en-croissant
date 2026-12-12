@@ -30,7 +30,7 @@ En-Croissant is an open-source, cross-platform chess GUI that aims to be powerfu
 - Simple engine and database installation and management
 - Absolute or partial position search in the database
 
-<img src="https://github.com/franciscoBSalgueiro/encroisssant-site/blob/master/public/showcase.webp" />
+![Stockfish, Leela Chess Zero, and Komodo analyzing the same position in En Croissant](https://raw.githubusercontent.com/franciscoBSalgueiro/encroisssant-site/master/public/showcase.webp)
 
 ## Building from source
 
