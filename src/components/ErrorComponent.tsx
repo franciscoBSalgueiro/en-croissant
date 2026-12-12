@@ -1,6 +1,11 @@
 import { Anchor, Button, Code, CopyButton, Group, Stack, Text, Title } from "@mantine/core";
 import { useNavigate } from "@tanstack/react-router";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Trans, useTranslation } from "react-i18next";
+
+const GITHUB_ISSUE_URL =
+  "https://github.com/franciscoBSalgueiro/en-croissant/issues/new?assignees=&labels=bug&projects=&template=bug.yml";
+const DISCORD_INVITE_URL = "https://discord.com/invite/tdYzfDbSSW";
 
 function formatDetail(detail: unknown): string {
   if (detail === null || detail === undefined) {
@@ -29,8 +34,8 @@ export default function ErrorComponent({ error }: { error: unknown }) {
           <Text>
             <b>{error.name}:</b> {error.message}
           </Text>
-          <Code>{error.stack}</Code>
-          {cause && <Code>{cause}</Code>}
+          {error.stack && <Code block>{error.stack}</Code>}
+          {cause && <Code block>{cause}</Code>}
         </>
       ) : (
         <Text>
@@ -58,11 +63,22 @@ export default function ErrorComponent({ error }: { error: unknown }) {
           components={{
             github: (
               <Anchor
-                href="https://github.com/franciscoBSalgueiro/en-croissant/issues/new?assignees=&labels=bug&projects=&template=bug.yml"
-                target="_blank"
+                href={GITHUB_ISSUE_URL}
+                onClick={(e) => {
+                  e.preventDefault();
+                  openUrl(GITHUB_ISSUE_URL);
+                }}
               />
             ),
-            discord: <Anchor href="https://discord.com/invite/tdYzfDbSSW" target="_blank" />,
+            discord: (
+              <Anchor
+                href={DISCORD_INVITE_URL}
+                onClick={(e) => {
+                  e.preventDefault();
+                  openUrl(DISCORD_INVITE_URL);
+                }}
+              />
+            ),
           }}
         />
       </Text>

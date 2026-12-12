@@ -1,12 +1,18 @@
-import { CheckIcon, ColorSwatch, Group, Input, useMantineTheme } from "@mantine/core";
-import { useColorScheme } from "@mantine/hooks";
+import {
+  CheckIcon,
+  ColorSwatch,
+  Group,
+  Input,
+  useComputedColorScheme,
+  useMantineTheme,
+} from "@mantine/core";
 import { useAtom } from "jotai";
 import { primaryColorAtom } from "@/state/atoms";
 
 export default function ColorControl() {
   const [primaryColor, setPrimaryColor] = useAtom(primaryColorAtom);
   const theme = useMantineTheme();
-  const colorScheme = useColorScheme();
+  const colorScheme = useComputedColorScheme("dark");
 
   const colors = Object.keys(theme.colors).map((color) => (
     <ColorSwatch

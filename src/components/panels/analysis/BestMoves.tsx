@@ -349,12 +349,14 @@ function EngineTop({
 
   return (
     <Group justify="space-between" wrap="nowrap">
-      <Group align="center" wrap="nowrap">
-        <Text fw="bold" fz="lg" lineClamp={1}>
+      <Group align="center" wrap="nowrap" miw={0} style={{ overflow: "hidden" }}>
+        <Text fw="bold" fz="lg" lineClamp={1} miw={0}>
           {name}
         </Text>
         {enabled && !isGameOver && !error && !engineVariations && (
-          <Code fz="xs">{t("Common.Loading")}</Code>
+          <Code fz="xs" style={{ overflow: "hidden", flexShrink: 0, whiteSpace: "nowrap" }}>
+            {t("Common.Loading")}
+          </Code>
         )}
         {progress < 100 &&
           enabled &&
@@ -362,11 +364,13 @@ function EngineTop({
           engineVariations &&
           engineVariations.length > 0 && (
             <Tooltip label={t("Board.Analysis.EngineSpeedHint")}>
-              <Code fz="xs">{nps}n/s</Code>
+              <Code fz="xs" style={{ overflow: "hidden", flexShrink: 0, whiteSpace: "nowrap" }}>
+                {nps}n/s
+              </Code>
             </Tooltip>
           )}
       </Group>
-      <Group gap="lg" wrap="nowrap">
+      <Group gap="lg" wrap="nowrap" style={{ flexShrink: 0 }}>
         {!isGameOver && engineVariations && engineVariations.length > 0 && (
           <>
             <Stack align="center" gap={0}>

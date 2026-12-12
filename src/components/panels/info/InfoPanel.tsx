@@ -24,7 +24,7 @@ import { currentTabAtom, tabsAtom } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import { parsePGN } from "@/utils/chess";
 import { formatNumber } from "@/utils/format";
-import { getTabFile, getTabGameNumber } from "@/utils/tabs";
+import { deleteGameFromFile, getTabFile, getTabGameNumber } from "@/utils/tabs";
 import { unwrap } from "@/utils/unwrap";
 import FenSearch from "./FenSearch";
 import FileInfo from "./FileInfo";
@@ -201,23 +201,10 @@ function GameSelectorAccordion({
   }
 
   async function deleteGame(index: number) {
-    await commands.deleteGame(filePath, index);
-    setCurrentTab((prev) => {
-      if (prev.gameOrigin.kind !== "file" && prev.gameOrigin.kind !== "temp_file") {
-        return prev;
-      }
-      return {
-        ...prev,
-        gameOrigin: {
-          ...prev.gameOrigin,
-          file: {
-            ...prev.gameOrigin.file,
-            numGames: prev.gameOrigin.file.numGames - 1,
-          },
-        },
-      };
-    });
-    setGames(new Map());
+    const deleted = await deleteGameFromFile(tabId, filePath, index, (update) =>
+      atomStore.set(tabsAtom, update),
+    );
+    if (deleted) setGames(new Map());
   }
 
   return (

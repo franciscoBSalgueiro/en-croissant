@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import useSWR from "swr";
 import { useStore } from "zustand";
 import type { Player, PlayerSort } from "@/bindings";
-import { query_players } from "@/utils/db";
+import { MAX_ELO, query_players } from "@/utils/db";
 import { DatabaseViewStateContext } from "./DatabaseViewStateContext";
 import GridLayout from "./GridLayout";
 import PlayerCard from "./PlayerCard";
@@ -97,23 +97,23 @@ function PlayerTable() {
                 onChange={(v) =>
                   setQuery({
                     ...query,
-                    range: [(v || 0) as number, query.range?.[1] ?? 3000],
+                    range: [Number(v), query.range?.[1] ?? MAX_ELO],
                   })
                 }
                 min={0}
-                max={3000}
+                max={MAX_ELO}
                 step={100}
               />
               <NumberInput
                 label={t("Databases.Player.MaxELO")}
                 value={query.range?.[1]}
                 min={0}
-                max={3000}
+                max={MAX_ELO}
                 step={100}
                 onChange={(v) =>
                   setQuery({
                     ...query,
-                    range: [query.range?.[0] ?? 0, (v || 3000) as number],
+                    range: [query.range?.[0] ?? 0, v === "" ? MAX_ELO : Number(v)],
                   })
                 }
               />

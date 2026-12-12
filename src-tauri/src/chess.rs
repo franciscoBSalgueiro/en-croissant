@@ -162,7 +162,10 @@ impl EngineProcess {
 #[derive(Clone, Serialize, Debug, Derivative, Type)]
 #[derivative(Default)]
 pub struct BestMoves {
-    nodes: u32,
+    // u64 because a long search passes u32::MAX nodes. The TypeScript type
+    // stays `number`, which holds the count exactly up to 2^53.
+    #[specta(type = f64)]
+    nodes: u64,
     depth: u32,
     score: Score,
     #[serde(rename = "uciMoves")]
@@ -234,7 +237,7 @@ fn parse_uci_attrs(
                 best_moves.nps = nps as u32;
             }
             UciInfoAttribute::Nodes(nodes) => {
-                best_moves.nodes = nodes as u32;
+                best_moves.nodes = nodes;
             }
             UciInfoAttribute::Depth(depth) => {
                 best_moves.depth = depth;
@@ -803,6 +806,18 @@ mod tests {
     fn eval_opera_game2() {
         let position = pos("4kb1r/p2rqppp/5n2/1B2p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 1 14");
         assert_eq!(naive_eval(&position), 20);
+    }
+
+    #[test]
+    fn parse_uci_attrs_keeps_node_counts_above_u32_max() {
+        let UciMessage::Info(attrs) =
+            parse_one("info depth 40 nodes 10400457464 nps 9000000 score cp 20 pv e2e4")
+        else {
+            panic!("not an info line");
+        };
+        let fen = Fen::from_position(&Chess::default(), EnPassantMode::Legal);
+        let best_moves = parse_uci_attrs(attrs, &fen, &[]).unwrap();
+        assert_eq!(best_moves.nodes, 10_400_457_464);
     }
 }
 
