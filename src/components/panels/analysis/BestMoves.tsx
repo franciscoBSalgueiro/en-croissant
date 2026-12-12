@@ -2,9 +2,7 @@ import {
   Accordion,
   ActionIcon,
   Box,
-  Code,
   Collapse,
-  Group,
   Progress,
   Skeleton,
   Stack,
@@ -161,8 +159,8 @@ function BestMovesComponent({
 
   return (
     <>
-      <Box style={{ display: "flex" }}>
-        <Stack gap={0} py="1rem">
+      <Box className={classes.header}>
+        <Stack gap={0} py="1rem" justify="center">
           <ActionIcon
             size="md"
             variant={settings.enabled ? "filled" : "transparent"}
@@ -175,7 +173,7 @@ function BestMovesComponent({
             {settings.enabled ? <IconPlayerPause size="1rem" /> : <IconPlayerPlay size="1rem" />}
           </ActionIcon>
         </Stack>
-        <Accordion.Control>
+        <Accordion.Control miw={0} className={classes.control}>
           <EngineTop
             name={engine.name}
             engineVariations={engineVariations}
@@ -185,10 +183,10 @@ function BestMovesComponent({
             error={error}
           />
         </Accordion.Control>
-        <ActionIcon.Group>
+        <ActionIcon.Group className={classes.actions}>
           <Tooltip label="Check the opponent's threat">
             <ActionIcon
-              size="lg"
+              size="md"
               onClick={() => setThreat(!threat)}
               disabled={!settings.enabled}
               variant="transparent"
@@ -200,7 +198,7 @@ function BestMovesComponent({
           </Tooltip>
           <Tooltip label={isDetached ? "Unpin from notation" : "Pin above notation"}>
             <ActionIcon
-              size="lg"
+              size="md"
               onClick={() =>
                 startTransition(() => {
                   setDetachedEngineId(isDetached ? null : engine.id);
@@ -213,11 +211,11 @@ function BestMovesComponent({
               {isDetached ? <IconPinnedOff size="1rem" /> : <IconPinned size="1rem" />}
             </ActionIcon>
           </Tooltip>
-          <ActionIcon size="lg" onClick={() => toggleSettingsOn()} mt="auto" mb="auto">
+          <ActionIcon size="md" onClick={() => toggleSettingsOn()} mt="auto" mb="auto">
             <IconSettings size="1rem" />
           </ActionIcon>
           <ActionIcon
-            size="lg"
+            size="md"
             mr={8}
             mt="auto"
             mb="auto"
@@ -340,65 +338,37 @@ function EngineTop({
   error: any;
 }) {
   const { t } = useTranslation();
-  const isComputed = engineVariations && engineVariations.length > 0;
-  const depth = isComputed ? engineVariations[0].depth : 0;
-  const nodes = isComputed ? formatNodes(engineVariations[0].nodes, 2) : 0;
-  const nps = isComputed ? formatNodes(engineVariations[0].nps, 1) : 0;
+  const best = !isGameOver && !error ? engineVariations?.[0] : undefined;
+  const loading = enabled && !isGameOver && !error && !engineVariations;
 
   return (
-    <Group justify="space-between" wrap="nowrap">
-      <Group align="center" wrap="nowrap" miw={0} style={{ overflow: "hidden" }}>
-        <Text fw="bold" fz="lg" lineClamp={1} miw={0}>
+    <div className={classes.summary}>
+      <div className={classes.details}>
+        <Text component="span" size="lg" fw={700} lh={1.3} truncate title={name}>
           {name}
         </Text>
-        {enabled && !isGameOver && !error && !engineVariations && (
-          <Code fz="xs" style={{ overflow: "hidden", flexShrink: 0, whiteSpace: "nowrap" }}>
+        {best && <span className={classes.evaluation}>{formatScore(best.score.value)}</span>}
+        {best ? (
+          <div className={classes.stats}>
+            <span>
+              {t("GoMode.Depth")} <strong>{best.depth}</strong>
+            </span>
+            <span>
+              {t("GoMode.Nodes")} <strong>{formatNodes(best.nodes, 2)}</strong>
+            </span>
+            {enabled && progress < 100 && (
+              <Tooltip label={t("Board.Analysis.EngineSpeedHint")}>
+                <span>{formatNodes(best.nps, 1)} n/s</span>
+              </Tooltip>
+            )}
+          </div>
+        ) : loading ? (
+          <Text component="span" size="xs" c="dimmed" className={classes.stats} truncate>
             {t("Common.Loading")}
-          </Code>
-        )}
-        {progress < 100 &&
-          enabled &&
-          !isGameOver &&
-          engineVariations &&
-          engineVariations.length > 0 && (
-            <Tooltip label={t("Board.Analysis.EngineSpeedHint")}>
-              <Code fz="xs" style={{ overflow: "hidden", flexShrink: 0, whiteSpace: "nowrap" }}>
-                {nps}n/s
-              </Code>
-            </Tooltip>
-          )}
-      </Group>
-      <Group gap="lg" wrap="nowrap" style={{ flexShrink: 0 }}>
-        {!isGameOver && engineVariations && engineVariations.length > 0 && (
-          <>
-            <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
-                Eval
-              </Text>
-              <Text fw="bold" fz="md">
-                {formatScore(engineVariations[0].score.value, 1) ?? 0}
-              </Text>
-            </Stack>
-            <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
-                Depth
-              </Text>
-              <Text fw="bold" fz="md">
-                {depth}
-              </Text>
-            </Stack>
-            <Stack align="center" gap={0}>
-              <Text size="0.7rem" tt="uppercase" fw={700} className={classes.subtitle}>
-                Nodes
-              </Text>
-              <Text fw="bold" fz="md">
-                {nodes}
-              </Text>
-            </Stack>
-          </>
-        )}
-      </Group>
-    </Group>
+          </Text>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
