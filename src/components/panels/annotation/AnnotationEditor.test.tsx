@@ -80,3 +80,14 @@ test("moving through the game does not take the focus back to the annotation edi
   }
   outside.remove();
 });
+
+test("Escape leaves the annotation editor so the move hotkeys work again", async () => {
+  const { container } = await renderEditor();
+  const editor = container.querySelector<HTMLElement>(".ProseMirror")!;
+  expect(editorHasFocus(container)).toBe(true);
+
+  await act(async () => {
+    editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  expect(editorHasFocus(container)).toBe(false);
+});

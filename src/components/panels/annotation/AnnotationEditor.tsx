@@ -48,6 +48,14 @@ function AnnotationEditor() {
       ],
       content: currentNode.comment || null,
       contentType: "markdown",
+      editorProps: {
+        // Escape leaves the editor, so the move hotkeys (ignored while typing) work again
+        handleKeyDown: (view, event) => {
+          if (event.key !== "Escape") return false;
+          view.dom.blur();
+          return true;
+        },
+      },
       onCreate: ({ editor }) => {
         if (!isSourceMode && createdModeRef.current !== editorMode) {
           editor.commands.focus("end");
@@ -131,6 +139,9 @@ function AnnotationEditor() {
           <Textarea
             value={currentNode.comment}
             onChange={(event) => setComment(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") event.currentTarget.blur();
+            }}
             autoFocus
             autosize
             minRows={1}
