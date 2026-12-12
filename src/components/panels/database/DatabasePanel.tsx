@@ -234,7 +234,7 @@ function DatabasePanel() {
           )}
           size="sm"
           flex={1}
-          maw={300}
+          maw={tabType === "options" ? undefined : 300}
           allowDeselect={false}
         />
 
