@@ -357,17 +357,34 @@ function VariationLine({ node, nodePath, targetRef }: LineProps & MoveAtPath) {
   );
 }
 
-function VariationGroup({
-  parent,
-  parentPath,
-  targetRef,
-  startIndex,
-}: {
+type VariationGroupProps = {
   parent: TreeNode;
   parentPath: number[];
   targetRef: LineProps["targetRef"];
   startIndex: 0 | 1;
-}) {
+};
+
+function VariationGroup(props: VariationGroupProps) {
+  const { parent, parentPath, targetRef, startIndex } = props;
+  const showComments = useAtomValue(currentShowCommentsAtom);
+  if (
+    parent.children.length === startIndex + 1 &&
+    inlineMoves(parent.children[startIndex], showComments)
+  ) {
+    return (
+      <div className={styles.variations}>
+        <VariationLine
+          node={parent.children[startIndex]}
+          nodePath={[...parentPath, startIndex]}
+          targetRef={targetRef}
+        />
+      </div>
+    );
+  }
+  return <CollapsibleVariations {...props} />;
+}
+
+function CollapsibleVariations({ parent, parentPath, targetRef, startIndex }: VariationGroupProps) {
   const { t } = useTranslation();
   const store = useContext(TreeStateContext)!;
   const [expanded, setExpanded] = useState(true);
