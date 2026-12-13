@@ -4,7 +4,6 @@ import {
   Chip,
   Divider,
   Group,
-  Input,
   Paper,
   ScrollArea,
   Stack,
@@ -14,19 +13,14 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { useHotkeys, useToggle } from "@mantine/hooks";
-import {
-  IconFileDescription,
-  IconFilePlus,
-  IconFolderPlus,
-  IconSearch,
-  IconFolder,
-} from "@tabler/icons-react";
+import { IconFileDescription, IconFilePlus, IconFolderPlus, IconFolder } from "@tabler/icons-react";
 import { useLoaderData } from "@tanstack/react-router";
 import { readDir, remove } from "@tauri-apps/plugin-fs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import useSWR from "swr";
 import { capitalize } from "@/utils/format";
+import PageSearch from "../common/PageSearch";
 import ConfirmModal from "../common/ConfirmModal";
 import OpenFolderButton from "../common/OpenFolderButton";
 import DirectoryTree from "./DirectoryTree";
@@ -91,10 +85,7 @@ function FilesPage() {
   const [createDirModal, toggleCreateDirModal] = useToggle();
   const [editModal, toggleEditModal] = useToggle();
 
-  const searchInputRef = useRef<HTMLInputElement>(null);
-
   useHotkeys([
-    ["mod+f", () => searchInputRef.current?.focus()],
     [
       "Delete",
       () => {
@@ -261,24 +252,7 @@ function FilesPage() {
         <Paper withBorder style={{ borderWidth: 2 }} h="100%">
           <Stack ref={dropzoneRef} gap={0} h="100%" style={{ overflow: "hidden" }}>
             <Group p="xs" gap="xs">
-              <Input
-                size="sm"
-                style={{ flexGrow: 1 }}
-                leftSection={<IconSearch size="1rem" />}
-                placeholder={t("Common.Search")}
-                value={search}
-                onChange={(e) => setSearch(e.currentTarget.value)}
-                ref={searchInputRef}
-                onKeyDown={(e) => {
-                  if (e.key === "f" && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                  }
-                  if (e.key === "Escape") {
-                    setSearch("");
-                    searchInputRef.current?.blur();
-                  }
-                }}
-              />
+              <PageSearch value={search} onChange={setSearch} />
               <Tooltip label={t("Files.CreateFile.Title")}>
                 <ActionIcon variant="default" size="lg" onClick={() => toggleCreateModal()}>
                   <IconFilePlus size="1rem" />

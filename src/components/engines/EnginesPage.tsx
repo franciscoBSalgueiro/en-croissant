@@ -6,7 +6,6 @@ import {
   Divider,
   FileInput,
   Group,
-  Input,
   JsonInput,
   Modal,
   NumberInput,
@@ -30,7 +29,6 @@ import {
   IconFolder,
   IconPhotoPlus,
   IconPlus,
-  IconSearch,
 } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { platform } from "@tauri-apps/plugin-os";
@@ -50,6 +48,7 @@ import {
   requiredEngineSettings,
 } from "@/utils/engines";
 import { unwrap } from "@/utils/unwrap";
+import PageSearch from "../common/PageSearch";
 import ConfirmModal from "../common/ConfirmModal";
 import GenericCard from "../common/GenericCard";
 import GoModeInput from "../common/GoModeInput";
@@ -107,14 +106,7 @@ export default function EnginesPage() {
         <Paper withBorder style={{ borderWidth: 2 }} h="100%">
           <Stack gap={0} h="100%" style={{ overflow: "hidden" }}>
             <Group p="xs" gap="xs">
-              <Input
-                size="sm"
-                style={{ flexGrow: 1 }}
-                leftSection={<IconSearch size="1rem" />}
-                placeholder={t("Common.Search")}
-                value={search}
-                onChange={(e) => setSearch(e.currentTarget.value)}
-              />
+              <PageSearch value={search} onChange={setSearch} />
               <Tooltip label={t("Common.AddNew")}>
                 <ActionIcon variant="default" size="lg" onClick={() => setOpened(true)}>
                   <IconPlus size="1rem" />
