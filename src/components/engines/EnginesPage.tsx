@@ -662,7 +662,7 @@ function JSONModal({
             setError(null);
             toggleOpened();
           } else {
-            setError("Invalid Configuration"); // TODO: show better error message
+            setError(parseRes.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join(", "));
           }
         }}
       >
