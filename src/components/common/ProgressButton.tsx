@@ -18,6 +18,7 @@ type Props = {
   };
   disabled?: boolean;
   redoable?: boolean;
+  compact?: boolean;
   inProgress: boolean;
   setInProgress: (inProgress: boolean) => void;
 };
@@ -31,6 +32,7 @@ function ProgressButton({
   labels,
   disabled,
   redoable,
+  compact,
   inProgress,
   setInProgress,
 }: Props) {
@@ -66,6 +68,8 @@ function ProgressButton({
     <Group gap="xs" wrap="nowrap">
       <Button
         fullWidth
+        size={compact ? "xs" : "sm"}
+        variant={compact ? "subtle" : "filled"}
         onClick={() => {
           onClick(id);
         }}
