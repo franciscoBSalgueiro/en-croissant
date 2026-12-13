@@ -662,7 +662,11 @@ function JSONModal({
             setError(null);
             toggleOpened();
           } else {
-            setError(parseRes.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join(", "));
+            setError(
+              parseRes.error.issues
+                .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+                .join(", "),
+            );
           }
         }}
       >
