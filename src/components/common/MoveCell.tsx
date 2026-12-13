@@ -18,7 +18,7 @@ interface MoveCellProps {
   ref?: RefObject<HTMLButtonElement>;
 }
 
-function MoveCell(props: MoveCellProps) {
+function MoveCell({ ref, ...props }: MoveCellProps) {
   const [moveNotationType] = useAtom(moveNotationTypeAtom);
   const [showComments] = useAtom(currentShowCommentsAtom);
   const visualAnnotation = showComments ? props.annotations[0] : "";
@@ -49,8 +49,9 @@ function MoveCell(props: MoveCellProps) {
 
   return (
     <Box
-      ref={props.ref}
+      ref={ref}
       component="button"
+      aria-current={props.isCurrentVariation ? "step" : undefined}
       className={`${classes.cell} ${props.fullWidth ? classes.cellFullWidth : ""}`}
       style={{
         "--light-color": baseLight,

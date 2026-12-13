@@ -1,3 +1,4 @@
+use once_cell::sync::OnceCell;
 use serde::{Deserialize, Serialize};
 use shakmaty::{
     fen::{Epd, Fen},
@@ -18,30 +19,26 @@ use super::{duckdb_pool_key, get_duckdb_pool, Connection, GameQuery, Sides};
 
 const POSITION_CACHE_CAPACITY: usize = 4096;
 
+type CachedStats = Arc<OnceCell<Vec<PositionStats>>>;
+
 #[derive(Default)]
 pub(crate) struct PositionCache {
-    entries: HashMap<String, Vec<PositionStats>>,
+    entries: HashMap<String, CachedStats>,
     order: VecDeque<String>,
 }
 
 impl PositionCache {
-    fn get_or_compute(
-        &mut self,
-        key: String,
-        compute: impl FnOnce() -> Result<Vec<PositionStats>, Error>,
-    ) -> Result<Vec<PositionStats>, Error> {
+    fn entry(&mut self, key: String) -> CachedStats {
         if let Some(stats) = self.entries.get(&key) {
-            return Ok(stats.clone());
+            return stats.clone();
         }
-        let stats = compute()?;
         if self.entries.len() == POSITION_CACHE_CAPACITY {
             if let Some(oldest) = self.order.pop_front() {
                 self.entries.remove(&oldest);
             }
         }
         self.order.push_back(key.clone());
-        self.entries.insert(key, stats.clone());
-        Ok(stats)
+        self.entries.entry(key).or_default().clone()
     }
 }
 
@@ -60,8 +57,6 @@ fn position_cache_key(position: &Chess, where_sql: &str) -> String {
         where_sql
     )
 }
-
-const INITIAL_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 #[derive(Debug, Clone, Deserialize, Type, PartialEq, Eq, Hash)]
 pub struct PositionQueryJs {
@@ -108,7 +103,7 @@ fn uci_to_san(uci_move: &str, position: &Chess) -> String {
     SanPlus::from_move(position.clone(), chess_move).to_string()
 }
 
-fn build_position_where_clauses(query: &GameQuery, full_fen: Option<&str>) -> Vec<String> {
+fn position_filters(query: &GameQuery) -> String {
     let mut clauses = Vec::new();
 
     if let Some(outcome) = query.outcome.as_deref() {
@@ -254,17 +249,17 @@ fn build_position_where_clauses(query: &GameQuery, full_fen: Option<&str>) -> Ve
         }
     }
 
-    if let Some(full_fen) = full_fen.filter(|fen| {
-        fen.split_whitespace().count() >= 2 && Fen::from_ascii(fen.as_bytes()).is_ok()
-    }) {
-        clauses.push(format!(
-            "matches_fen(movedata, {}, COALESCE(fen, {}))",
-            sql_literal(full_fen),
-            sql_literal(INITIAL_FEN)
-        ));
+    if clauses.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", clauses.join(" AND "))
     }
+}
 
-    clauses
+fn reference_position(fen: &str) -> Result<Chess, Error> {
+    let setup = Fen::from_ascii(fen.as_bytes())?.into_setup();
+    let castling_mode = CastlingMode::detect(&setup);
+    Ok(setup.position(castling_mode)?)
 }
 
 #[allow(dead_code)]
@@ -284,7 +279,7 @@ pub async fn search_position(
     _tab_id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(Vec<PositionStats>, Vec<NormalizedGame>), Error> {
-    let Some(position_query) = query.position.clone() else {
+    let Some(position_query) = query.position.as_ref() else {
         return Ok((vec![], vec![]));
     };
 
@@ -292,33 +287,26 @@ pub async fn search_position(
         return Ok((vec![], vec![]));
     }
 
-    let fen = Fen::from_ascii(position_query.fen.as_bytes())?;
-    let setup = fen.into_setup();
-    let castling_mode = CastlingMode::detect(&setup);
-    let reference_position: Chess = setup.position(castling_mode)?;
-
+    let reference_position = reference_position(&position_query.fen)?;
     let db_pool = get_duckdb_pool(&state, &file)?;
-    let cache = position_cache(&state, &file);
+    let where_sql = position_filters(&query);
+    let key = position_cache_key(&reference_position, &where_sql);
+    let entry = position_cache(&state, &file)
+        .lock()
+        .map_err(|_| std::io::Error::other("position cache mutex poisoned"))?
+        .entry(key);
 
-    let where_clauses = build_position_where_clauses(&query, None);
-
-    let where_sql = if where_clauses.is_empty() {
-        String::new()
-    } else {
-        format!("WHERE {}", where_clauses.join(" AND "))
-    };
+    if let Some(stats) = entry.get() {
+        return Ok((stats.clone(), vec![]));
+    }
 
     let matching_positions = format!(
         "SELECT result, next_move_at_fen(movedata, {}, fen) AS next_move FROM games {where_sql}",
         sql_literal(&position_query.fen),
     );
 
-    let key = position_cache_key(&reference_position, &where_sql);
     tokio::task::spawn_blocking(move || {
-        let mut cache = cache
-            .lock()
-            .map_err(|_| std::io::Error::other("position cache mutex poisoned"))?;
-        let openings = cache.get_or_compute(key, || {
+        let openings = entry.get_or_try_init(|| -> Result<_, Error> {
             let db = db_pool.get()?;
             let openings = query_position_stats(&db, &matching_positions)?
                 .into_iter()
@@ -330,7 +318,7 @@ pub async fn search_position(
             Ok(openings)
         })?;
 
-        Ok((openings, vec![]))
+        Ok((openings.clone(), vec![]))
     })
     .await
     .map_err(|err| std::io::Error::other(err.to_string()))?
@@ -340,8 +328,10 @@ fn query_position_stats(
     db: &Connection,
     matching_positions: &str,
 ) -> Result<Vec<PositionStats>, Error> {
+    // Materializing this narrow projection lets DuckDB filter NULL moves
+    // without evaluating next_move_at_fen again for every matching game.
     let sql = format!(
-        "WITH matching_positions AS ({matching_positions})
+        "WITH matching_positions AS MATERIALIZED ({matching_positions})
         SELECT next_move,
             COUNT(*) AS total_games,
             SUM(CASE WHEN result = '1-0' THEN 1 ELSE 0 END) AS white_wins,
@@ -372,7 +362,7 @@ pub async fn is_position_in_db(
     query: GameQuery,
     state: tauri::State<'_, AppState>,
 ) -> Result<bool, Error> {
-    let Some(position_query) = query.position.clone() else {
+    let Some(position_query) = query.position.as_ref() else {
         return Ok(false);
     };
 
@@ -380,22 +370,74 @@ pub async fn is_position_in_db(
         return Ok(false);
     }
 
+    let position = reference_position(&position_query.fen)?;
+    let filters = position_filters(&query);
+    let key = position_cache_key(&position, &filters);
     let db_pool = get_duckdb_pool(&state, &file)?;
-    let db = db_pool.get()?;
+    let cache = position_cache(&state, &file);
+    if let Some(stats) = cache
+        .lock()
+        .map_err(|_| std::io::Error::other("position cache mutex poisoned"))?
+        .entries
+        .get(&key)
+        .and_then(|entry| entry.get())
+    {
+        return Ok(!stats.is_empty());
+    }
 
-    let where_clauses = build_position_where_clauses(&query, Some(&position_query.fen));
-
-    let where_sql = if where_clauses.is_empty() {
-        String::new()
-    } else {
-        format!("WHERE {}", where_clauses.join(" AND "))
-    };
-
+    // Aix treats NULL as a standard start. Supplying a FEN here would
+    // force it to parse a custom position for every standard game.
+    let conjunction = if filters.is_empty() { "WHERE" } else { "AND" };
     let sql = format!(
-        "SELECT EXISTS(SELECT 1 FROM games {where_clause} LIMIT 1);",
-        where_clause = where_sql,
+        "SELECT EXISTS(SELECT 1 FROM games {filters} {conjunction} matches_fen(movedata, {}, fen) LIMIT 1)",
+        sql_literal(&position_query.fen),
     );
+    tokio::task::spawn_blocking(move || {
+        let db = db_pool.get()?;
+        Ok(db.query_row(&sql, [], |row| row.get::<_, bool>(0))?)
+    })
+    .await
+    .map_err(|err| std::io::Error::other(err.to_string()))?
+}
 
-    let exists = db.query_row(&sql, [], |row| row.get::<_, bool>(0))?;
-    Ok(exists)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cache_separates_filters_and_retries_failed_searches() {
+        let mut cache = PositionCache::default();
+        let pos = Chess::new();
+        let entry = cache.entry(position_cache_key(&pos, ""));
+        assert!(entry.get_or_try_init(|| Err(())).is_err());
+        let retry = cache.entry(position_cache_key(&pos, ""));
+        assert!(Arc::ptr_eq(&entry, &retry));
+        retry.set(vec![]).unwrap();
+        assert!(entry.get().unwrap().is_empty());
+        assert!(cache
+            .entry(position_cache_key(&pos, "WHERE result = '1-0'"))
+            .get()
+            .is_none());
+    }
+
+    #[test]
+    fn stats_keep_terminal_games_and_skip_absent_positions() {
+        let db = Connection::open_in_memory().unwrap();
+        let stats = query_position_stats(
+            &db,
+            "SELECT * FROM (VALUES
+            ('1-0', 'e2e4'), ('0-1', 'e2e4'), ('1/2-1/2', 'e2e4'),
+            ('*', '*'), ('1-0', NULL)) AS games(result, next_move)",
+        )
+        .unwrap();
+        assert_eq!(stats.len(), 2);
+        let first = &stats[0];
+        assert_eq!(first.move_, "e2e4");
+        assert_eq!(
+            (first.total, first.white, first.draw, first.black),
+            (3, 1, 1, 1)
+        );
+        assert_eq!(stats[1].move_, "*");
+        assert_eq!(stats[1].total, 1);
+    }
 }

@@ -18,7 +18,7 @@ import { commands, type Outcome, type Score, type Token } from "@/bindings";
 import { ANNOTATION_INFO, isBasicAnnotation, NAG_INFO } from "./annotation";
 import { parseSanOrUci, positionFromFen } from "./chessops";
 import { harmonicMean, isPrefix, mean } from "./misc";
-import { formatScore, getAccuracy, getCPLoss, INITIAL_SCORE } from "./score";
+import { formatScore, getAccuracy, getCPLoss, INITIAL_SCORE, resolveMateScore } from "./score";
 import {
     createNode,
     defaultTree,
@@ -622,7 +622,7 @@ export function getGameStats(root: TreeNode) {
         };
     }
 
-    let prevScore: Score = root.score ?? INITIAL_SCORE;
+    let prevScore = resolveMateScore((root.score ?? INITIAL_SCORE).value, root.fen);
     const cplosses: ColorMap<number[]> = {
         white: [],
         black: [],
@@ -645,9 +645,10 @@ export function getGameStats(root: TreeNode) {
         }
         const color = node.halfMoves % 2 === 1 ? "white" : "black";
         if (node.score) {
-            cplosses[color].push(getCPLoss(prevScore.value, node.score.value, color));
-            accuracies[color].push(getAccuracy(prevScore.value, node.score.value, color));
-            prevScore = node.score;
+            const score = resolveMateScore(node.score.value, node.fen);
+            cplosses[color].push(getCPLoss(prevScore, score, color));
+            accuracies[color].push(getAccuracy(prevScore, score, color));
+            prevScore = score;
         }
     }
     const whiteCPL = mean(cplosses.white);

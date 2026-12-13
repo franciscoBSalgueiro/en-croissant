@@ -1,14 +1,6 @@
-import {
-  Alert,
-  Group,
-  ScrollArea,
-  SegmentedControl,
-  Select,
-  Stack,
-  Tabs,
-  Text,
-} from "@mantine/core";
+import { Alert, Group, ScrollArea, Select, Stack, Tabs, Text } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
+import { IconCheck, IconCloud, IconDatabase } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { memo, useContext, useEffect, useState } from "react";
@@ -121,11 +113,35 @@ function DatabasePanel() {
     ?.accessToken;
   const missingExplorerToken = db !== "local" && !explorerToken;
 
-  const { data: databases } = useSWR(db === "local" ? "databases" : null, () => getDatabases());
+  const { data: databases } = useSWR("databases", () => getDatabases());
 
-  const dbSelectData = (databases ?? [])
+  const localDbItems = (databases ?? [])
     .filter((d) => d.type === "success")
-    .map((d) => ({ value: d.file, label: d.title || d.filename }));
+    .map((d) => ({ value: `local:${d.file}`, label: d.title || d.filename }));
+
+  const dbSelectData = [
+    ...(localDbItems.length > 0 ? [{ group: t("Board.Database.Local"), items: localDbItems }] : []),
+    {
+      group: t("Import.Online"),
+      items: [
+        { value: "lch_all", label: t("Board.Database.LichessAll") },
+        { value: "lch_master", label: t("Board.Database.LichessMaster") },
+      ],
+    },
+  ];
+
+  const selectedDbValue =
+    db === "local" ? (referenceDatabase ? `local:${referenceDatabase}` : null) : db;
+
+  const handleDbChange = (value: string | null) => {
+    if (!value) return;
+    if (value === "lch_all" || value === "lch_master") {
+      setDb(value);
+    } else if (value.startsWith("local:")) {
+      setDb("local");
+      setReferenceDatabase(value.slice("local:".length));
+    }
+  };
 
   useEffect(() => {
     if (db === "local") {
@@ -196,33 +212,31 @@ function DatabasePanel() {
 
   const header = (
     <>
-      <Group justify="space-between" w="100%" wrap="nowrap">
-        <Group>
-          <SegmentedControl
-            data={[
-              { label: t("Board.Database.Local"), value: "local" },
-              { label: t("Board.Database.LichessAll"), value: "lch_all" },
-              { label: t("Board.Database.LichessMaster"), value: "lch_master" },
-            ]}
-            value={db}
-            onChange={(value) => setDb(value as "local" | "lch_all" | "lch_master")}
-          />
-
-          {db === "local" && (
-            <Select
-              data={dbSelectData}
-              value={referenceDatabase}
-              onChange={(value) => {
-                setReferenceDatabase(value);
-              }}
-              placeholder={t("Board.Database.SelectReference")}
-              size="sm"
-              flex={1}
-              maw={200}
-              allowDeselect={false}
-            />
+      <Group justify="space-between" w="100%" wrap="nowrap" gap="sm">
+        <Select
+          data={dbSelectData}
+          value={selectedDbValue}
+          onChange={handleDbChange}
+          placeholder={t("Board.Database.SelectReference")}
+          leftSection={db === "local" ? <IconDatabase size="1rem" /> : <IconCloud size="1rem" />}
+          renderOption={({ option, checked }) => (
+            <Group gap="xs" wrap="nowrap" flex={1} miw={0}>
+              {option.value.startsWith("local:") ? (
+                <IconDatabase size="1rem" style={{ flexShrink: 0 }} />
+              ) : (
+                <IconCloud size="1rem" style={{ flexShrink: 0 }} />
+              )}
+              <Text size="sm" truncate flex={1}>
+                {option.label}
+              </Text>
+              {checked && <IconCheck size="1rem" style={{ flexShrink: 0, opacity: 0.6 }} />}
+            </Group>
           )}
-        </Group>
+          size="sm"
+          flex={1}
+          maw={tabType === "options" ? undefined : 300}
+          allowDeselect={false}
+        />
 
         {tabType !== "options" && (
           <Text style={{ whiteSpace: "nowrap" }}>
@@ -329,7 +343,7 @@ function PanelWithError(props: {
   if (props.missingExplorerToken && props.type !== "local") {
     children = (
       <Alert color="yellow">
-        {t("Board.Database.ExplorerAuthRequired1")} <Link to="/accounts">Users</Link>{" "}
+        {t("Board.Database.ExplorerAuthRequired1")} <Link to="/accounts">{t("SideBar.User")}</Link>{" "}
         {t("Board.Database.ExplorerAuthRequired2")}
       </Alert>
     );

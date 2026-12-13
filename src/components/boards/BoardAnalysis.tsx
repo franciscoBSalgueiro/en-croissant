@@ -194,6 +194,7 @@ function BoardAnalysis() {
       <DetachedEval />
       <GameNotation
         topBar
+        showBranchChoices={!practicing}
         controls={
           <BoardControls
             editingMode={editingMode}

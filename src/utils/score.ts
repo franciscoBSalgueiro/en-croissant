@@ -3,6 +3,7 @@ import type { Color } from "chessops";
 import { match } from "ts-pattern";
 import type { BestMoves, Score, ScoreValue } from "@/bindings";
 import type { Annotation } from "./annotation";
+import { positionFromFen } from "./chessops";
 
 export const INITIAL_SCORE: Score = {
     value: {
@@ -33,6 +34,16 @@ export function formatScore(score: ScoreValue, precision = 2): string {
 
 export function getWinChance(centipawns: number) {
     return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * centipawns)) - 1);
+}
+
+// Mate zero has no sign. Resolve its winner from the actual position, without
+// changing the stored score (which must still round-trip as [%eval #0]). The
+// signed sentinel is only for consumers that normalize mate scores by sign.
+export function resolveMateScore(score: ScoreValue, fen: string): ScoreValue {
+    if (score.type !== "mate" || score.value !== 0) return score;
+    const [position] = positionFromFen(fen);
+    if (!position?.isCheckmate()) return score;
+    return { type: "mate", value: position.turn === "white" ? -1 : 1 };
 }
 
 export function normalizeScore(score: ScoreValue, color: Color): number {

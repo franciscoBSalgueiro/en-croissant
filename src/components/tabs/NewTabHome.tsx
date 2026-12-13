@@ -177,36 +177,28 @@ export default function NewTabHome({ id }: { id: string }) {
     [setTabs, setActiveTab, store, navigate],
   );
 
+  const updateTab = (name: string, type: Tab["type"]) => {
+    setTabs((prev: Tab[]) =>
+      prev.some((tab) => tab.value === id)
+        ? prev.map((tab) => (tab.value === id ? { ...tab, name, type } : tab))
+        : prev,
+    );
+  };
+
   const cards = [
     {
       icon: <IconChess size={60} />,
       title: t("Home.Card.PlayChess.Title"),
       description: t("Home.Card.PlayChess.Desc"),
       label: t("Home.Card.PlayChess.Button"),
-      onClick: () => {
-        setTabs((prev: Tab[]) => {
-          const tab = prev.find((t) => t.value === id);
-          if (!tab) return prev;
-          tab.name = t("Home.NewGame");
-          tab.type = "play";
-          return [...prev];
-        });
-      },
+      onClick: () => updateTab(t("Home.NewGame"), "play"),
     },
     {
       icon: <Chessboard size={60} />,
       title: t("Home.Card.AnalysisBoard.Title"),
       description: t("Home.Card.AnalysisBoard.Desc"),
       label: t("Home.Card.AnalysisBoard.Button"),
-      onClick: () => {
-        setTabs((prev: Tab[]) => {
-          const tab = prev.find((t) => t.value === id);
-          if (!tab) return prev;
-          tab.name = t("Home.Card.AnalysisBoard.Title");
-          tab.type = "analysis";
-          return [...prev];
-        });
-      },
+      onClick: () => updateTab(t("Home.Card.AnalysisBoard.Title"), "analysis"),
     },
     {
       icon: <IconTargetArrow size={60} />,
@@ -231,15 +223,7 @@ export default function NewTabHome({ id }: { id: string }) {
       title: t("Home.Card.Puzzle.Title"),
       description: t("Home.Card.Puzzle.Desc"),
       label: t("Home.Card.Puzzle.Button"),
-      onClick: () => {
-        setTabs((prev) => {
-          const tab = prev.find((t) => t.value === id);
-          if (!tab) return prev;
-          tab.name = t("Home.PuzzleTraining");
-          tab.type = "puzzles";
-          return [...prev];
-        });
-      },
+      onClick: () => updateTab(t("Home.PuzzleTraining"), "puzzles"),
     },
   ];
 
