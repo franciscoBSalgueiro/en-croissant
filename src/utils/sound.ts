@@ -10,7 +10,7 @@ const audioPool = Array.from({ length: POOL_SIZE }, () => new Audio());
 let poolIndex = 0;
 
 let soundServerPort: number | null = null;
-const soundUrlCache = new Map<string, string>();
+const soundUrlCache = new Map<string, string[]>();
 
 function isLinux(): boolean {
     try {
@@ -21,6 +21,41 @@ function isLinux(): boolean {
 }
 
 let lastTime = 0;
+// returns the sound type based on moves i.e. check, capture, castles and checkmate
+type SoundType = "Move" | "Capture" | "Check" | "Castles" | "Checkmate";
+
+export function getSoundType(
+    capture: boolean,
+    check: boolean,
+    castles = false,
+    checkmate = false,
+): SoundType {
+    if (checkmate) {
+        return "Checkmate";
+    }
+    if (castles) {
+        return "Castles";
+    }
+    if (check) {
+        return "Check";
+    }
+    if (capture) {
+        return "Capture";
+    }
+    return "Move";
+}
+
+export function getSoundTypes(type: SoundType): SoundType[] {
+    switch (type) {
+        case "Checkmate":
+            return ["Checkmate", "Check", "Move"];
+        case "Check":
+        case "Castles":
+            return [type, "Move"];
+        default:
+            return [type];
+    }
+}
 
 async function getSoundServerPort(): Promise<number> {
     if (soundServerPort !== null) {
@@ -34,7 +69,7 @@ async function getSoundServerPort(): Promise<number> {
     throw new Error("Failed to get sound server port");
 }
 
-export function playSound(capture: boolean, check: boolean) {
+export function playSound(capture: boolean, check: boolean, castles = false, checkmate = false) {
     // only play at most 1 sound every 75ms
     const now = Date.now();
     if (now - lastTime < 75) {
@@ -46,50 +81,70 @@ export function playSound(capture: boolean, check: boolean) {
     const collection = store.get(soundCollectionAtom);
     const volume = store.get(soundVolumeAtom);
 
-    let type = "Move";
-    if (capture) {
-        type = "Capture";
-    }
-    if (collection !== "standard" && check) {
-        type = "Check";
-    }
+    const type = getSoundType(capture, check, castles, checkmate);
+    const soundTypes = getSoundTypes(type);
 
     const cacheKey = `${collection}/${type}`;
 
-    const playWithUrl = (url: string) => {
+    const playWithUrls = (urls: string[]) => {
+        const [url, ...fallbackUrls] = urls;
+        if (!url) {
+            console.error(`No sound resources available for ${collection}/${type}`);
+            return;
+        }
+
         const player = audioPool[poolIndex];
         poolIndex = (poolIndex + 1) % POOL_SIZE;
 
         player.src = url;
         player.volume = volume;
-        player.play().catch((e) => console.error("Audio playback error:", e));
+        player.play().catch((error) => {
+            if (fallbackUrls.length > 0) {
+                playWithUrls(fallbackUrls);
+            } else {
+                console.error("Audio playback error:", error);
+            }
+        });
     };
 
     if (isLinux()) {
         getSoundServerPort()
             .then((port) => {
-                const url = `http://127.0.0.1:${port}/${collection}/${type}.mp3`;
-                playWithUrl(url);
+                const urls = soundTypes.map(
+                    (soundType) => `http://127.0.0.1:${port}/${collection}/${soundType}.mp3`,
+                );
+                playWithUrls(urls);
             })
-            .catch(() => {
-                // fails if Tauri APIs are unavailable (e.g., in tests)
+            .catch((error) => {
+                console.error("Failed to load sound server:", error);
             });
     } else {
-        const path = `sound/${collection}/${type}.mp3`;
-
         if (soundUrlCache.has(cacheKey)) {
-            playWithUrl(soundUrlCache.get(cacheKey)!);
+            playWithUrls(soundUrlCache.get(cacheKey)!);
             return;
         }
-        resolveResource(path)
-            .then((filePath) => {
-                const assetUrl = convertFileSrc(filePath);
-                soundUrlCache.set(cacheKey, assetUrl);
 
-                playWithUrl(assetUrl);
-            })
-            .catch(() => {
-                // fails if Tauri APIs are unavailable (e.g., in tests)
-            });
+        const resolveSoundUrls = async () => {
+            const urls: string[] = [];
+            let lastError: unknown;
+
+            for (const soundType of soundTypes) {
+                try {
+                    const filePath = await resolveResource(`sound/${collection}/${soundType}.mp3`);
+                    urls.push(convertFileSrc(filePath));
+                } catch (error) {
+                    lastError = error;
+                }
+            }
+
+            if (urls.length === 0) {
+                console.error("Failed to resolve sound resources:", lastError);
+                return;
+            }
+
+            soundUrlCache.set(cacheKey, urls);
+            playWithUrls(urls);
+        };
+        void resolveSoundUrls();
     }
 }
