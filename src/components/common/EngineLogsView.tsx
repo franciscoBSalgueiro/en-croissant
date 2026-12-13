@@ -159,7 +159,8 @@ function LogLine({ log, style }: { log: EngineLog; style: React.CSSProperties })
       px="xs"
       style={{
         ...style,
-        borderBottom: "1px solid var(--mantine-color-dark-5)",
+        borderBottom:
+          "1px solid light-dark(var(--mantine-color-default-border), var(--mantine-color-dark-5))",
       }}
     >
       <Badge variant="light" color={isGui ? "blue" : "teal"} w="3.5rem" style={{ flexShrink: 0 }}>
@@ -177,7 +178,11 @@ function LogLine({ log, style }: { log: EngineLog; style: React.CSSProperties })
           lineClamp={1}
           fz="xs"
           ff="monospace"
-          c={isGui ? "blue.3" : "dimmed"}
+          c={
+            isGui
+              ? "light-dark(var(--mantine-color-blue-8), var(--mantine-color-blue-3))"
+              : "dimmed"
+          }
           style={{ userSelect: "text", cursor: "default" }}
         >
           {log.value.trim()}

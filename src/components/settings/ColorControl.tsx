@@ -3,6 +3,7 @@ import {
   ColorSwatch,
   Group,
   Input,
+  isLightColor,
   useComputedColorScheme,
   useMantineTheme,
 } from "@mantine/core";
@@ -26,7 +27,12 @@ export default function ColorControl() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        color: colorScheme === "dark" ? theme.colors[color][2] : theme.white,
+        color:
+          colorScheme === "dark"
+            ? theme.colors[color][2]
+            : isLightColor(theme.colors[color][5])
+              ? theme.black
+              : theme.white,
         flex: "1 0 calc(15% - 4px)",
       }}
     >
