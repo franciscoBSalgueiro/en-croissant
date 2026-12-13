@@ -19,6 +19,7 @@ export default defineConfig({
         "zh-TW",
         "de-DE",
         "cs-CZ",
+        "ar-EG",
     ],
     extract: {
         input: ["src/**/*.{ts,tsx}"],
