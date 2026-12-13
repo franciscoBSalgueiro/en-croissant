@@ -24,6 +24,7 @@ import {
 } from "@/state/atoms";
 import type { Tab } from "@/utils/tabs";
 import { createTab } from "@/utils/tabs";
+import { formatRelativeTime } from "@/utils/format";
 import { unwrap } from "@/utils/unwrap";
 import CreateRepertoireModal from "./CreateRepertoireModal";
 import ImportModal from "./ImportModal";
@@ -38,14 +39,11 @@ import {
 } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import dayjs from "dayjs";
-import relativeTime from "dayjs/plugin/relativeTime";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
 import { getStats } from "@/components/files/opening";
 import Chessboard from "../icons/Chessboard";
 import { FileIcon } from "@/components/files/FileIcon";
-
-dayjs.extend(relativeTime);
 
 function RecentFileDuePositions({ file }: { file: string }) {
   const [deck] = useAtom(
@@ -67,6 +65,7 @@ function RecentFileDuePositions({ file }: { file: string }) {
 }
 
 function RecentFileRow({ file, onOpen }: { file: RecentFile; onOpen: (file: RecentFile) => void }) {
+  const { i18n } = useTranslation();
   const displayName = file.name.replace(/\.pgn$/i, "");
 
   return (
@@ -94,7 +93,7 @@ function RecentFileRow({ file, onOpen }: { file: RecentFile; onOpen: (file: Rece
             <Group gap={4} wrap="nowrap">
               <IconClock size={14} style={{ color: "var(--mantine-color-dimmed)" }} />
               <Text size="xs" c="dimmed">
-                {dayjs(file.lastOpened).fromNow()}
+                {formatRelativeTime(file.lastOpened, i18n.resolvedLanguage)}
               </Text>
             </Group>
           </Tooltip>

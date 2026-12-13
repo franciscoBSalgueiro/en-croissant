@@ -117,3 +117,46 @@ export function roundKeepSum(numbers: number[], targetSum = 100): number[] {
 
     return mappedNumbers.sort((a, b) => a.index - b.index).map((item) => item.flooredValue);
 }
+
+// Ordered from largest to smallest. `next` is how many of this unit make up
+// the following larger unit (used to promote values like 60 minutes).
+const RELATIVE_UNITS: { unit: Intl.RelativeTimeFormatUnit; seconds: number; next?: number }[] = [
+    { unit: "year", seconds: 365 * 86400 },
+    { unit: "month", seconds: 30 * 86400, next: 12 },
+    { unit: "day", seconds: 86400, next: 30 },
+    { unit: "hour", seconds: 3600, next: 24 },
+    { unit: "minute", seconds: 60, next: 60 },
+    { unit: "second", seconds: 1, next: 60 },
+];
+
+export function formatDateTime(date: Date | number, locale?: string): string {
+    return new Intl.DateTimeFormat(locale, {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    }).format(date);
+}
+
+export function formatRelativeTime(
+    date: Date | number,
+    locale?: string,
+    now: Date | number = Date.now(),
+): string {
+    const diffSec = (new Date(date).getTime() - new Date(now).getTime()) / 1000;
+    if (!Number.isFinite(diffSec)) return "";
+    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    const abs = Math.abs(diffSec);
+    // Largest unit that fits (truncating), falling back to seconds.
+    let index = RELATIVE_UNITS.findIndex(({ seconds }) => abs >= seconds);
+    if (index === -1) index = RELATIVE_UNITS.length - 1;
+    let { unit, seconds, next } = RELATIVE_UNITS[index];
+    const sign = Math.sign(diffSec);
+    let value = sign * Math.round(abs / seconds);
+    // Rounding may reach the next unit (e.g. 3599 s -> 60 min): promote it.
+    if (next !== undefined && index > 0 && Math.abs(value) >= next) {
+        unit = RELATIVE_UNITS[index - 1].unit;
+        value = sign;
+    }
+    return rtf.format(value || 0, unit);
+}
