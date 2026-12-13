@@ -1,4 +1,4 @@
-import { Box, rgba, useMantineTheme } from "@mantine/core";
+import { Box, darken, rgba, useMantineTheme } from "@mantine/core";
 import { IconFlag } from "@tabler/icons-react";
 import { useAtom } from "jotai";
 import type { ReactNode, RefObject } from "react";
@@ -34,7 +34,7 @@ function MoveCell({ ref, ...props }: MoveCellProps) {
   let lightBg = "transparent";
 
   if (color !== "gray") {
-    baseLight = theme.colors[color][6];
+    baseLight = darken(theme.colors[color][6], 0.45);
     hoverLight = rgba(baseLight, hoverOpacity);
     baseDark = theme.colors[color][6];
     hoverDark = rgba(baseDark, hoverOpacity);

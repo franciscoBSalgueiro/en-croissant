@@ -239,18 +239,35 @@ export default function NewTabHome({ id }: { id: string }) {
       <Stack gap="lg" pt="sm">
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
           {cards.map((card) => (
-            <Card shadow="sm" p="lg" radius="md" withBorder key={card.title}>
-              <Stack align="center" h="100%" justify="space-between">
-                {card.icon}
+            <Card
+              className={classes.actionCard}
+              shadow="sm"
+              p="lg"
+              radius="md"
+              withBorder
+              key={card.title}
+            >
+              <Stack align="center" h="100%">
+                <Box className={classes.icon}>{card.icon}</Box>
 
-                <Box style={{ textAlign: "center" }}>
+                <Box ta="center" flex={1}>
                   <Text fw={500}>{card.title}</Text>
-                  <Text size="sm" c="dimmed">
+                  <Text
+                    size="sm"
+                    c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dimmed))"
+                  >
                     {card.description}
                   </Text>
                 </Box>
 
-                <Button variant="light" fullWidth mt="md" radius="md" onClick={card.onClick}>
+                <Button
+                  variant="light"
+                  fullWidth
+                  mt="md"
+                  radius="md"
+                  className={classes.actionButton}
+                  onClick={card.onClick}
+                >
                   {card.label}
                 </Button>
               </Stack>
@@ -258,7 +275,7 @@ export default function NewTabHome({ id }: { id: string }) {
           ))}
         </SimpleGrid>
 
-        <Card shadow="sm" p="md" radius="md" withBorder>
+        <Card className={classes.recentCard} shadow="sm" p="md" radius="md" withBorder>
           <Text fw={600} size="lg" mb="xs">
             {t("Home.RecentFiles.Title")}
           </Text>

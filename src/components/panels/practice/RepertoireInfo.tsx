@@ -711,7 +711,8 @@ function MoveRow({
       px="xs"
       className={classes.moveRow}
       style={{
-        borderBottom: "1px solid var(--mantine-color-dark-5)",
+        borderBottom:
+          "1px solid light-dark(var(--mantine-color-default-border), var(--mantine-color-dark-5))",
         borderRadius: 0,
         opacity: dimmed ? 0.45 : 1,
       }}
@@ -787,7 +788,8 @@ function GapButton({
       py="sm"
       px="xs"
       style={{
-        borderBottom: "1px solid var(--mantine-color-dark-5)",
+        borderBottom:
+          "1px solid light-dark(var(--mantine-color-default-border), var(--mantine-color-dark-5))",
         borderRadius: 0,
       }}
     >
