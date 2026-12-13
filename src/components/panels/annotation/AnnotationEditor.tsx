@@ -6,7 +6,7 @@ import { Markdown } from "@tiptap/markdown";
 import { useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { atom, useAtom, useAtomValue } from "jotai";
-import { useContext } from "react";
+import { useContext, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
@@ -28,10 +28,13 @@ function AnnotationEditor() {
   const currentNode = getNodeAtPath(root, position);
   const spellCheck = useAtomValue(spellCheckAtom);
   const sourceLabel = t("RichText.Source", { defaultValue: "Toggle Markdown source" });
+  // The mode the editor was last created in. The editor is recreated on every move, but it
+  // only takes the focus when it is first shown or when switching back from the Markdown
+  // source, so the move hotkeys keep working while stepping through the game.
+  const createdModeRef = useRef<EditorMode | null>(null);
 
   const editor = useEditor(
     {
-      autofocus: isSourceMode ? false : "end",
       editable: !isSourceMode,
       extensions: [
         StarterKit.configure({
@@ -45,6 +48,12 @@ function AnnotationEditor() {
       ],
       content: currentNode.comment || null,
       contentType: "markdown",
+      onCreate: ({ editor }) => {
+        if (!isSourceMode && createdModeRef.current !== editorMode) {
+          editor.commands.focus("end");
+        }
+        createdModeRef.current = editorMode;
+      },
       onUpdate: ({ editor }) => {
         setComment(editor.getMarkdown());
       },

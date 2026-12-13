@@ -1,9 +1,9 @@
 .cell {
   all: unset;
-  font-size: 0.9rem;
-  font-weight: 600;
+  font-size: var(--move-font-size, 0.9rem);
+  font-weight: var(--move-weight, 600);
   display: inline-block;
-  padding: 6px;
+  padding: var(--move-padding, 6px);
   border-radius: 4px;
   white-space: nowrap;
   cursor: pointer;
