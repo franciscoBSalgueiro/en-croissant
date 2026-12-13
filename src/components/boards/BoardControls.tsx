@@ -39,6 +39,7 @@ interface BoardControlsProps {
   saveFile?: () => void;
   canTakeBack?: boolean;
   onTakeBack?: () => void;
+  onAnalyzeGame?: () => void | Promise<void>;
   disableVariations?: boolean;
   allowEditing?: boolean;
 }
@@ -50,6 +51,7 @@ function BoardControls({
   saveFile,
   canTakeBack,
   onTakeBack,
+  onAnalyzeGame,
   disableVariations,
   allowEditing,
 }: BoardControlsProps) {
@@ -86,7 +88,11 @@ function BoardControls({
   async function changeTabType() {
     if (creatingPlayTab.current) return;
     if (currentTab?.type !== "analysis") {
-      setCurrentTab((tab) => ({ ...tab, type: "analysis" }));
+      if (onAnalyzeGame) {
+        await onAnalyzeGame();
+      } else {
+        setCurrentTab((tab) => ({ ...tab, type: "analysis" }));
+      }
       return;
     }
 

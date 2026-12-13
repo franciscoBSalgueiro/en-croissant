@@ -133,6 +133,9 @@ function BoardGame() {
   const boardRef = useRef(null);
   const cgRef = useRef<ChessgroundRef>(null);
   const [gameState, setGameState] = useAtom(currentGameStateAtom);
+  const gameStateRef = useRef(gameState);
+  gameStateRef.current = gameState;
+  const switchingToAnalysisRef = useRef(false);
   const [players, setPlayers] = useAtom(currentPlayersAtom);
 
   const [whiteTime, setWhiteTime] = useState<number | null>(null);
@@ -225,12 +228,6 @@ function BoardGame() {
     },
     [root, setFen, appendMove],
   );
-
-  function changeToAnalysisMode() {
-    setTabs((prev) =>
-      prev.map((tab) => (tab.value === activeTab ? { ...tab, type: "analysis" } : tab)),
-    );
-  }
 
   const [pos, error] = useMemo(() => {
     let node = root;
@@ -496,6 +493,7 @@ function BoardGame() {
 
       syncTreeWithMovesRef.current(mapBackendMoves(payload.moves));
 
+      gameStateRef.current = "gameOver";
       setGameState("gameOver");
       setResult(gameResultToOutcome(payload.result));
     });
@@ -561,8 +559,48 @@ function BoardGame() {
   async function handleAbort() {
     if (!gameId) return;
     await commands.abortGame(gameId);
+    gameStateRef.current = "gameOver";
     setGameState("gameOver");
     setResult("*");
+  }
+
+  async function changeToAnalysisMode() {
+    if (switchingToAnalysisRef.current) return;
+    switchingToAnalysisRef.current = true;
+
+    const currentTab = activeTab;
+    const wasPlaying = gameStateRef.current === "playing";
+    try {
+      if (wasPlaying && gameId) {
+        const result = await commands.abortGame(gameId);
+        if (result.status === "error") {
+          console.error("Failed to abort game:", result.error);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to abort game:", err);
+    } finally {
+      if (throttleTimerRef.current) {
+        clearTimeout(throttleTimerRef.current);
+        throttleTimerRef.current = null;
+      }
+      if (pendingMovesRef.current) {
+        syncTreeWithMovesRef.current(pendingMovesRef.current);
+        pendingMovesRef.current = null;
+      }
+      if (wasPlaying && gameId) {
+        if (gameStateRef.current === "playing") {
+          gameStateRef.current = "gameOver";
+          setGameState("gameOver");
+          setResult("*");
+        }
+        setGameId(null);
+      }
+      switchingToAnalysisRef.current = false;
+      setTabs((prev) =>
+        prev.map((tab) => (tab.value === currentTab ? { ...tab, type: "analysis" } : tab)),
+      );
+    }
   }
 
   async function handleResign() {
@@ -765,7 +803,7 @@ function BoardGame() {
                     )}
                     <Button
                       variant="default"
-                      onClick={() => changeToAnalysisMode()}
+                      onClick={() => void changeToAnalysisMode()}
                       leftSection={<IconZoomCheck />}
                     >
                       Analyze
@@ -806,6 +844,7 @@ function BoardGame() {
                   dirty={false}
                   canTakeBack={onePlayerIsEngine}
                   onTakeBack={onTakeBack}
+                  onAnalyzeGame={changeToAnalysisMode}
                   disableVariations
                   allowEditing={gameState === "settingUp"}
                 />
