@@ -21,6 +21,16 @@ export default function PageSearch({
       size="sm"
       style={{ flexGrow: 1 }}
       leftSection={<IconSearch size="1rem" />}
+      rightSection={
+        value && (
+          <Input.ClearButton
+            onClick={() => {
+              onChange("");
+              inputRef.current?.focus();
+            }}
+          />
+        )
+      }
       placeholder={t("Common.Search")}
       aria-label={t("Common.Search")}
       value={value}
