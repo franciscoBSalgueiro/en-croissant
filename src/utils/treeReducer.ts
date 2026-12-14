@@ -17,6 +17,7 @@ export interface TreeNode {
     fen: string;
     move: Move | null;
     san: string | null;
+    illegalMove?: boolean;
     children: TreeNode[];
     score: Score | null;
     depth: number | null;
@@ -115,11 +116,13 @@ export function createNode({
     fen,
     move,
     san,
+    illegalMove,
     halfMoves,
     clock,
 }: {
     move: Move;
     san: string;
+    illegalMove?: boolean;
     fen: string;
     halfMoves: number;
     clock?: number;
@@ -128,6 +131,7 @@ export function createNode({
         fen,
         move,
         san,
+        ...(illegalMove ? { illegalMove: true } : {}),
         clock: clock !== undefined ? clock / 1000 : undefined,
         children: [],
         score: null,
@@ -184,12 +188,25 @@ export const getNodeAtPath = (node: TreeNode, path: number[]): TreeNode => {
     return currentNode;
 };
 
+export function hasIllegalMoveOnPath(root: TreeNode, path: number[]): boolean {
+    let node = root;
+    for (const index of path) {
+        const child = node.children[index];
+        if (!child) return false;
+        if (child.illegalMove) return true;
+        node = child;
+    }
+    return false;
+}
+
 export function getTreeStructureHash(node: TreeNode): string {
     const parts: string[] = [];
     const stack: TreeNode[] = [node];
     while (stack.length > 0) {
         const n = stack.pop()!;
-        parts.push(`${n.fen}|${n.san ?? ""}|${n.halfMoves}|${n.children.length}`);
+        parts.push(
+            `${n.fen}|${n.san ?? ""}|${n.illegalMove ? 1 : 0}|${n.halfMoves}|${n.children.length}`,
+        );
         for (let i = n.children.length - 1; i >= 0; i--) {
             stack.push(n.children[i]);
         }

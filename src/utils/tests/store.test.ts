@@ -4,6 +4,7 @@ import { parseSan } from "chessops/san";
 import { beforeEach, expect, test } from "vitest";
 import { createTreeStore } from "@/state/store/tree";
 import { createNode, defaultTree, type TreeState } from "@/utils/treeReducer";
+import { positionFromFen } from "@/utils/chessops";
 
 const store = createTreeStore();
 
@@ -207,6 +208,25 @@ test("should handle makeMove", () => {
             ],
         },
     });
+});
+
+test("can record an illegal move without merging a different move with the same SAN", () => {
+    store.getState().makeMove({ payload: parseUci("e2e5")! });
+    expect(store.getState().root.children).toHaveLength(0);
+
+    store.setState(defaultTree("4k3/8/8/8/4P3/8/4P3/K7 w - - 0 1"));
+    store.getState().makeMove({ payload: parseUci("e2e5")!, allowIllegal: true });
+    expect(store.getState().currentNode().san).toBe("e5");
+    expect(store.getState().currentNode().illegalMove).toBe(true);
+
+    store.getState().goToStart();
+    store.getState().makeMove({ payload: parseUci("e4e5")! });
+    expect(store.getState().root.children).toHaveLength(2);
+    expect(store.getState().root.children.map((child) => child.san)).toEqual(["e5", "e5"]);
+
+    const [position] = positionFromFen(store.getState().root.children[0].fen);
+    expect(position?.turn).toBe("black");
+    expect(position?.board.pawn.has(36)).toBe(true);
 });
 
 test("should handle makeMoves", () => {

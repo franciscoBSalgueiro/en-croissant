@@ -1,5 +1,15 @@
 import type { DrawBrushes, DrawShape } from "@lichess-org/chessground/draw";
-import { ActionIcon, Box, Center, Group, Text, useMantineTheme } from "@mantine/core";
+import {
+  ActionIcon,
+  Box,
+  Button,
+  Center,
+  Group,
+  Modal,
+  Stack,
+  Text,
+  useMantineTheme,
+} from "@mantine/core";
 import { useElementSize } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { IconChevronRight } from "@tabler/icons-react";
@@ -14,7 +24,6 @@ import {
 } from "chessops";
 import { chessgroundDests, chessgroundMove } from "chessops/compat";
 import { makeFen, parseFen } from "chessops/fen";
-import { makeSan } from "chessops/san";
 import { useAtom, useAtomValue } from "jotai";
 import { memo, useCallback, useContext, useMemo, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -25,6 +34,7 @@ import { useShallow } from "zustand/react/shallow";
 import { Chessground, type ChessgroundRef } from "@/chessground/Chessground";
 import {
   autoPromoteAtom,
+  allowIllegalMoves,
   bestMovesFamily,
   currentEvalOpenAtom,
   currentShowCommentsAtom,
@@ -50,9 +60,16 @@ import {
 import { keyMapAtom } from "@/state/keybinds";
 import classes from "@/styles/Chessboard.module.css";
 import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
-import { getMoveDestination, getVariationLine } from "@/utils/chess";
-import { chessopsError, forceEnPassant, positionFromFen } from "@/utils/chessops";
+import { getEngineSearchPosition, getMoveDestination, getVariationLine } from "@/utils/chess";
+import {
+  chessopsError,
+  forceEnPassant,
+  formatMoveSan,
+  getLegalCastlingSide,
+  positionFromFen,
+} from "@/utils/chessops";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
+import { hasIllegalMoveOnPath } from "@/utils/treeReducer";
 import ShowMaterial from "../common/ShowMaterial";
 import { TreeStateContext } from "../common/TreeStateContext";
 import FideInfo from "../databases/FideInfo";
@@ -111,13 +128,15 @@ function Board({
     store,
     useShallow((s) => getVariationLine(s.root, s.position)),
   );
+  const hasIllegalMoves = useStore(store, (s) => hasIllegalMoveOnPath(s.root, s.position));
   const headers = useStore(store, (s) => s.headers);
   const currentNode = useStore(store, (s) => s.currentNode());
 
+  const enginePosition = getEngineSearchPosition(rootFen, currentNode.fen, moves, hasIllegalMoves);
   const arrows = useAtomValue(
     bestMovesFamily({
-      fen: rootFen,
-      gameMoves: moves,
+      fen: enginePosition.fen,
+      gameMoves: enginePosition.moves,
     }),
   );
 
@@ -134,6 +153,7 @@ function Board({
   const [blackFideOpen, setBlackFideOpen] = useState(false);
 
   const moveInput = useAtomValue(moveInputAtom);
+  const allowIllegal = useAtomValue(allowIllegalMoves) && !practicing && !onMove && !viewOnly;
   const showDests = useAtomValue(showDestsAtom);
   const moveHighlight = useAtomValue(moveHighlightAtom);
   const showArrows = useAtomValue(showArrowsAtom);
@@ -142,15 +162,21 @@ function Board({
   const eraseDrawablesOnClick = useAtomValue(eraseDrawablesOnClickAtom);
   const autoPromote = useAtomValue(autoPromoteAtom);
   const forcedEP = useAtomValue(forcedEnPassantAtom);
+  const allowNonLegalMove = allowIllegal || (forcedEP && !practicing);
   const showCoordinates = useAtomValue(showCoordinatesAtom);
   const materialDisplay = useAtomValue(materialDisplayAtom);
 
   let dests: Map<SquareName, SquareName[]> = pos ? chessgroundDests(pos) : new Map();
-  if (forcedEP && pos) {
+  if (forcedEP && pos && !allowIllegal) {
     dests = forceEnPassant(dests, pos);
   }
 
   const [pendingMove, setPendingMove] = useState<NormalMove | null>(null);
+  const [pendingCastleMove, setPendingCastleMove] = useState<{
+    move: NormalMove;
+    side: "king" | "queen";
+  } | null>(null);
+  const [boardRevision, setBoardRevision] = useState(0);
 
   const turn = pos?.turn || "white";
   const orientation = headers.orientation || "white";
@@ -178,9 +204,10 @@ function Board({
   const [sessionStats, setSessionStats] = useAtom(practiceSessionStatsAtom);
   const cardStartTime = useAtomValue(practiceCardStartTimeAtom);
 
-  async function makeMove(move: NormalMove) {
+  async function makeMove(move: NormalMove, forceIllegal = false) {
     if (!pos) return;
-    const san = makeSan(pos, move);
+    const san = formatMoveSan(pos, move, allowNonLegalMove, forceIllegal);
+    if (san === "--") return;
     if (practicing) {
       const c = deck.positions.find((c) => c.fen === currentNode.fen);
       if (!c) {
@@ -230,6 +257,8 @@ function Board({
     } else {
       storeMakeMove({
         payload: move,
+        allowIllegal: allowNonLegalMove,
+        forceIllegal,
         clock: pos.turn === "white" ? whiteTime : blackTime,
       });
       setPendingMove(null);
@@ -238,6 +267,18 @@ function Board({
         onMove(makeUci(move));
       }
     }
+  }
+
+  function cancelCastleMove() {
+    setPendingCastleMove(null);
+    setBoardRevision((revision) => revision + 1);
+  }
+
+  function chooseCastleMove(forceIllegal: boolean) {
+    if (!pendingCastleMove) return;
+    const move = pendingCastleMove.move;
+    setPendingCastleMove(null);
+    void makeMove(move, forceIllegal);
   }
 
   let shapes: DrawShape[] = [];
@@ -511,16 +552,20 @@ function Board({
               />
 
               <Chessground
+                key={boardRevision}
                 ref={cgRef}
                 setBoardFen={setBoardFen}
                 orientation={orientation}
                 fen={currentNode.fen}
                 animation={{ enabled: !editingMode }}
+                autoCastle={!allowIllegal}
                 coordinates={showCoordinates !== "no"}
                 coordinatesOnSquares={showCoordinates === "all"}
                 movable={{
-                  free: editingMode,
-                  color: movableColor,
+                  free:
+                    editingMode ||
+                    (allowIllegal && !(disableVariations && currentNode.children.length > 0)),
+                  color: allowIllegal && movableColor === "both" ? turn : movableColor,
                   dests:
                     editingMode || viewOnly
                       ? undefined
@@ -533,30 +578,46 @@ function Board({
                       if (!editingMode) {
                         const from = parseSquare(orig)!;
                         const to = parseSquare(dest)!;
+                        const piece = pos?.board.get(from);
+                        const target = pos?.board.get(to);
+                        const forceIllegal =
+                          allowIllegal &&
+                          piece?.role === "king" &&
+                          target?.role === "rook" &&
+                          target.color === piece.color;
 
                         if (pos) {
+                          if (target?.role === "king") {
+                            setBoardRevision((revision) => revision + 1);
+                            return;
+                          }
+
+                          const move = { from, to };
+                          const castleSide = allowIllegal ? getLegalCastlingSide(pos, move) : null;
+                          if (castleSide) {
+                            setPendingCastleMove({ move, side: castleSide });
+                            return;
+                          }
+
                           if (
                             pos.board.get(from)?.role === "pawn" &&
                             ((dest[1] === "8" && turn === "white") ||
                               (dest[1] === "1" && turn === "black"))
                           ) {
                             if (autoPromote && !metadata.ctrlKey) {
-                              makeMove({
-                                from,
-                                to,
-                                promotion: "queen",
-                              });
+                              makeMove(
+                                {
+                                  from,
+                                  to,
+                                  promotion: "queen",
+                                },
+                                forceIllegal,
+                              );
                             } else {
-                              setPendingMove({
-                                from,
-                                to,
-                              });
+                              setPendingMove({ from, to });
                             }
                           } else {
-                            makeMove({
-                              from,
-                              to,
-                            });
+                            makeMove({ from, to }, forceIllegal);
                           }
                         }
                       }
@@ -634,6 +695,31 @@ function Board({
       </Box>
       <FideInfo opened={whiteFideOpen} setOpened={setWhiteFideOpen} name={headers.white} />
       <FideInfo opened={blackFideOpen} setOpened={setBlackFideOpen} name={headers.black} />
+      <Modal
+        centered
+        opened={pendingCastleMove !== null}
+        onClose={cancelCastleMove}
+        title={t("Board.CastlingChoice.Title")}
+      >
+        <Stack gap="sm">
+          <Text>{t("Board.CastlingChoice.Description")}</Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={cancelCastleMove}>
+              {t("Board.CastlingChoice.Cancel")}
+            </Button>
+            <Button variant="default" onClick={() => chooseCastleMove(true)}>
+              {t("Board.CastlingChoice.MoveNormally", {
+                square: pendingCastleMove ? makeSquare(pendingCastleMove.move.to) : "",
+              })}
+            </Button>
+            <Button onClick={() => chooseCastleMove(false)}>
+              {t("Board.CastlingChoice.Castle", {
+                notation: pendingCastleMove?.side === "king" ? "O-O" : "O-O-O",
+              })}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </>
   );
 }

@@ -35,10 +35,11 @@ import {
   engineMovesFamily,
   enginesAtom,
 } from "@/state/atoms";
-import { getVariationLine } from "@/utils/chess";
+import { getEngineSearchPosition, getVariationLine } from "@/utils/chess";
 import { getPiecesCount, hasCaptures, isOp1, positionFromFen } from "@/utils/chessops";
 import type { Engine } from "@/utils/engines";
 import { getInitials } from "@/utils/format";
+import { hasIllegalMoveOnPath } from "@/utils/treeReducer";
 import BestMoves, { arrowColors } from "./BestMoves";
 import EngineSelection from "./EngineSelection";
 import LogsPanel from "./LogsPanel";
@@ -63,6 +64,11 @@ function AnalysisPanel() {
   const currentNodeHalfMoves = useStore(
     store,
     useShallow((s) => s.currentNode().halfMoves),
+  );
+  const hasIllegalMoves = useStore(store, (s) => hasIllegalMoveOnPath(s.root, s.position));
+  const enginePosition = useMemo(
+    () => getEngineSearchPosition(rootFen, currentNodeFen, moves, hasIllegalMoves),
+    [rootFen, currentNodeFen, moves, hasIllegalMoves],
   );
 
   const [engines, setEngines] = useAtom(enginesAtom);
@@ -143,8 +149,8 @@ function AnalysisPanel() {
                       <EngineSummary
                         key={engine.id}
                         engine={engine}
-                        fen={rootFen}
-                        moves={moves}
+                        fen={enginePosition.fen}
+                        moves={enginePosition.moves}
                         shorten={loadedEngines.length > 3}
                         i={i}
                       />
@@ -196,8 +202,9 @@ function AnalysisPanel() {
                                     <BestMoves
                                       id={i}
                                       engine={engine}
-                                      fen={rootFen}
-                                      moves={moves}
+                                      fen={enginePosition.fen}
+                                      moves={enginePosition.moves}
+                                      hasIllegalMoves={hasIllegalMoves}
                                       halfMoves={currentNodeHalfMoves}
                                       dragHandleProps={provided.dragHandleProps}
                                       orientation={headers.orientation || "white"}

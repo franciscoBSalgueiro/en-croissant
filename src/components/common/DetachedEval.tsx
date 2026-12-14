@@ -16,8 +16,9 @@ import {
   enginesAtom,
   tabEngineSettingsFamily,
 } from "@/state/atoms";
-import { getVariationLine } from "@/utils/chess";
+import { getEngineSearchPosition, getVariationLine } from "@/utils/chess";
 import { positionFromFen, swapMove } from "@/utils/chessops";
+import { hasIllegalMoveOnPath } from "@/utils/treeReducer";
 import type { EngineSettings } from "@/utils/engines";
 import ScoreBubble from "../panels/analysis/ScoreBubble";
 import { TreeStateContext } from "./TreeStateContext";
@@ -61,10 +62,12 @@ const DetachedEvalInner = memo(function DetachedEvalInner({
   const threat = useAtomValue(currentThreatAtom);
   const store = useContext(TreeStateContext)!;
   const rootFen = useStore(store, (s) => s.root.fen);
+  const currentFen = useStore(store, (s) => s.currentNode().fen);
   const moves = useStore(
     store,
     useShallow((s) => getVariationLine(s.root, s.position)),
   );
+  const hasIllegalMoves = useStore(store, (s) => hasIllegalMoveOnPath(s.root, s.position));
   const theme = useMantineTheme();
 
   const [settings, setSettings] = useAtom(
@@ -78,18 +81,25 @@ const DetachedEvalInner = memo(function DetachedEvalInner({
 
   const ev = useAtomValue(engineMovesFamily({ engine: engineId, tab: activeTab! }));
 
-  const [pos] = positionFromFen(rootFen);
-  if (pos) {
+  const [pos] = positionFromFen(hasIllegalMoves ? currentFen : rootFen);
+  if (pos && !hasIllegalMoves) {
     for (const uci of moves) {
       const move = parseUci(uci);
       if (!move) break;
       pos.play(move);
     }
   }
-  const isGameOver = pos?.isEnd() ?? false;
+  const isGameOver = !hasIllegalMoves && (pos?.isEnd() ?? false);
   const isCheck = pos?.isCheck() ?? false;
   const effectiveThreat = threat && !isCheck;
-  const finalFen = useMemo(() => (pos ? makeFen(pos.toSetup()) : null), [pos]);
+  const finalFen = useMemo(
+    () => (hasIllegalMoves ? currentFen : pos ? makeFen(pos.toSetup()) : null),
+    [currentFen, hasIllegalMoves, pos],
+  );
+  const enginePosition = useMemo(
+    () => getEngineSearchPosition(rootFen, currentFen, moves, hasIllegalMoves),
+    [rootFen, currentFen, moves, hasIllegalMoves],
+  );
 
   const { searchingFen, searchingMoves } = useMemo(() => {
     if (effectiveThreat) {
@@ -98,8 +108,8 @@ const DetachedEvalInner = memo(function DetachedEvalInner({
         searchingMoves: [] as string[],
       };
     }
-    return { searchingFen: rootFen, searchingMoves: moves };
-  }, [rootFen, moves, effectiveThreat, finalFen]);
+    return { searchingFen: enginePosition.fen, searchingMoves: enginePosition.moves };
+  }, [enginePosition, effectiveThreat, finalFen]);
 
   const engineVariations = useDeferredValue(
     useMemo(
