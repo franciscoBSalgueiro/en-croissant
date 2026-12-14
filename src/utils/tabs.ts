@@ -152,6 +152,59 @@ export async function isInTempDir(filePath: string): Promise<boolean> {
     return normalize(filePath).startsWith(normalize(tmp));
 }
 
+async function prepareSaveDestination(
+    dir: string,
+    headers: GameHeaders,
+    fileOrigin: Extract<GameOrigin, { kind: "file" | "temp_file" }> | undefined,
+): Promise<Extract<GameOrigin, { kind: "file" }> | null> {
+    const suggestedName = getDefaultGameFilename(headers) || "Game";
+    const defaultPath = await resolve(dir, `${suggestedName}.pgn`);
+    const userChoice = await save({
+        defaultPath,
+        filters: [
+            {
+                name: "PGN",
+                extensions: ["pgn"],
+            },
+        ],
+    });
+    if (userChoice === null) {
+        return null;
+    }
+
+    let filePath: string;
+    if (userChoice.endsWith(".pgn")) {
+        filePath = userChoice;
+    } else {
+        // on Linux filters for userChoice seemingly don't work
+        // so userChoice can end without 'pgn' extension
+        filePath = userChoice.concat(".pgn");
+    }
+
+    if (fileOrigin?.kind === "temp_file") {
+        await copyFile(fileOrigin.file.path, filePath);
+    }
+
+    const numGames = fileOrigin?.kind === "temp_file" ? fileOrigin.file.numGames : 1;
+    const gameNumber = fileOrigin?.gameNumber ?? 0;
+
+    return {
+        kind: "file",
+        gameNumber,
+        file: {
+            type: "file",
+            name: filePath,
+            path: filePath,
+            numGames,
+            metadata: {
+                tags: [],
+                type: "game",
+            },
+            lastModified: Date.now(),
+        },
+    };
+}
+
 export async function saveToFile({
     dir,
     tab,
@@ -192,51 +245,18 @@ export async function saveToFile({
     if (fileOrigin && !(isTempFile && isUserSave)) {
         filePath = fileOrigin.file.path;
     } else {
-        const headers = store.getState().headers;
-        const suggestedName = getDefaultGameFilename(headers) || "Game";
-        const defaultPath = await resolve(dir, `${suggestedName}.pgn`);
-        const userChoice = await save({
-            defaultPath,
-            filters: [
-                {
-                    name: "PGN",
-                    extensions: ["pgn"],
-                },
-            ],
-        });
-        if (userChoice === null) {
+        const destination = await prepareSaveDestination(
+            dir,
+            store.getState().headers,
+            fileOrigin,
+        );
+
+        if (destination === null) {
             return false;
         }
-        if (userChoice.endsWith(".pgn")) {
-            filePath = userChoice;
-        } else {
-            // on Linux filters for userChoice seemingly don't work
-            // so userChoice can end without 'pgn' extension
-            filePath = userChoice.concat(".pgn");
-        }
 
-        if (isTempFile && fileOrigin) {
-            await copyFile(fileOrigin.file.path, filePath);
-        }
-
-        const numGames = isTempFile && fileOrigin ? fileOrigin.file.numGames : 1;
-        const gameNumber = fileOrigin?.gameNumber ?? 0;
-
-        newOrigin = {
-            kind: "file",
-            gameNumber,
-            file: {
-                type: "file",
-                name: filePath,
-                path: filePath,
-                numGames,
-                metadata: {
-                    tags: [],
-                    type: "game",
-                },
-                lastModified: Date.now(),
-            },
-        };
+        newOrigin = destination;
+        filePath = destination.file.path;
     }
 
     unwrap(await commands.writeGame(filePath, fileOrigin?.gameNumber ?? 0, pgn));

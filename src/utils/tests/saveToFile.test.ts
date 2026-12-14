@@ -6,6 +6,7 @@ import { commands } from "@/bindings";
 import type { TreeStoreState } from "@/state/store/tree";
 import { type GameOrigin, saveToFile, type Tab } from "../tabs";
 import { defaultTree } from "../treeReducer";
+import { copyFile } from "@tauri-apps/plugin-fs";
 
 vi.mock("@/bindings", () => ({
     commands: {
@@ -61,6 +62,7 @@ function setup(origin: GameOrigin = { kind: "none" }) {
 beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(chooseFile).mockResolvedValue("/docs/saved.pgn");
+    vi.mocked(copyFile).mockResolvedValue(undefined);
     vi.mocked(commands.writeGame).mockResolvedValue({ status: "ok", data: null });
     vi.mocked(commands.writeDbGame).mockResolvedValue({
         status: "ok",
@@ -178,4 +180,108 @@ test("database save marks the game clean after writing", async () => {
     expect(commands.writeDbGame).toHaveBeenCalledWith("games.db", 12, expect.any(String));
     expect(commands.writeGame).not.toHaveBeenCalled();
     expect(markSaved).toHaveBeenCalledOnce();
+});
+
+const tempOrigin: GameOrigin = {
+    kind: "temp_file",
+    gameNumber: 2,
+    file: {
+        type: "file",
+        name: "temporary.pgn",
+        path: "/tmp/temporary.pgn",
+        numGames: 3,
+        metadata: { tags: [], type: "game" },
+        lastModified: 0,
+    },
+};
+
+test("saving a temp file without 'Save As' keeps its origin", async () => {
+    const { tab, setTabs, store, markSaved, getTabs } = setup(tempOrigin);
+
+    const saved = await saveToFile({ dir: "/docs", tab, setTabs, store });
+
+    expect(saved).toBe(true);
+    expect(chooseFile).not.toHaveBeenCalled();
+    expect(copyFile).not.toHaveBeenCalled();
+    expect(commands.writeGame).toHaveBeenCalledWith(
+        "/tmp/temporary.pgn", 2, expect.any(String),
+    );
+    expect(getTabs()[0]).toEqual(tab);
+    expect(markSaved).toHaveBeenCalledOnce();
+});
+
+test("'Save As' copies the temporary file before writing the selected game", async () => {
+    const { tab, setTabs, store, markSaved, getTabs } = setup(tempOrigin);
+
+    vi.mocked(chooseFile).mockResolvedValue("/docs/promoted");
+
+    let finishCopy!: () => void;
+
+    vi.mocked(copyFile).mockReturnValue(
+        new Promise<void>((resolve) => {
+            finishCopy = resolve;
+        }),
+    );
+
+    const saving = saveToFile({
+        dir: "/docs",
+        tab,
+        setTabs,
+        store,
+        isUserSave: true,
+    });
+
+    await vi.waitFor(() =>
+        expect(copyFile).toHaveBeenCalledWith(
+            "/tmp/temporary.pgn", "/docs/promoted.pgn",
+        ),
+    );
+
+    expect(commands.writeGame).not.toHaveBeenCalled();
+    expect(getTabs()[0]).toEqual(tab);
+    expect(markSaved).not.toHaveBeenCalled();
+
+    finishCopy();
+    await expect(saving).resolves.toBe(true);
+
+    expect(commands.writeGame).toHaveBeenCalledWith(
+        "/docs/promoted.pgn", 2, expect.any(String),
+    );
+
+    expect(getTabs()[0].gameOrigin).toMatchObject({
+        kind: "file",
+        gameNumber: 2,
+        file: { path: "/docs/promoted.pgn", numGames: 3 },
+    });
+
+    expect(markSaved).toHaveBeenCalledOnce();
+});
+
+test("canceling temp file 'Save As' does not copy, write or clear changes", async () => {
+    const { tab, setTabs, store, markSaved, getTabs } = setup(tempOrigin);
+
+    vi.mocked(chooseFile).mockResolvedValue(null);
+
+    await expect(
+        saveToFile({ dir: "/docs", tab, setTabs, store, isUserSave: true }),
+    ).resolves.toBe(false);
+
+    expect(copyFile).not.toHaveBeenCalled();
+    expect(commands.writeGame).not.toHaveBeenCalled();
+    expect(getTabs()[0]).toEqual(tab);
+    expect(markSaved).not.toHaveBeenCalled();
+});
+
+test("a failed temp file copy does not write or update the state", async () => {
+    const { tab, setTabs, store, markSaved, getTabs } = setup(tempOrigin);
+
+    vi.mocked(copyFile).mockRejectedValue(new Error("copy failed"));
+
+    await expect(
+        saveToFile({ dir: "/docs", tab, setTabs, store, isUserSave: true }),
+    ).rejects.toThrow("copy failed");
+
+    expect(commands.writeGame).not.toHaveBeenCalled();
+    expect(getTabs()[0]).toEqual(tab);
+    expect(markSaved).not.toHaveBeenCalled();
 });
