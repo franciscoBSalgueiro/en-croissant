@@ -28,7 +28,7 @@ En-Croissant is an open-source, cross-platform chess GUI that aims to be powerfu
 - Multi-engine analysis. Supports all UCI engines
 - Prepare a repertoire and train it with spaced repetition
 - Simple engine and database installation and management
-- Absolute or partial position search in the database
+- Create, manage and search databases containing millions of games with advanced filtering and fast position search
 
 ![Stockfish, Leela Chess Zero, and Komodo analyzing the same position in En Croissant](https://raw.githubusercontent.com/franciscoBSalgueiro/encroisssant-site/master/public/showcase.webp)
 
