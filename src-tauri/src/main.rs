@@ -19,6 +19,8 @@ mod progress;
 mod puzzle;
 mod sound;
 
+mod custom_assets;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -186,7 +188,10 @@ fn main() {
             get_game_engine_logs,
             get_progress,
             clear_progress,
-            get_sound_server_port
+            get_sound_server_port,
+            custom_assets::get_custom_assets,
+            custom_assets::get_custom_pieces,
+            custom_assets::get_custom_boards
         ))
         .events(tauri_specta::collect_events!(
             BestMovesPayload,
