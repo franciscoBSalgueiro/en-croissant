@@ -561,7 +561,7 @@ function makeMove({
     const moveNode = getNodeAtPath(state.root, position);
     if (!moveNode) return;
     const [pos] = positionFromFen(moveNode.fen);
-    if (!pos) return;
+    if (!pos?.isLegal(move)) return;
     const san = makeSan(pos, move);
     if (san === "--") return; // invalid move
     pos.play(move);
