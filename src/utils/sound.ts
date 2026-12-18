@@ -21,7 +21,6 @@ function isLinux(): boolean {
 }
 
 let lastTime = 0;
-// returns the sound type based on moves i.e. check, capture, castles and checkmate
 type SoundType = "Move" | "Capture" | "Check" | "Castles" | "Checkmate";
 
 export function getSoundType(
@@ -45,11 +44,13 @@ export function getSoundType(
     return "Move";
 }
 
-export function getSoundTypes(type: SoundType): SoundType[] {
+export function getSoundTypes(type: SoundType, capture = false): SoundType[] {
+    const fallback = capture ? "Capture" : "Move";
     switch (type) {
         case "Checkmate":
-            return ["Checkmate", "Check", "Move"];
+            return ["Checkmate", "Check", fallback];
         case "Check":
+            return ["Check", fallback];
         case "Castles":
             return [type, "Move"];
         default:
@@ -82,9 +83,9 @@ export function playSound(capture: boolean, check: boolean, castles = false, che
     const volume = store.get(soundVolumeAtom);
 
     const type = getSoundType(capture, check, castles, checkmate);
-    const soundTypes = getSoundTypes(type);
+    const soundTypes = getSoundTypes(type, capture);
 
-    const cacheKey = `${collection}/${type}`;
+    const cacheKey = `${collection}/${soundTypes.join("/")}`;
 
     const playWithUrls = (urls: string[]) => {
         const [url, ...fallbackUrls] = urls;
