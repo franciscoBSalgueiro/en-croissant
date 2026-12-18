@@ -1,4 +1,4 @@
-import { Box, rgba, useMantineTheme } from "@mantine/core";
+import { Box, darken, rgba, useMantineTheme } from "@mantine/core";
 import { IconFlag } from "@tabler/icons-react";
 import { useAtom } from "jotai";
 import type { ReactNode, RefObject } from "react";
@@ -18,7 +18,7 @@ interface MoveCellProps {
   ref?: RefObject<HTMLButtonElement>;
 }
 
-function MoveCell(props: MoveCellProps) {
+function MoveCell({ ref, ...props }: MoveCellProps) {
   const [moveNotationType] = useAtom(moveNotationTypeAtom);
   const [showComments] = useAtom(currentShowCommentsAtom);
   const visualAnnotation = showComments ? props.annotations[0] : "";
@@ -34,7 +34,7 @@ function MoveCell(props: MoveCellProps) {
   let lightBg = "transparent";
 
   if (color !== "gray") {
-    baseLight = theme.colors[color][6];
+    baseLight = darken(theme.colors[color][6], 0.45);
     hoverLight = rgba(baseLight, hoverOpacity);
     baseDark = theme.colors[color][6];
     hoverDark = rgba(baseDark, hoverOpacity);
@@ -49,8 +49,9 @@ function MoveCell(props: MoveCellProps) {
 
   return (
     <Box
-      ref={props.ref}
+      ref={ref}
       component="button"
+      aria-current={props.isCurrentVariation ? "step" : undefined}
       className={`${classes.cell} ${props.fullWidth ? classes.cellFullWidth : ""}`}
       style={{
         "--light-color": baseLight,

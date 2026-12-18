@@ -281,7 +281,17 @@ export default function BoardsPage() {
         </ScrollArea>
       )}
       {tabs.map((tab) => (
-        <Tabs.Panel key={tab.value} value={tab.value} h="100%" w="100%" pb="sm" px="xs">
+        <Tabs.Panel
+          key={tab.value}
+          value={tab.value}
+          h="100%"
+          w="100%"
+          pb="sm"
+          px="xs"
+          bg={
+            tab.type === "new" ? "light-dark(var(--mantine-color-gray-0), transparent)" : undefined
+          }
+        >
           <TabSwitch tab={tab} />
         </Tabs.Panel>
       ))}

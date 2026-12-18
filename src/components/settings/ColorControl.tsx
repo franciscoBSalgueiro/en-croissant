@@ -1,12 +1,19 @@
-import { CheckIcon, ColorSwatch, Group, Input, useMantineTheme } from "@mantine/core";
-import { useColorScheme } from "@mantine/hooks";
+import {
+  CheckIcon,
+  ColorSwatch,
+  Group,
+  Input,
+  isLightColor,
+  useComputedColorScheme,
+  useMantineTheme,
+} from "@mantine/core";
 import { useAtom } from "jotai";
 import { primaryColorAtom } from "@/state/atoms";
 
 export default function ColorControl() {
   const [primaryColor, setPrimaryColor] = useAtom(primaryColorAtom);
   const theme = useMantineTheme();
-  const colorScheme = useColorScheme();
+  const colorScheme = useComputedColorScheme("dark");
 
   const colors = Object.keys(theme.colors).map((color) => (
     <ColorSwatch
@@ -20,7 +27,12 @@ export default function ColorControl() {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        color: colorScheme === "dark" ? theme.colors[color][2] : theme.white,
+        color:
+          colorScheme === "dark"
+            ? theme.colors[color][2]
+            : isLightColor(theme.colors[color][5])
+              ? theme.black
+              : theme.white,
         flex: "1 0 calc(15% - 4px)",
       }}
     >

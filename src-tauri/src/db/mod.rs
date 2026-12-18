@@ -682,26 +682,17 @@ fn build_game_where_clauses(query: &GameQuery) -> Vec<String> {
     clauses
 }
 
-fn build_game_order_clause(query_options: &QueryOptions<GameSort>) -> String {
-    let dir = match query_options.direction {
-        SortDirection::Asc => "ASC",
-        SortDirection::Desc => "DESC",
-    };
-
-    let col = match query_options.sort {
+fn game_sort_expression(sort: &GameSort) -> &'static str {
+    match sort {
         GameSort::Id => "id",
         GameSort::Date => "utc_timestamp",
         GameSort::WhiteElo => "white_rating",
         GameSort::BlackElo => "black_rating",
         GameSort::AverageElo => {
-            return format!(
-                "ORDER BY (COALESCE(white_rating::INTEGER, 0) + COALESCE(black_rating::INTEGER, 0)) / 2.0 {dir}, id DESC"
-            );
+            "(COALESCE(white_rating::INTEGER, 0) + COALESCE(black_rating::INTEGER, 0)) / 2.0"
         }
         GameSort::PlyCount => "ply_count",
-    };
-
-    format!("ORDER BY {col} {dir}")
+    }
 }
 
 fn parse_normalized_game(row: &duckdb::Row) -> duckdb::Result<NormalizedGame> {
@@ -761,10 +752,20 @@ pub async fn get_games(
     state: tauri::State<'_, AppState>,
 ) -> Result<QueryResponse<Vec<NormalizedGame>>, Error> {
     let db_pool = get_duckdb_pool(&state, &file)?;
-    let db = db_pool.get()?;
+    tokio::task::spawn_blocking(move || {
+        let db = db_pool.get()?;
+        query_games(&db, &query)
+    })
+    .await
+    .map_err(|err| std::io::Error::other(err.to_string()))?
+}
 
+fn query_games(
+    db: &Connection,
+    query: &GameQuery,
+) -> Result<QueryResponse<Vec<NormalizedGame>>, Error> {
     let query_options = query.options.clone().unwrap_or_default();
-    let where_clauses = build_game_where_clauses(&query);
+    let where_clauses = build_game_where_clauses(query);
 
     let where_sql = if where_clauses.is_empty() {
         String::new()
@@ -772,7 +773,19 @@ pub async fn get_games(
         format!("WHERE {}", where_clauses.join(" AND "))
     };
 
-    let order_sql = build_game_order_clause(&query_options);
+    let sort = game_sort_expression(&query_options.sort);
+    let direction = match query_options.direction {
+        SortDirection::Asc => "ASC",
+        SortDirection::Desc => "DESC",
+    };
+    let tie_break = if query_options.sort == GameSort::AverageElo
+        || (query.position.is_some() && query_options.sort != GameSort::Id)
+    {
+        ", id DESC"
+    } else {
+        ""
+    };
+    let order_sql = format!("ORDER BY {sort} {direction}{tie_break}");
 
     let pagination_sql = match (query_options.page, query_options.page_size) {
         (None, None) => String::new(),
@@ -783,8 +796,7 @@ pub async fn get_games(
         }
     };
 
-    let data_sql = format!(
-        "SELECT
+    let columns = "
             id,
             event,
             site,
@@ -802,14 +814,38 @@ pub async fn get_games(
             movedata,
             annotations,
             time_control,
-            ply_count
-        FROM games
-        {where_sql}
-        {order_sql}
-        {pagination_sql};"
-    );
-    println!("Data SQL: {data_sql}");
+            ply_count";
 
+    if query.position.is_some() && !query_options.skip_count && !pagination_sql.is_empty() {
+        let sql = format!(
+            "WITH matching AS MATERIALIZED (
+                SELECT id, {sort} AS sort_key FROM games {where_sql}
+            ), page AS (
+                SELECT id, sort_key FROM matching
+                ORDER BY sort_key {direction}, id DESC {pagination_sql}
+            )
+            SELECT {columns}, total
+            FROM games JOIN page USING (id)
+            RIGHT JOIN (SELECT COUNT(*) AS total FROM matching) ON TRUE
+            ORDER BY sort_key {direction}, id DESC"
+        );
+        let mut statement = db.prepare(&sql)?;
+        let mut rows = statement.query([])?;
+        let mut data = Vec::new();
+        let mut count = 0;
+        while let Some(row) = rows.next()? {
+            count = row.get("total")?;
+            if row.get::<_, Option<i32>>("id")?.is_some() {
+                data.push(parse_normalized_game(row)?);
+            }
+        }
+        return Ok(QueryResponse {
+            data,
+            count: Some(count),
+        });
+    }
+
+    let data_sql = format!("SELECT {columns} FROM games {where_sql} {order_sql} {pagination_sql};");
     let games = db
         .prepare(&data_sql)?
         .query_map([], parse_normalized_game)?
@@ -817,6 +853,8 @@ pub async fn get_games(
 
     let count = if query_options.skip_count {
         None
+    } else if pagination_sql.is_empty() {
+        Some(games.len() as i32)
     } else {
         let count_sql = format!("SELECT COUNT(*) FROM games {where_sql};");
         Some(db.query_row(&count_sql, [], |row| row.get::<_, i32>(0))?)
@@ -1508,6 +1546,71 @@ pub async fn merge_players(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn position_page_filters_once_and_keeps_total_on_empty_pages() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("init-database.sql")).unwrap();
+        // Count calls independently of the extension, using valid empty games.
+        db.execute_batch(
+            "CREATE SEQUENCE probes;
+             CREATE MACRO matches_fen(m, target, start_fen) AS (nextval('probes') > 0);
+             INSERT INTO games (event, movedata, white_rating, black_rating)
+             VALUES ('A', from_hex('00'), 2200, 2000),
+                    ('A', from_hex('00'), 2000, 2200),
+                    ('A', from_hex('00'), NULL, 2000),
+                    ('B', from_hex('00'), 2500, 2500);",
+        )
+        .unwrap();
+        let mut query = GameQuery::new().position(PositionQueryJs {
+            type_: "exact".into(),
+            fen: Fen::default().to_string(),
+        });
+        query.options = Some(QueryOptions {
+            page: Some(1),
+            page_size: Some(2),
+            sort: GameSort::AverageElo,
+            ..Default::default()
+        });
+        let page = query_games(&db, &query).unwrap();
+        assert_eq!(page.count, Some(4));
+        assert_eq!(page.data.iter().map(|g| g.id).collect::<Vec<_>>(), [3, 1]);
+        let calls: i64 = db
+            .query_row("SELECT currval('probes')", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(calls, 4);
+
+        query.tournament = Some("A".into());
+        query.options.as_mut().unwrap().page = Some(2);
+        let page = query_games(&db, &query).unwrap();
+        assert_eq!(page.count, Some(3));
+        assert_eq!(page.data.len(), 1);
+        assert_eq!(page.data[0].id, 2);
+
+        query.options.as_mut().unwrap().page = Some(3);
+        let page = query_games(&db, &query).unwrap();
+        assert_eq!(page.count, Some(3));
+        assert!(page.data.is_empty());
+        query.options.as_mut().unwrap().page = Some(1);
+        query.options.as_mut().unwrap().skip_count = true;
+        let page = query_games(&db, &query).unwrap();
+        assert_eq!(page.count, None);
+        assert_eq!(page.data.iter().map(|g| g.id).collect::<Vec<_>>(), [1, 0]);
+
+        query.options = Some(QueryOptions {
+            page_size: Some(1),
+            direction: SortDirection::Asc,
+            ..Default::default()
+        });
+        let page = query_games(&db, &query).unwrap();
+        assert_eq!(page.count, Some(3));
+        assert_eq!(page.data[0].id, 0);
+
+        query.tournament = Some("missing".into());
+        let page = query_games(&db, &query).unwrap();
+        assert_eq!(page.count, Some(0));
+        assert!(page.data.is_empty());
+    }
 
     #[test]
     fn game_ids_survive_checkpoints_reopening_and_compaction() {

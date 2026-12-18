@@ -33,23 +33,23 @@ function ScoreBubble({
           },
         }}
       >
-        <Progress.Section value={w} color="white">
+        <Progress.Section value={w / 10} color="white">
           {w > 200 && (
-            <Progress.Label c="dark" className={classes.label}>
+            <Progress.Label c="black" className={classes.label}>
               {(w / 10).toFixed(0)}
             </Progress.Label>
           )}
         </Progress.Section>
-        <Progress.Section value={d} color="gray">
+        <Progress.Section value={d / 10} color="gray">
           {d > 200 && (
-            <Progress.Label className={classes.label} c="gray">
+            <Progress.Label className={classes.label} c="light-dark(black, white)">
               {(d / 10).toFixed(0)}
             </Progress.Label>
           )}
         </Progress.Section>
-        <Progress.Section value={l} color="black">
+        <Progress.Section value={l / 10} color="black">
           {l > 200 && (
-            <Progress.Label className={classes.label} c="gray">
+            <Progress.Label className={classes.label} c="white">
               {(l / 10).toFixed(0)}
             </Progress.Label>
           )}

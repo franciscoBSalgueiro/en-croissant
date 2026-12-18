@@ -1,5 +1,6 @@
 import { Anchor, Modal, Text } from "@mantine/core";
 import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { arch, version as OSVersion, type } from "@tauri-apps/plugin-os";
 import { useEffect, useState } from "react";
 
@@ -39,7 +40,13 @@ function AboutModal({
 
       <br />
 
-      <Anchor href="https://www.encroissant.org" target="_blank" rel="noreferrer">
+      <Anchor
+        href="https://www.encroissant.org"
+        onClick={(e) => {
+          e.preventDefault();
+          openUrl("https://www.encroissant.org");
+        }}
+      >
         www.encroissant.org
       </Anchor>
     </Modal>

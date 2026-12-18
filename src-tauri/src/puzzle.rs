@@ -149,7 +149,6 @@ pub async fn get_puzzle_db_info(file: PathBuf) -> Result<Option<PuzzleDatabaseIn
 fn database_info(path: PathBuf) -> Result<Option<PuzzleDatabaseInfo>, Error> {
     match is_legacy_database(&path) {
         Ok(true) => {
-            delete_puzzle_database(path.to_string_lossy().into_owned())?;
             return Ok(None);
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),

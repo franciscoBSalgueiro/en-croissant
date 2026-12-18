@@ -177,36 +177,28 @@ export default function NewTabHome({ id }: { id: string }) {
     [setTabs, setActiveTab, store, navigate],
   );
 
+  const updateTab = (name: string, type: Tab["type"]) => {
+    setTabs((prev: Tab[]) =>
+      prev.some((tab) => tab.value === id)
+        ? prev.map((tab) => (tab.value === id ? { ...tab, name, type } : tab))
+        : prev,
+    );
+  };
+
   const cards = [
     {
       icon: <IconChess size={60} />,
       title: t("Home.Card.PlayChess.Title"),
       description: t("Home.Card.PlayChess.Desc"),
       label: t("Home.Card.PlayChess.Button"),
-      onClick: () => {
-        setTabs((prev: Tab[]) => {
-          const tab = prev.find((t) => t.value === id);
-          if (!tab) return prev;
-          tab.name = t("Home.NewGame");
-          tab.type = "play";
-          return [...prev];
-        });
-      },
+      onClick: () => updateTab(t("Home.NewGame"), "play"),
     },
     {
       icon: <Chessboard size={60} />,
       title: t("Home.Card.AnalysisBoard.Title"),
       description: t("Home.Card.AnalysisBoard.Desc"),
       label: t("Home.Card.AnalysisBoard.Button"),
-      onClick: () => {
-        setTabs((prev: Tab[]) => {
-          const tab = prev.find((t) => t.value === id);
-          if (!tab) return prev;
-          tab.name = t("Home.Card.AnalysisBoard.Title");
-          tab.type = "analysis";
-          return [...prev];
-        });
-      },
+      onClick: () => updateTab(t("Home.Card.AnalysisBoard.Title"), "analysis"),
     },
     {
       icon: <IconTargetArrow size={60} />,
@@ -231,15 +223,7 @@ export default function NewTabHome({ id }: { id: string }) {
       title: t("Home.Card.Puzzle.Title"),
       description: t("Home.Card.Puzzle.Desc"),
       label: t("Home.Card.Puzzle.Button"),
-      onClick: () => {
-        setTabs((prev) => {
-          const tab = prev.find((t) => t.value === id);
-          if (!tab) return prev;
-          tab.name = t("Home.PuzzleTraining");
-          tab.type = "puzzles";
-          return [...prev];
-        });
-      },
+      onClick: () => updateTab(t("Home.PuzzleTraining"), "puzzles"),
     },
   ];
 
@@ -255,18 +239,35 @@ export default function NewTabHome({ id }: { id: string }) {
       <Stack gap="lg" pt="sm">
         <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
           {cards.map((card) => (
-            <Card shadow="sm" p="lg" radius="md" withBorder key={card.title}>
-              <Stack align="center" h="100%" justify="space-between">
-                {card.icon}
+            <Card
+              className={classes.actionCard}
+              shadow="sm"
+              p="lg"
+              radius="md"
+              withBorder
+              key={card.title}
+            >
+              <Stack align="center" h="100%">
+                <Box className={classes.icon}>{card.icon}</Box>
 
-                <Box style={{ textAlign: "center" }}>
+                <Box ta="center" flex={1}>
                   <Text fw={500}>{card.title}</Text>
-                  <Text size="sm" c="dimmed">
+                  <Text
+                    size="sm"
+                    c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dimmed))"
+                  >
                     {card.description}
                   </Text>
                 </Box>
 
-                <Button variant="light" fullWidth mt="md" radius="md" onClick={card.onClick}>
+                <Button
+                  variant="light"
+                  fullWidth
+                  mt="md"
+                  radius="md"
+                  className={classes.actionButton}
+                  onClick={card.onClick}
+                >
                   {card.label}
                 </Button>
               </Stack>
@@ -274,7 +275,7 @@ export default function NewTabHome({ id }: { id: string }) {
           ))}
         </SimpleGrid>
 
-        <Card shadow="sm" p="md" radius="md" withBorder>
+        <Card className={classes.recentCard} shadow="sm" p="md" radius="md" withBorder>
           <Text fw={600} size="lg" mb="xs">
             {t("Home.RecentFiles.Title")}
           </Text>

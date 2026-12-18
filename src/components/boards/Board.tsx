@@ -64,6 +64,7 @@ import Clock from "./Clock";
 import EvalBar from "./EvalBar";
 import MoveInput from "./MoveInput";
 import PromotionModal from "./PromotionModal";
+import { usePendingPromotion } from "./usePendingPromotion";
 
 const LARGE_BRUSH = 11;
 const MEDIUM_BRUSH = 7.5;
@@ -150,7 +151,7 @@ function Board({
     dests = forceEnPassant(dests, pos);
   }
 
-  const [pendingMove, setPendingMove] = useState<NormalMove | null>(null);
+  const [pendingMove, setPendingMove] = usePendingPromotion(currentNode.fen);
 
   const turn = pos?.turn || "white";
   const orientation = headers.orientation || "white";

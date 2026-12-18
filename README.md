@@ -29,9 +29,9 @@ En-Croissant is an open-source, cross-platform chess GUI that aims to be powerfu
 - AI coach: generate a game summary and chat with any OpenAI-compatible model (OpenAI, Ollama, LM Studio, …) in the Analysis tab
 - Prepare a repertoire and train it with spaced repetition
 - Simple engine and database installation and management
-- Absolute or partial position search in the database
+- Create, manage and search databases containing millions of games with advanced filtering and fast position search
 
-<img src="https://github.com/franciscoBSalgueiro/encroisssant-site/blob/master/public/showcase.webp" />
+![Stockfish, Leela Chess Zero, and Komodo analyzing the same position in En Croissant](https://raw.githubusercontent.com/franciscoBSalgueiro/encroisssant-site/master/public/showcase.webp)
 
 ## Building from source
 

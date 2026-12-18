@@ -5,7 +5,9 @@ import { createRoot } from "react-dom/client";
 import { initReactI18next } from "react-i18next";
 import App from "./App";
 
+import ar_EG from "./translation/ar-EG.json";
 import be_BY from "./translation/be-BY.json";
+import cs_CZ from "./translation/cs-CZ.json";
 import de_DE from "./translation/de-DE.json";
 import en_GB from "./translation/en-GB.json";
 import en_US from "./translation/en-US.json";
@@ -45,6 +47,8 @@ i18n
       "ko-KR": ko_KR,
       "zh-TW": zh_TW,
       "de-DE": de_DE,
+      "cs-CZ": cs_CZ,
+      "ar-EG": ar_EG,
     },
     detection: {
       order: ["localStorage"],

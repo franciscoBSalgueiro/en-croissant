@@ -91,19 +91,19 @@ const LichessOptionsPanel = () => {
   }
 
   return (
-    <Stack justify="flex-start">
+    <Stack gap="sm">
       <ToggleButtonGroup
         label={t("Board.Database.TimeControl")}
         options={timeControls.map(mapTimeControl)}
         toggleOption={toggleTimeControl}
-        minButtonWidth="9ch"
+        cols={{ base: 3, "16rem": 6 }}
         includeTooltips
       />
       <ToggleButtonGroup
         label={t("Board.Database.AverageRating")}
         options={ratings.map(mapRatingOption)}
         toggleOption={toggleRating}
-        minButtonWidth="9ch"
+        cols={{ base: 3, "28rem": 9 }}
       />
       <Group grow>
         <MonthPickerInput

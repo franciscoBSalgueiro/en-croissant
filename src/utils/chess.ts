@@ -18,7 +18,7 @@ import { commands, type Outcome, type Score, type Token } from "@/bindings";
 import { ANNOTATION_INFO, isBasicAnnotation, NAG_INFO } from "./annotation";
 import { parseSanOrUci, positionFromFen } from "./chessops";
 import { harmonicMean, isPrefix, mean } from "./misc";
-import { formatScore, getAccuracy, getCPLoss, INITIAL_SCORE } from "./score";
+import { formatScore, getAccuracy, getCPLoss, INITIAL_SCORE, resolveMateScore } from "./score";
 import {
     createNode,
     defaultTree,
@@ -611,18 +611,10 @@ export function getGameStats(root: TreeNode) {
         "!?": 0,
     };
 
-    if (root.children.length === 0) {
-        return {
-            whiteCPL: 0,
-            blackCPL: 0,
-            whiteAccuracy: 0,
-            blackAccuracy: 0,
-            whiteAnnotations,
-            blackAnnotations,
-        };
-    }
-
-    let prevScore: Score = root.score ?? INITIAL_SCORE;
+    let totalMoves = 0;
+    let evaluatedMoves = 0;
+    const initial = root.score ?? (root.fen === INITIAL_FEN ? INITIAL_SCORE : null);
+    let prevScore = initial && resolveMateScore(initial.value, root.fen);
     const cplosses: ColorMap<number[]> = {
         white: [],
         black: [],
@@ -644,11 +636,14 @@ export function getGameStats(root: TreeNode) {
             }
         }
         const color = node.halfMoves % 2 === 1 ? "white" : "black";
-        if (node.score) {
-            cplosses[color].push(getCPLoss(prevScore.value, node.score.value, color));
-            accuracies[color].push(getAccuracy(prevScore.value, node.score.value, color));
-            prevScore = node.score;
+        totalMoves++;
+        const score = node.score && resolveMateScore(node.score.value, node.fen);
+        if (score) evaluatedMoves++;
+        if (score && prevScore) {
+            cplosses[color].push(getCPLoss(prevScore, score, color));
+            accuracies[color].push(getAccuracy(prevScore, score, color));
         }
+        prevScore = score;
     }
     const whiteCPL = mean(cplosses.white);
     const blackCPL = mean(cplosses.black);
@@ -656,6 +651,8 @@ export function getGameStats(root: TreeNode) {
     const blackAccuracy = harmonicMean(accuracies.black);
 
     return {
+        totalMoves,
+        evaluatedMoves,
         whiteCPL,
         blackCPL,
         whiteAccuracy,

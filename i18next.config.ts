@@ -18,6 +18,8 @@ export default defineConfig({
         "ko-KR",
         "zh-TW",
         "de-DE",
+        "cs-CZ",
+        "ar-EG",
     ],
     extract: {
         input: ["src/**/*.{ts,tsx}"],

@@ -1,6 +1,6 @@
 use std::{fmt::Display, path::PathBuf, process::Stdio};
 
-use log::error;
+use log::info;
 use serde::Serialize;
 use specta::Type;
 use tokio::{
@@ -55,7 +55,7 @@ impl BaseEngine {
             tokio::spawn(async move {
                 let mut stderr_reader = BufReader::new(stderr).lines();
                 while let Ok(Some(line)) = stderr_reader.next_line().await {
-                    error!("Engine stderr: {}", line);
+                    info!("Engine stderr: {}", line);
                 }
             });
         }

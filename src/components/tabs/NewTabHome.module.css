@@ -1,3 +1,38 @@
+.icon {
+  display: flex;
+}
+
+[data-mantine-color-scheme="light"] .icon {
+  color: var(--mantine-color-gray-7);
+}
+
+[data-mantine-color-scheme="light"] .icon svg {
+  width: 3.25rem;
+  height: 3.25rem;
+  stroke-width: 1.6;
+}
+
+[data-mantine-color-scheme="light"] .actionCard,
+[data-mantine-color-scheme="light"] .recentCard {
+  box-shadow: none;
+  color: var(--mantine-color-gray-9);
+}
+
+[data-mantine-color-scheme="light"] .actionCard {
+  transition:
+    box-shadow 150ms ease,
+    border-color 150ms ease;
+}
+
+[data-mantine-color-scheme="light"] .actionCard:is(:hover, :focus-within) {
+  border-color: var(--mantine-color-gray-4);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+[data-mantine-color-scheme="light"] .actionButton {
+  color: color-mix(in srgb, var(--mantine-primary-color-9) 85%, black);
+}
+
 [data-mantine-color-scheme="dark"] .recentFileRow:hover {
   background-color: var(--mantine-color-dark-5);
 }
