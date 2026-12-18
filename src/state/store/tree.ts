@@ -436,6 +436,7 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     state.dirty = true;
                     const node = getNodeAtPath(state.root, state.position);
                     if (node) {
+                        if (isBasicAnnotation(payload)) delete node.generatedGrade;
                         if (
                             state.report.inProgress &&
                             state.position.every((index: number) => index === 0)

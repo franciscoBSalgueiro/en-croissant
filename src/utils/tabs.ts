@@ -185,6 +185,42 @@ export async function deleteGameFromFile(
     return true;
 }
 
+export function startAutoSave(options: Parameters<typeof saveToFile>[0]) {
+    const { store } = options;
+    let saving = false;
+    let stopped = false;
+
+    async function flush() {
+        if (saving || stopped) return;
+        saving = true;
+        try {
+            while (!stopped) {
+                const { dirty, report } = store.getState();
+                if (!dirty || report.inProgress) break;
+                if (!(await saveToFile(options))) break;
+            }
+        } catch (error) {
+            console.error("Autosave failed", error);
+        } finally {
+            saving = false;
+        }
+    }
+
+    const unsubscribe = store.subscribe((state, prev) => {
+        if (
+            state.root !== prev.root ||
+            state.headers !== prev.headers ||
+            state.report !== prev.report
+        )
+            void flush();
+    });
+    void flush();
+    return () => {
+        stopped = true;
+        unsubscribe();
+    };
+}
+
 export async function saveToFile({
     dir,
     tab,

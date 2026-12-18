@@ -76,9 +76,14 @@ function gradeMove(
         result.is_sacrifice,
         node.san || "",
     );
+    if (node.generatedGrade) {
+        node.annotations = node.annotations.filter((a) => a !== node.generatedGrade);
+        delete node.generatedGrade;
+    }
     if (!grade) return;
     if (!report.manualGrades?.[ply] && !node.annotations.some(isBasicAnnotation)) {
         node.annotations.push(grade);
+        node.generatedGrade = grade;
     }
     const mistake = grade === "??" || grade === "?" || grade === "?!";
     if (showVariations && mistake && parent && previousMoves.length) {

@@ -31,7 +31,13 @@ import {
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import { defaultPGN } from "@/utils/chess";
-import { getTabFile, isPersistentGameOrigin, saveToFile, type Tab } from "@/utils/tabs";
+import {
+  getTabFile,
+  isPersistentGameOrigin,
+  saveToFile,
+  startAutoSave,
+  type Tab,
+} from "@/utils/tabs";
 import DetachedEval from "../common/DetachedEval";
 import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
@@ -51,12 +57,10 @@ export function AnalysisAutoSave({ tab }: { tab: Tab }) {
   const autoSave = useAtomValue(autoSaveAtom);
   const setTabs = useSetAtom(tabsAtom);
   const { documentDir } = useLoaderData({ from: "/" });
-  const ready = useStore(store, (s) => s.dirty && !s.report.inProgress);
-
   useEffect(() => {
-    if (!ready || !autoSave || !isPersistentGameOrigin(tab)) return;
-    void saveToFile({ dir: documentDir, setTabs, tab, store });
-  }, [ready, autoSave, documentDir, setTabs, tab, store]);
+    if (!autoSave || !isPersistentGameOrigin(tab)) return;
+    return startAutoSave({ dir: documentDir, setTabs, tab, store });
+  }, [autoSave, documentDir, setTabs, tab, store]);
 
   return null;
 }
