@@ -1,12 +1,43 @@
 use std::{
     fs::{File, OpenOptions},
     io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use crate::{error::Error, AppState};
 
 const GAME_OFFSET_FREQ: usize = 100;
+
+async fn edit_pgn(
+    state: &AppState,
+    file: &Path,
+    edit: impl FnOnce() -> Result<(), Error>,
+) -> Result<(), Error> {
+    let key = writer_key(file);
+    let writer = state.pgn_writers.entry(key.clone()).or_default().clone();
+    let guard = writer.lock().await;
+    let result = edit();
+    state.pgn_offsets.remove(file.to_string_lossy().as_ref());
+    drop(guard);
+    drop(writer);
+    state
+        .pgn_writers
+        .remove_if(&key, |_, lock| Arc::strong_count(lock) == 1);
+    result
+}
+
+fn writer_key(file: &Path) -> PathBuf {
+    file.canonicalize().unwrap_or_else(|_| {
+        match (
+            file.parent().and_then(|p| p.canonicalize().ok()),
+            file.file_name(),
+        ) {
+            (Some(parent), Some(name)) => parent.join(name),
+            _ => file.to_owned(),
+        }
+    })
+}
 
 struct PgnParser {
     reader: BufReader<File>,
@@ -215,11 +246,15 @@ pub async fn delete_game(
     n: i32,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), Error> {
-    let file_r = File::open(&file)?;
+    edit_pgn(&state, &file, || delete_game_at(&file, n, &state)).await
+}
+
+fn delete_game_at(file: &Path, n: i32, state: &AppState) -> Result<(), Error> {
+    let file_r = File::open(file)?;
 
     let mut parser = PgnParser::new(file_r.try_clone()?);
 
-    parser.offset_by_index(n as usize, &state, &file.to_string_lossy().to_string())?;
+    parser.offset_by_index(n as usize, state, &file.to_string_lossy().to_string())?;
 
     let starting_bytes = parser.position()?;
 
@@ -249,12 +284,16 @@ pub async fn write_game(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), Error> {
     let file = PathBuf::from(file_path);
+    edit_pgn(&state, &file, || write_game_at(&file, n, &pgn, &state)).await
+}
+
+fn write_game_at(file: &Path, n: i32, pgn: &str, state: &AppState) -> Result<(), Error> {
     if !file.exists() {
-        File::create(&file)?;
+        File::create(file)?;
     }
 
-    let mut file_r = File::open(&file)?;
-    let mut file_w = OpenOptions::new().write(true).open(&file)?;
+    let mut file_r = File::open(file)?;
+    let mut file_w = OpenOptions::new().write(true).open(file)?;
 
     let mut tmpf = tempfile::tempfile()?;
     io::copy(&mut file_r.try_clone()?, &mut tmpf)?;
@@ -262,7 +301,7 @@ pub async fn write_game(
     file_r.seek(SeekFrom::Start(0))?;
     let mut parser = PgnParser::new(file_r.try_clone()?);
 
-    parser.offset_by_index(n as usize, &state, &file.to_string_lossy().to_string())?;
+    parser.offset_by_index(n as usize, state, &file.to_string_lossy().to_string())?;
 
     tmpf.seek(SeekFrom::Start(parser.position()?))?;
     tmpf.write_all(pgn.as_bytes())?;
