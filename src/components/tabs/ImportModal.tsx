@@ -163,6 +163,19 @@ export default function ImportModal({
               type: fileInfo.metadata.type,
             });
           }
+        } else if (save) {
+          const newFile = await createFile({
+            filename,
+            filetype,
+            pgn,
+            dir: documentDir,
+          });
+          if (newFile.isErr) {
+            setError(newFile.error.message);
+            setLoading(false);
+            return;
+          }
+          await openFile(newFile.value, setTabs, setActiveTab);
         } else {
           const tempFile = await resolve(await tempDir(), `import_${Date.now()}.pgn`);
           await writeTextFile(tempFile, pgn);
