@@ -31,7 +31,13 @@ import {
 } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import { defaultPGN } from "@/utils/chess";
-import { getTabFile, saveToFile } from "@/utils/tabs";
+import {
+  getTabFile,
+  isPersistentGameOrigin,
+  saveToFile,
+  startAutoSave,
+  type Tab,
+} from "@/utils/tabs";
 import DetachedEval from "../common/DetachedEval";
 import GameNotation from "../common/GameNotation";
 import MoveControls from "../common/MoveControls";
@@ -45,6 +51,19 @@ import Board from "./Board";
 import BoardControls from "./BoardControls";
 import EditingCard from "./EditingCard";
 import EvalListener from "./EvalListener";
+
+export function AnalysisAutoSave({ tab }: { tab: Tab }) {
+  const store = useContext(TreeStateContext)!;
+  const autoSave = useAtomValue(autoSaveAtom);
+  const setTabs = useSetAtom(tabsAtom);
+  const { documentDir } = useLoaderData({ from: "/" });
+  useEffect(() => {
+    if (!autoSave || !isPersistentGameOrigin(tab)) return;
+    return startAutoSave({ dir: documentDir, setTabs, tab, store });
+  }, [autoSave, documentDir, setTabs, tab, store]);
+
+  return null;
+}
 
 function BoardAnalysis() {
   const { t } = useTranslation();
@@ -60,8 +79,6 @@ function BoardAnalysis() {
   const [currentTab, setCurrentTab] = useAtom(currentTabAtom);
   const setTabs = useSetAtom(tabsAtom);
   const tabFile = getTabFile(currentTab);
-  const hasPersistentOrigin = currentTab?.gameOrigin.kind !== "none";
-  const autoSave = useAtomValue(autoSaveAtom);
   const { documentDir } = useLoaderData({ from: "/" });
   const boardRef = useRef(null);
 
@@ -73,14 +90,6 @@ function BoardAnalysis() {
   const clearShapes = useStore(store, (s) => s.clearShapes);
   const setAnnotation = useStore(store, (s) => s.setAnnotation);
 
-  const saveFile = useCallback(async () => {
-    saveToFile({
-      dir: documentDir,
-      setTabs,
-      tab: currentTab,
-      store,
-    });
-  }, [setTabs, currentTab, documentDir, store]);
   const userSaveFile = useCallback(async () => {
     saveToFile({
       dir: documentDir,
@@ -90,11 +99,6 @@ function BoardAnalysis() {
       isUserSave: true,
     });
   }, [setTabs, currentTab, documentDir, store]);
-  useEffect(() => {
-    if (hasPersistentOrigin && autoSave && dirty) {
-      saveFile();
-    }
-  }, [hasPersistentOrigin, saveFile, autoSave, dirty]);
 
   const addGame = useCallback(() => {
     if (!tabFile) return;

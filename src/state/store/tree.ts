@@ -1,17 +1,15 @@
 import type { DrawShape } from "@lichess-org/chessground/draw";
-import { isNormal, type Move, parseUci } from "chessops";
+import type { Move } from "chessops";
 import { makeFen } from "chessops/fen";
 import { makeSan, parseSan } from "chessops/san";
 import { type Draft, produce } from "immer";
 import { createStore, type StateCreator } from "zustand";
 import { persist } from "zustand/middleware";
-import type { BestMoves, Outcome, Score } from "@/bindings";
-import { createDebouncedSessionStorage } from "./debouncedStorage";
-import { ANNOTATION_INFO, type Annotation } from "@/utils/annotation";
+import type { MoveAnalysis, Outcome, Score } from "@/bindings";
+import { ANNOTATION_INFO, type Annotation, isBasicAnnotation } from "@/utils/annotation";
 import { getPGN } from "@/utils/chess";
 import { parseSanOrUci, positionFromFen } from "@/utils/chessops";
 import { isPrefix } from "@/utils/misc";
-import { getAnnotation } from "@/utils/score";
 import { playSound } from "@/utils/sound";
 import {
     createNode,
@@ -22,6 +20,9 @@ import {
     type TreeState,
     treeIteratorMainLine,
 } from "@/utils/treeReducer";
+
+import { applyAnalysis, type ReportOptions } from "./applyAnalysis";
+import { createDebouncedSessionStorage } from "./debouncedStorage";
 
 export interface TreeStoreState extends TreeState {
     currentNode: () => TreeNode;
@@ -71,16 +72,9 @@ export interface TreeStoreState extends TreeState {
 
     setFen: (fen: string) => void;
 
-    addAnalysis: (
-        analysis: {
-            best: BestMoves[];
-            novelty: boolean;
-            is_sacrifice: boolean;
-        }[],
-        options?: { showVariations: boolean },
-    ) => void;
+    addAnalysis: (analysis: (MoveAnalysis | undefined)[], options?: ReportOptions) => void;
 
-    setReportInProgress: (value: boolean) => void;
+    setReportInProgress: (value: boolean, id?: string) => void;
 
     practicePath: number[] | null;
     setPracticePath: (path: number[] | null) => void;
@@ -442,6 +436,16 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     state.dirty = true;
                     const node = getNodeAtPath(state.root, state.position);
                     if (node) {
+                        if (isBasicAnnotation(payload)) delete node.generatedGrade;
+                        if (
+                            state.report.inProgress &&
+                            state.position.every((index: number) => index === 0)
+                        ) {
+                            const ply = state.position.length;
+                            if (isBasicAnnotation(payload))
+                                (state.report.manualGrades ??= {})[ply] = true;
+                            if (payload === "N") (state.report.manualNovelties ??= {})[ply] = true;
+                        }
                         if (node.annotations.includes(payload)) {
                             node.annotations = node.annotations.filter((a) => a !== payload);
                         } else {
@@ -495,6 +499,11 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
         setScore: (score) =>
             set(
                 produce((state) => {
+                    if (
+                        state.report.inProgress &&
+                        state.position.every((index: number) => index === 0)
+                    )
+                        return;
                     state.dirty = true;
                     const node = getNodeAtPath(state.root, state.position);
                     if (node) {
@@ -505,15 +514,14 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
         addAnalysis: (analysis, options) =>
             set(
                 produce((state) => {
-                    state.dirty = true;
-                    addAnalysis(state, analysis, options);
+                    applyAnalysis(state, analysis, options);
                 }),
             ),
 
-        setReportInProgress: (value: boolean) => {
+        setReportInProgress: (value: boolean, id?: string) => {
             set(
                 produce((state: Draft<TreeStoreState>) => {
-                    state.report.inProgress = value;
+                    state.report = value ? { inProgress: true, id } : { inProgress: false };
                 }),
             );
         },
@@ -534,13 +542,20 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
         return createStore<TreeStoreState>()(
             persist(stateCreator, {
                 name: id,
-                storage: createDebouncedSessionStorage<TreeStoreState>(),
+                storage: createDebouncedSessionStorage<TreeState>(),
+                partialize: treeSnapshot,
+                merge: (saved, current) =>
+                    saved ? { ...current, ...treeSnapshot(saved as TreeState) } : current,
             }),
         );
     }
 
     return createStore<TreeStoreState>()(stateCreator);
 };
+
+export function treeSnapshot({ root, headers, position, dirty }: TreeState): TreeState {
+    return { root, headers, position, dirty, report: { inProgress: false } };
+}
 
 function makeMove({
     state,
@@ -721,122 +736,4 @@ function setShapes(state: TreeState, shapes: DrawShape[]) {
     }
 
     return state;
-}
-
-function addAnalysis(
-    state: TreeState,
-    analysis: {
-        best: BestMoves[];
-        novelty: boolean;
-        is_sacrifice: boolean;
-    }[],
-    options?: { showVariations: boolean },
-) {
-    let cur = state.root;
-    let i = 0;
-    let parent: TreeNode | undefined;
-
-    while (cur !== undefined && i < analysis.length) {
-        const [pos] = positionFromFen(cur.fen);
-        if (pos && !pos.isEnd() && analysis[i].best.length > 0) {
-            cur.score = analysis[i].best[0].score;
-            let prevScore: Score | null = null;
-            let prevprevScore: Score | null = null;
-            let prevMoves: BestMoves[] = [];
-            if (i > 0) {
-                prevScore = analysis[i - 1].best[0]?.score ?? null;
-                prevMoves = analysis[i - 1].best;
-            }
-            if (i > 1) {
-                prevprevScore = analysis[i - 2].best[0]?.score ?? null;
-            }
-            const curScore = analysis[i].best[0].score;
-            const color = cur.halfMoves % 2 === 1 ? "white" : "black";
-            const annotation = getAnnotation(
-                prevprevScore?.value || null,
-                prevScore?.value || null,
-                curScore.value,
-                color,
-                prevMoves,
-                analysis[i].is_sacrifice,
-                cur.san || "",
-            );
-            if (annotation) {
-                cur.annotations = [...cur.annotations, annotation];
-
-                if (
-                    options?.showVariations &&
-                    (annotation === "??" || annotation === "?" || annotation === "?!") &&
-                    parent &&
-                    i > 0 &&
-                    analysis[i - 1].best.length > 0
-                ) {
-                    const bestMoveUci = analysis[i - 1].best[0].uciMoves[0];
-                    const [parentPos] = positionFromFen(parent.fen);
-                    if (parentPos && bestMoveUci) {
-                        const bestMove = parseUci(bestMoveUci);
-                        if (bestMove) {
-                            const existingChild = parent.children.find(
-                                (c) =>
-                                    c.move &&
-                                    isNormal(c.move) &&
-                                    isNormal(bestMove) &&
-                                    c.move.from === bestMove.from &&
-                                    c.move.to === bestMove.to &&
-                                    c.move.promotion === bestMove.promotion,
-                            );
-
-                            if (!existingChild) {
-                                const san = makeSan(parentPos, bestMove);
-                                parentPos.play(bestMove);
-                                const newFen = makeFen(parentPos.toSetup());
-                                const variationNode = createNode({
-                                    fen: newFen,
-                                    move: bestMove,
-                                    san,
-                                    halfMoves: parent.halfMoves + 1,
-                                });
-
-                                let currentVarNode = variationNode;
-                                const currentVarPos = parentPos;
-
-                                const pv = analysis[i - 1].best[0].uciMoves;
-                                if (pv.length > 1) {
-                                    for (let j = 1; j < Math.min(pv.length, 10); j++) {
-                                        const nextMoveUci = pv[j];
-                                        const nextMove = parseUci(nextMoveUci);
-                                        if (nextMove) {
-                                            const nextSan = makeSan(currentVarPos, nextMove);
-                                            currentVarPos.play(nextMove);
-                                            const nextFen = makeFen(currentVarPos.toSetup());
-                                            const nextNode = createNode({
-                                                fen: nextFen,
-                                                move: nextMove,
-                                                san: nextSan,
-                                                halfMoves: currentVarNode.halfMoves + 1,
-                                            });
-                                            currentVarNode.children.push(nextNode);
-                                            currentVarNode = nextNode;
-                                        }
-                                    }
-                                }
-
-                                parent.children.push(variationNode);
-                            }
-                        }
-                    }
-                }
-            }
-            if (analysis[i].novelty) {
-                cur.annotations = [...cur.annotations, "N"];
-            }
-            cur.annotations = [...new Set(cur.annotations)];
-            cur.annotations.sort((a, b) =>
-                ANNOTATION_INFO[a].nag > ANNOTATION_INFO[b].nag ? 1 : -1,
-            );
-        }
-        parent = cur;
-        cur = cur.children[0];
-        i++;
-    }
 }

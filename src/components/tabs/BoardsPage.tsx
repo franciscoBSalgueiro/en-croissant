@@ -11,11 +11,12 @@ import { commands } from "@/bindings";
 import { activeTabAtom, isCompactLayoutAtom, showTabBarAtom, tabsAtom } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import { createDebouncedSessionStorage } from "@/state/store/debouncedStorage";
-import { createTreeStore } from "@/state/store/tree";
+import { cancelReport, reportStore } from "@/state/store/reports";
+import { createTreeStore, treeSnapshot } from "@/state/store/tree";
 import { createTab, genID, isPersistentGameOrigin, type Tab } from "@/utils/tabs";
 import type { TreeState } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
-import BoardAnalysis from "../boards/BoardAnalysis";
+import BoardAnalysis, { AnalysisAutoSave } from "../boards/BoardAnalysis";
 import BoardGame from "../boards/BoardGame";
 import { TreeStateProvider } from "../common/TreeStateContext";
 import Puzzles from "../puzzles/Puzzles";
@@ -65,6 +66,7 @@ export default function BoardsPage() {
             return;
           }
         }
+        cancelReport(value);
         if (value === activeTab) {
           const index = tabs.findIndex((tab) => tab.value === value);
           if (tabs.length > 1) {
@@ -124,9 +126,9 @@ export default function BoardsPage() {
     (value: string) => {
       const id = genID();
       const tab = tabs.find((tab) => tab.value === value);
-      if (sessionStorage.getItem(value)) {
-        sessionStorage.setItem(id, sessionStorage.getItem(value) || "");
-      }
+      const activeReport = reportStore(value);
+      const snapshot = activeReport?.getState() ?? treeStorage.getItem(value)?.state;
+      if (snapshot) treeStorage.setItem(id, { version: 0, state: treeSnapshot(snapshot) });
 
       if (tab) {
         setTabs((prev) => [
@@ -135,7 +137,7 @@ export default function BoardsPage() {
             name: tab.name,
             value: id,
             type: tab.type,
-            gameOrigin: tab.gameOrigin,
+            gameOrigin: activeReport ? { kind: "none" } : tab.gameOrigin,
           },
         ]);
         startTransition(() => setActiveTab(id));
@@ -205,6 +207,8 @@ export default function BoardsPage() {
           opened
           tab={pendingTab}
           getStore={() => {
+            const live = reportStore(pendingTab.value);
+            if (live) return live;
             const state = treeStorage.getItem(pendingTab.value)?.state;
             return state && createTreeStore(undefined, state);
           }}
@@ -281,21 +285,32 @@ export default function BoardsPage() {
         </ScrollArea>
       )}
       {tabs.map((tab) => (
-        <Tabs.Panel
-          key={tab.value}
-          value={tab.value}
-          h="100%"
-          w="100%"
-          pb="sm"
-          px="xs"
-          bg={
-            tab.type === "new" ? "light-dark(var(--mantine-color-gray-0), transparent)" : undefined
-          }
-        >
-          <TabSwitch tab={tab} />
-        </Tabs.Panel>
+        <BoardTabPanel key={tab.value} tab={tab} closing={pendingClose === tab.value} />
       ))}
     </Tabs>
+  );
+}
+
+function BoardTabPanel({ tab, closing }: { tab: Tab; closing: boolean }) {
+  const panel = (
+    <Tabs.Panel
+      value={tab.value}
+      h="100%"
+      w="100%"
+      pb="sm"
+      px="xs"
+      bg={tab.type === "new" ? "light-dark(var(--mantine-color-gray-0), transparent)" : undefined}
+    >
+      <TabSwitch tab={tab} />
+    </Tabs.Panel>
+  );
+  if (tab.type !== "analysis") return panel;
+
+  return (
+    <TreeStateProvider id={tab.value}>
+      {!closing && <AnalysisAutoSave tab={tab} />}
+      {panel}
+    </TreeStateProvider>
   );
 }
 
@@ -379,7 +394,7 @@ function TabSwitch({ tab }: { tab: Tab }) {
           </TreeStateProvider>
         ))
         .with("analysis", () => (
-          <TreeStateProvider id={tab.value}>
+          <>
             <Mosaic<ViewId>
               renderTile={(id) => fullLayout[id]}
               value={currentLayoutNode}
@@ -387,7 +402,7 @@ function TabSwitch({ tab }: { tab: Tab }) {
               resize={{ minimumPaneSizePercentage: 0 }}
             />
             <BoardAnalysis />
-          </TreeStateProvider>
+          </>
         ))
         .with("puzzles", () => (
           <TreeStateProvider id={tab.value}>
