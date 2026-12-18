@@ -80,6 +80,7 @@ pub struct AppState {
     aixchess_extension_path: Mutex<Option<PathBuf>>,
     position_caches: DashMap<String, Arc<Mutex<db::PositionCache>>>,
     pgn_offsets: DashMap<String, Vec<u64>>,
+    pgn_writers: DashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>,
 
     engine_processes: DashMap<(String, String), Arc<tokio::sync::Mutex<EngineProcess>>>,
     analysis_cancellations: DashMap<String, tokio::sync::oneshot::Sender<()>>,
