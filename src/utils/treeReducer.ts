@@ -198,5 +198,8 @@ export function getTreeStructureHash(node: TreeNode): string {
 }
 
 export interface ReportState {
+    id?: string;
     inProgress: boolean;
+    manualGrades?: Record<number, boolean>;
+    manualNovelties?: Record<number, boolean>;
 }

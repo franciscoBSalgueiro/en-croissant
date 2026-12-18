@@ -1,4 +1,5 @@
-import { createContext, useRef } from "react";
+import { createContext, useState } from "react";
+import { reportStore } from "@/state/store/reports";
 import { createTreeStore, type TreeStore } from "@/state/store/tree";
 import type { TreeState } from "@/utils/treeReducer";
 
@@ -13,7 +14,7 @@ export function TreeStateProvider({
   initial?: TreeState;
   children: React.ReactNode;
 }) {
-  const store = useRef(createTreeStore(id, initial)).current;
+  const [store] = useState(() => (id && reportStore(id)) || createTreeStore(id, initial));
 
   return <TreeStateContext.Provider value={store}>{children}</TreeStateContext.Provider>;
 }

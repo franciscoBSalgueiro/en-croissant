@@ -207,8 +207,13 @@ export async function saveToFile({
             : undefined;
     const databaseOrigin = currentOrigin?.kind === "database" ? currentOrigin : undefined;
     const isTempFile = currentOrigin?.kind === "temp_file";
-    const pgn = `${getPGN(store.getState().root, {
-        headers: store.getState().headers,
+    const { root, headers } = store.getState();
+    function markSaved() {
+        const current = store.getState();
+        if (current.root === root && current.headers === headers) current.save();
+    }
+    const pgn = `${getPGN(root, {
+        headers,
         comments: true,
         extraMarkups: true,
         glyphs: true,
@@ -217,7 +222,7 @@ export async function saveToFile({
 
     if (databaseOrigin) {
         unwrap(await commands.writeDbGame(databaseOrigin.database, databaseOrigin.gameId, pgn));
-        store.getState().save();
+        markSaved();
         await mutate(
             (cacheKey) =>
                 cacheKey === "databases" ||
@@ -239,7 +244,6 @@ export async function saveToFile({
     if (fileOrigin && !(isTempFile && isUserSave)) {
         filePath = fileOrigin.file.path;
     } else {
-        const headers = store.getState().headers;
         const suggestedName = getDefaultGameFilename(headers) || "Game";
         const defaultPath = await resolve(dir, `${suggestedName}.pgn`);
         const userChoice = await save({
@@ -290,6 +294,6 @@ export async function saveToFile({
             tabs.map((item) => (item.value === tab.value ? { ...item, gameOrigin } : item)),
         );
     }
-    store.getState().save();
+    markSaved();
     return true;
 }
