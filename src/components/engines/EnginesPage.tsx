@@ -43,7 +43,7 @@ import { Route } from "@/routes/engines";
 import { enginesAtom } from "@/state/atoms";
 import {
   type Engine,
-  engineSchema,
+  parseEngineJson,
   type LocalEngine,
   requiredEngineSettings,
 } from "@/utils/engines";
@@ -644,18 +644,19 @@ function JSONModal({
           setError(null);
         }}
         error={error}
+        validationError={error}
       />
       <Space h="md" />
       <Button
         onClick={() => {
-          const parseRes = engineSchema.safeParse(JSON.parse(value));
-          if (parseRes.success) {
-            setEngine(parseRes.data);
-            setError(null);
-            toggleOpened();
-          } else {
-            setError("Invalid Configuration"); // TODO: show better error message
+          const result = parseEngineJson(value);
+          if ("error" in result) {
+            setError(result.error);
+            return;
           }
+          setEngine(result.engine);
+          setError(null);
+          toggleOpened();
         }}
       >
         {t("Common.Save")}
