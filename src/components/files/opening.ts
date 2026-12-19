@@ -165,16 +165,26 @@ export function getNextReviewTimes(card: Card): Record<Grade, Date> {
     };
 }
 
-export function formatReviewInterval(dueDate: Date): string {
-    const now = new Date();
+export function formatReviewInterval(
+    dueDate: Date,
+    locale?: string,
+    now: Date = new Date(),
+): string {
+    const format = (value: number, unit: "minute" | "hour" | "day" | "month") =>
+        new Intl.NumberFormat(locale, {
+            style: "unit",
+            unit,
+            unitDisplay: "short",
+        }).format(value);
+
     const diffMs = dueDate.getTime() - now.getTime();
     const diffMin = Math.round(diffMs / 60000);
     const diffHrs = Math.round(diffMs / 3600000);
     const diffDays = Math.round(diffMs / 86400000);
 
-    if (diffMin < 1) return "< 1m";
-    if (diffMin < 60) return `${diffMin}m`;
-    if (diffHrs < 24) return `${diffHrs}h`;
-    if (diffDays < 30) return `${diffDays}d`;
-    return `${Math.round(diffDays / 30)}mo`;
+    if (diffMin < 1) return `< ${format(1, "minute")}`;
+    if (diffMin < 60) return format(diffMin, "minute");
+    if (diffHrs < 24) return format(diffHrs, "hour");
+    if (diffDays < 30) return format(diffDays, "day");
+    return format(Math.round(diffDays / 30), "month");
 }

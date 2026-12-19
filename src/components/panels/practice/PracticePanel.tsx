@@ -27,13 +27,12 @@ import {
   IconTarget,
   IconX,
 } from "@tabler/icons-react";
-import dayjs from "dayjs";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
 import { useTranslation } from "react-i18next";
 import { formatDate } from "ts-fsrs";
-import { formatNumber } from "@/utils/format";
+import { formatDateTime, formatNumber } from "@/utils/format";
 import { useStore } from "zustand";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
@@ -66,7 +65,7 @@ import { findFen, getNodeAtPath } from "@/utils/treeReducer";
 import RepertoireInfo from "./RepertoireInfo";
 
 function PracticePanel() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const store = useContext(TreeStateContext)!;
   const root = useStore(store, (s) => s.root);
@@ -481,7 +480,7 @@ function PracticePanel() {
                           </Text>
                           <Text ta="center" fz="sm" c="dimmed">
                             {t("Board.Practice.PracticedAll2")}{" "}
-                            {dayjs(stats.nextDue).format("MMM D, HH:mm")}
+                            {stats.nextDue && formatDateTime(stats.nextDue, i18n.resolvedLanguage)}
                           </Text>
                         </Stack>
                       </Paper>
@@ -674,7 +673,7 @@ function QualityRatingPanel({
   card?: import("ts-fsrs").Card;
   timeTaken?: number;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const reviewTimes = card ? getNextReviewTimes(card) : null;
 
   return (
@@ -710,7 +709,7 @@ function QualityRatingPanel({
                   {t("Board.Practice.Again")}
                 </Text>
                 <Text fz={10} c="dimmed">
-                  {reviewTimes ? formatReviewInterval(reviewTimes[1]) : ""}
+                  {reviewTimes ? formatReviewInterval(reviewTimes[1], i18n.resolvedLanguage) : ""}
                 </Text>
               </Stack>
             </Button>
@@ -728,7 +727,7 @@ function QualityRatingPanel({
                   {t("Board.Practice.Hard")}
                 </Text>
                 <Text fz={10} c="dimmed">
-                  {reviewTimes ? formatReviewInterval(reviewTimes[2]) : ""}
+                  {reviewTimes ? formatReviewInterval(reviewTimes[2], i18n.resolvedLanguage) : ""}
                 </Text>
               </Stack>
             </Button>
@@ -746,7 +745,7 @@ function QualityRatingPanel({
                   {t("Board.Practice.Good")}
                 </Text>
                 <Text fz={10} c="dimmed">
-                  {reviewTimes ? formatReviewInterval(reviewTimes[3]) : ""}
+                  {reviewTimes ? formatReviewInterval(reviewTimes[3], i18n.resolvedLanguage) : ""}
                 </Text>
               </Stack>
             </Button>
@@ -764,7 +763,7 @@ function QualityRatingPanel({
                   {t("Board.Practice.Easy")}
                 </Text>
                 <Text fz={10} c="dimmed">
-                  {reviewTimes ? formatReviewInterval(reviewTimes[4]) : ""}
+                  {reviewTimes ? formatReviewInterval(reviewTimes[4], i18n.resolvedLanguage) : ""}
                 </Text>
               </Stack>
             </Button>
