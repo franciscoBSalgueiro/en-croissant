@@ -11,12 +11,14 @@ import {
   Textarea,
   TextInput,
 } from "@mantine/core";
+import { useWindowEvent } from "@mantine/hooks";
+import { notifications } from "@mantine/notifications";
 import { useLoaderData } from "@tanstack/react-router";
 import { resolve, tempDir } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { makeFen, parseFen } from "chessops/fen";
-import { useAtom, useStore } from "jotai";
+import { useAtomValue, useStore } from "jotai";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { match } from "ts-pattern";
@@ -26,12 +28,14 @@ import { parsePGN } from "@/utils/chess";
 import { chessopsError } from "@/utils/chessops";
 import { createFile, openFile } from "@/utils/files";
 import { getGameFromUrl } from "@/utils/import";
-import { isInTempDir, type Tab } from "@/utils/tabs";
+import { importImage } from "@/utils/importImage";
+import { finishTabImport, isInTempDir, type Tab } from "@/utils/tabs";
 import { defaultTree, getGameName } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import GenericCard from "../common/GenericCard";
 import ImportImageButton from "../common/ImportImageButton";
 import type { FileMetadata, FileType } from "../files/file";
+import { getHomePaste } from "./homePaste";
 
 type ImportType = "PGN" | "Link" | "FEN";
 
@@ -62,7 +66,7 @@ export default function ImportModal({
   const [importType, setImportType] = useState<ImportType>("PGN");
   const [filetype, setFiletype] = useState<FileType>("game");
   const [loading, setLoading] = useState(false);
-  const [importTab, setCurrentTab] = useAtom(currentTabAtom);
+  const importTab = useAtomValue(currentTabAtom);
   const [fenError, setFenError] = useState("");
 
   const [save, setSave] = useState(false);
@@ -87,22 +91,51 @@ export default function ImportModal({
     if (!currentTab || currentTab.type !== "new") return;
     const tree = defaultTree(parsedFen);
     tree.headers.fen = parsedFen;
-    sessionStorage.setItem(currentTab.value, JSON.stringify({ version: 0, state: tree }));
     store.set(boardEditingFamily(currentTab.value), editingMode);
-    store.set(tabsAtom, (tabs) =>
-      tabs.map((tab) =>
-        tab.value === currentTab.value
-          ? {
-              ...tab,
-              name: t("Home.Card.AnalysisBoard.Title"),
-              gameOrigin: { kind: "none" },
-              type: "analysis",
-            }
-          : tab,
-      ),
+    setTabs((tabs) =>
+      finishTabImport(tabs, currentTab.value, tree, t("Home.Card.AnalysisBoard.Title")),
     );
     setOpenModal(false);
   }
+
+  async function openPgnText(text: string) {
+    const tempFile = await resolve(await tempDir(), `import_${Date.now()}.pgn`);
+    await writeTextFile(tempFile, text);
+    await openFile(tempFile, setTabs, setActiveTab);
+  }
+
+  async function openLink(url: string) {
+    const tree = await parsePGN(await getGameFromUrl(url));
+    setTabs((tabs) => finishTabImport(tabs, importTab.value, tree, getGameName(tree.headers)));
+  }
+
+  useWindowEvent("paste", async (event: ClipboardEvent) => {
+    if (openModal || loading || importTab?.type !== "new") return;
+    const pasted = getHomePaste(event);
+    if (!pasted) return;
+    event.preventDefault();
+    setLoading(true);
+    try {
+      if (pasted.type === "Image") {
+        const id = notifications.show({
+          loading: true,
+          autoClose: false,
+          message: t("Import.Importing"),
+        });
+        try {
+          openPosition(await importImage(pasted.image), true);
+        } finally {
+          notifications.hide(id);
+        }
+      } else if (pasted.type === "FEN") openPosition(pasted.text, false);
+      else if (pasted.type === "Link") await openLink(pasted.text);
+      else await openPgnText(pasted.text);
+    } catch (error) {
+      notifications.show({ color: "red", title: t("Error.Title"), message: String(error) });
+    } finally {
+      setLoading(false);
+    }
+  });
 
   async function handleSubmit() {
     if (loading) return;
@@ -142,19 +175,13 @@ export default function ImportModal({
           }
           const tree = await parsePGN(input);
           const originKind = (await isInTempDir(fileInfo.path)) ? "temp_file" : "file";
-          setCurrentTab((prev) => {
-            sessionStorage.setItem(prev.value, JSON.stringify({ version: 0, state: tree }));
-            return {
-              ...prev,
-              name: getGameName(tree.headers),
-              gameOrigin: {
-                kind: originKind,
-                file: fileInfo,
-                gameNumber: 0,
-              },
-              type: "analysis",
-            };
-          });
+          setTabs((tabs) =>
+            finishTabImport(tabs, importTab.value, tree, getGameName(tree.headers), {
+              kind: originKind,
+              file: fileInfo,
+              gameNumber: 0,
+            }),
+          );
 
           if (fileInfo?.path) {
             store.set(addRecentFileAtom, {
@@ -164,9 +191,7 @@ export default function ImportModal({
             });
           }
         } else {
-          const tempFile = await resolve(await tempDir(), `import_${Date.now()}.pgn`);
-          await writeTextFile(tempFile, pgn);
-          await openFile(tempFile, setTabs, setActiveTab);
+          await openPgnText(pgn);
         }
       }
     } else if (importType === "Link") {
@@ -174,26 +199,12 @@ export default function ImportModal({
         setLoading(false);
         return;
       }
-      let pgn = "";
       try {
-        pgn = await getGameFromUrl(link);
+        await openLink(link);
       } catch {
         setLoading(false);
         return;
       }
-
-      const tree = await parsePGN(pgn);
-      setCurrentTab((prev) => {
-        sessionStorage.setItem(prev.value, JSON.stringify({ version: 0, state: tree }));
-        return {
-          ...prev,
-          name: getGameName(tree.headers),
-          gameOrigin: {
-            kind: "none",
-          },
-          type: "analysis",
-        };
-      });
     } else if (importType === "FEN") {
       openPosition(fen, false);
     }

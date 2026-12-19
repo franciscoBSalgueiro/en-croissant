@@ -8,7 +8,7 @@ import { commands } from "@/bindings";
 import { type FileMetadata, fileMetadataSchema } from "@/components/files/file";
 import type { TreeStoreState } from "@/state/store/tree";
 import { getPGN, parsePGN } from "./chess";
-import { type GameHeaders, getGameName } from "./treeReducer";
+import { type GameHeaders, getGameName, type TreeState } from "./treeReducer";
 import { unwrap } from "./unwrap";
 
 const INVALID_FILENAME_CHARS = /[\\/:*?"<>|]+/g;
@@ -93,6 +93,21 @@ export function genID() {
         return (((1 + Math.random()) * 0x10000) | 0).toString(16).substring(1);
     }
     return S4() + S4();
+}
+
+export function finishTabImport(
+    tabs: Tab[],
+    id: string,
+    tree: TreeState,
+    name: string,
+    gameOrigin: GameOrigin = { kind: "none" },
+): Tab[] {
+    const target = tabs.find((tab) => tab.value === id);
+    if (target?.type !== "new") return tabs;
+    sessionStorage.setItem(id, JSON.stringify({ version: 0, state: tree }));
+    return tabs.map((tab) =>
+        tab === target ? { ...tab, name, type: "analysis", gameOrigin } : tab,
+    );
 }
 
 export async function createTab({

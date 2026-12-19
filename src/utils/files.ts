@@ -1,13 +1,13 @@
 import { Result } from "@badrap/result";
-import { resolve } from "@tauri-apps/api/path";
-import { exists, writeTextFile } from "@tauri-apps/plugin-fs";
+import { basename, resolve } from "@tauri-apps/api/path";
+import { exists, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { platform } from "@tauri-apps/plugin-os";
 import { defaultGame, makePgn } from "chessops/pgn";
 import { getDefaultStore } from "jotai";
 import useSWR from "swr";
 import { commands } from "@/bindings";
-import type { FileMetadata } from "@/components/files/file";
-import { addRecentFileAtom, tabFamily } from "@/state/atoms";
+import { fileInfoMetadataSchema, type FileMetadata } from "@/components/files/file";
+import { addRecentFileAtom, type RecentFile, tabFamily } from "@/state/atoms";
 import { unwrap } from "@/utils/unwrap";
 import { parsePGN } from "./chess";
 import { createTab, isInTempDir, type Tab } from "./tabs";
@@ -20,8 +20,19 @@ export function usePlatform() {
     return { os: r.data, ...r };
 }
 
+async function readOptionalMetadata(path: string) {
+    if (!/\.pgn$/i.test(path)) return null;
+    try {
+        const info = await readTextFile(path.replace(/\.pgn$/i, ".info"));
+        return fileInfoMetadataSchema.parse(JSON.parse(info));
+    } catch {
+        // External PGNs may have no readable or valid sidecar.
+        return null;
+    }
+}
+
 export async function openFile(
-    file: string | FileMetadata,
+    file: string | FileMetadata | RecentFile,
     setTabs: React.Dispatch<React.SetStateAction<Tab[]>>,
     setActiveTab: React.Dispatch<React.SetStateAction<string | null>>,
     options?: {
@@ -34,35 +45,34 @@ export async function openFile(
     let fileInfo: FileMetadata;
     let isTempOrigin = false;
     let pgn = options?.pgn;
-    let tabName = "Untitled";
-    let recentName = "Untitled";
+    let tabName: string;
 
-    if (typeof file === "string") {
-        const count = unwrap(await commands.countPgnGames(file));
-        isTempOrigin = await isInTempDir(file);
+    if (typeof file === "string" || file.type !== "file") {
+        const recent = typeof file === "string" ? undefined : file;
+        const path = typeof file === "string" ? file : file.path;
+        const count = unwrap(await commands.countPgnGames(path));
+        isTempOrigin = await isInTempDir(path);
         if (pgn === undefined) {
-            pgn = unwrap(await commands.readGames(file, gameNumber, gameNumber))[0];
+            pgn = unwrap(await commands.readGames(path, gameNumber, gameNumber))[0];
         }
 
+        const metadata = await readOptionalMetadata(path);
+        const name = metadata
+            ? (await basename(path)).replace(/\.pgn$/i, "")
+            : (recent?.name ?? path);
         fileInfo = {
-            type: "file" as const,
-            metadata: {
-                tags: [],
-                type: "game" as const,
-            },
-            name: file,
-            path: file,
+            type: "file",
+            metadata: metadata ?? { tags: [], type: recent?.type ?? "game" },
+            name,
+            path,
             numGames: count,
             lastModified: Date.now(),
         };
 
-        if (pgn) {
+        tabName = name;
+        if (!metadata && !recent && pgn) {
             const tree = await parsePGN(pgn);
             tabName = getGameName(tree.headers);
-            recentName = tabName;
-        } else {
-            tabName = file;
-            recentName = file;
         }
     } else {
         fileInfo = file;
@@ -71,7 +81,6 @@ export async function openFile(
             pgn = unwrap(await commands.readGames(file.path, gameNumber, gameNumber))[0];
         }
         tabName = file.name || "Untitled";
-        recentName = tabName;
     }
 
     const id = await createTab({
@@ -94,7 +103,7 @@ export async function openFile(
     }
 
     store.set(addRecentFileAtom, {
-        name: recentName,
+        name: tabName,
         path: fileInfo.path,
         type: fileInfo.metadata.type,
     });

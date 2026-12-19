@@ -301,6 +301,7 @@ function BoardTabPanel({ tab, closing }: { tab: Tab; closing: boolean }) {
       w="100%"
       pb="sm"
       px="xs"
+      className={tab.type === "new" ? classes.newTabPanel : undefined}
       bg={tab.type === "new" ? "light-dark(var(--mantine-color-gray-0), transparent)" : undefined}
     >
       <TabSwitch tab={tab} />
