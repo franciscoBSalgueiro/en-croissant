@@ -8,10 +8,17 @@ import {
   Text,
   useCombobox,
 } from "@mantine/core";
-import { useAtom } from "jotai";
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { useAtom, useAtomValue } from "jotai";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { boardImageAtom, is3dAtom } from "@/state/atoms";
+import type { CustomBoard } from "@/bindings";
+import {
+  boardImageAtom,
+  customAssetsLoadedAtom,
+  customBoardsAtom,
+  is3dAtom,
+} from "@/state/atoms";
 
 const boardImages2d: string[] = [
   "blue.png",
@@ -66,12 +73,33 @@ const boardImages3d = [
   "Woodi.png",
 ];
 
-function SelectOption({ label, is3d }: { label: string; is3d: boolean }) {
-  let image = label;
-  if (!label.endsWith(".svg")) {
-    image = label.replace(".", ".thumbnail.");
+function SelectOption({
+  label,
+  is3d,
+  customBoard,
+}: {
+  label: string;
+  is3d: boolean;
+  customBoard?: CustomBoard;
+}) {
+  let imageUrl: string;
+  let backgroundSize: string | undefined;
+  let displayName: string;
+
+  if (customBoard) {
+    imageUrl = convertFileSrc(customBoard.thumbnail_path ?? customBoard.path);
+    backgroundSize = "cover";
+    displayName = customBoard.name;
+  } else {
+    let image = label;
+    if (!label.endsWith(".svg")) {
+      image = label.replace(".", ".thumbnail.");
+    }
+    const boardPath = is3d ? "/board-3d" : "/board";
+    imageUrl = `${boardPath}/${image}`;
+    backgroundSize = label.endsWith(".svg") ? "256px" : undefined;
+    displayName = label.split(".")[0];
   }
-  const boardPath = is3d ? "/board-3d" : "/board";
 
   return (
     <Group wrap="nowrap">
@@ -79,13 +107,13 @@ function SelectOption({ label, is3d }: { label: string; is3d: boolean }) {
         style={{
           width: "64px",
           height: "32px",
-          backgroundImage: `url(${boardPath}/${image})`,
+          backgroundImage: `url("${imageUrl}")`,
           flexShrink: 0,
-          backgroundSize: label.endsWith(".svg") ? "256px" : undefined,
+          backgroundSize,
         }}
       />
       <Text fz="sm" fw={500}>
-        {label.split(".")[0]}
+        {displayName}
       </Text>
     </Group>
   );
@@ -99,12 +127,23 @@ export default function BoardSelect() {
 
   const [board, setBoard] = useAtom(boardImageAtom);
   const [is3d] = useAtom(is3dAtom);
+  const customBoards = useAtomValue(customBoardsAtom);
+  const customAssetsLoaded = useAtomValue(customAssetsLoadedAtom);
 
-  const boardImages = is3d ? boardImages3d : boardImages2d;
+  const boardImages = is3d
+    ? boardImages3d
+    : [...boardImages2d, ...customBoards.map((b) => b.file_name)];
+
+  const findCustomBoard = (fileName: string) =>
+    !is3d ? customBoards.find((b) => b.file_name === fileName) : undefined;
 
   const options = boardImages.map((item) => (
     <Combobox.Option value={item} key={item}>
-      <SelectOption label={item} is3d={is3d} />
+      <SelectOption
+        label={item}
+        is3d={is3d}
+        customBoard={findCustomBoard(item)}
+      />
     </Combobox.Option>
   ));
 
@@ -112,10 +151,11 @@ export default function BoardSelect() {
 
   // Reset to default when switching modes if current value doesn't exist
   useEffect(() => {
+    if (!customAssetsLoaded && !is3d) return;
     if (!selected && board) {
       setBoard(boardImages[0]);
     }
-  }, [is3d, selected, board, boardImages, setBoard]);
+  }, [is3d, selected, board, boardImages, setBoard, customAssetsLoaded]);
 
   return (
     <Combobox
@@ -136,7 +176,11 @@ export default function BoardSelect() {
           w="12rem"
         >
           {selected ? (
-            <SelectOption label={selected} is3d={is3d} />
+            <SelectOption
+              label={selected}
+              is3d={is3d}
+              customBoard={findCustomBoard(selected)}
+            />
           ) : (
             <Input.Placeholder>{t("Common.PickValue")}</Input.Placeholder>
           )}
