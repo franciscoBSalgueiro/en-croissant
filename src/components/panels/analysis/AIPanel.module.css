@@ -1,0 +1,52 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.user {
+  background: rgba(var(--mantine-color-blue-6), 0.25);
+  border-radius: var(--mantine-radius-md);
+  padding: 0.4rem 0.6rem;
+}
+
+.assistant {
+  background: rgba(var(--mantine-color-gray-4), 0.15);
+  border-radius: var(--mantine-radius-md);
+  padding: 0.4rem 0.6rem;
+}
+
+.assistant :global(p) {
+  margin-bottom: 0.25rem;
+}
+
+.assistant :global(p:last-child) {
+  margin-bottom: 0;
+}
+
+.summary :global(p) {
+  margin-bottom: 0.4rem;
+}
+
+.summary :global(p:last-child) {
+  margin-bottom: 0;
+}
+
+/* Clickable move reference ("22.Nb5") in AI output */
+.moveLink {
+  color: var(--mantine-color-blue-6);
+  cursor: pointer;
+  border-bottom: 1px dashed currentColor;
+  border-radius: var(--mantine-radius-sm);
+  padding: 0 0.125rem;
+}
+
+.moveLink:hover {
+  border-bottom-style: solid;
+  opacity: 0.8;
+}
+
+.moveLink:focus-visible {
+  outline: 2px solid var(--mantine-color-blue-6);
+  outline-offset: 1px;
+}
