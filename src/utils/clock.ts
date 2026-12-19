@@ -2,11 +2,7 @@ import type { Chess } from "chessops";
 import { match } from "ts-pattern";
 import { type GameHeaders, getNodeAtPath, type TreeNode } from "./treeReducer";
 
-function calculateProgress(
-    root: TreeNode,
-    clock: number | null,
-    tc: TimeControlField | undefined,
-) {
+function calculateProgress(root: TreeNode, clock: number | null, tc: TimeControlField | undefined) {
     if (!clock) {
         return 0;
     }
