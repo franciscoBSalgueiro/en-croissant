@@ -49,8 +49,10 @@ export default function BoardsPage() {
         setTabs,
         setActiveTab,
       });
+    } else if (!tabs.some((tab) => tab.value === activeTab)) {
+      setActiveTab(tabs[0].value);
     }
-  }, [tabs, setActiveTab, setTabs, t]);
+  }, [tabs, activeTab, setActiveTab, setTabs, t]);
 
   const closeTab = useCallback(
     async (value: string | null, forced?: boolean) => {
