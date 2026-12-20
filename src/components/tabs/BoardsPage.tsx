@@ -2,7 +2,7 @@ import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
 import { ActionIcon, Box, ScrollArea, Tabs } from "@mantine/core";
 import { useElementSize, useHotkeys } from "@mantine/hooks";
 import { IconPlus } from "@tabler/icons-react";
-import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { useAtom, useAtomValue, useStore } from "jotai";
 import { type ReactNode, startTransition, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Mosaic, type MosaicNode } from "react-mosaic-component";
@@ -356,12 +356,12 @@ const compactWindowsStateAtom = atomWithStorage<WindowsState>("compactWindowsSta
 
 function TabSwitch({ tab }: { tab: Tab }) {
   const { ref: containerRef, width } = useElementSize();
-  const setIsCompactLayout = useSetAtom(isCompactLayoutAtom);
-  const isCompact = width > 0 && width < 850;
+  const [isCompact, setIsCompactLayout] = useAtom(isCompactLayoutAtom);
 
   useEffect(() => {
-    setIsCompactLayout(isCompact);
-  }, [isCompact, setIsCompactLayout]);
+    // Keep the previous tab's layout until the new panel has been measured.
+    if (width > 0) setIsCompactLayout(width < 850);
+  }, [width, setIsCompactLayout]);
 
   const [windowsState, setWindowsState] = useAtom(windowsStateAtom);
   const [compactWindowsState, setCompactWindowsState] = useAtom(compactWindowsStateAtom);

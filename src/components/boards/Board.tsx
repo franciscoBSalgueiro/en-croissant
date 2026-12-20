@@ -1,6 +1,5 @@
 import type { DrawBrushes, DrawShape } from "@lichess-org/chessground/draw";
 import { ActionIcon, Box, Center, Group, Text, useMantineTheme } from "@mantine/core";
-import { useElementSize } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { IconChevronRight } from "@tabler/icons-react";
 import {
@@ -379,11 +378,10 @@ function Board({
 
   const topPlayer = orientation === "white" ? headers.black : headers.white;
   const bottomPlayer = orientation === "white" ? headers.white : headers.black;
-  const { ref: containerRef, height: containerHeight } = useElementSize();
 
   return (
     <>
-      <Box w="100%" h="100%" ref={containerRef}>
+      <Box w="100%" h="100%" style={{ containerType: "size" }}>
         <Box
           style={{
             display: "flex",
@@ -394,10 +392,7 @@ function Board({
             flexWrap: "nowrap",
             overflow: "hidden",
             margin: "0 auto",
-            maxWidth:
-              containerHeight > 0
-                ? `calc(${containerHeight}px - 2 * ${BAR_HEIGHT} - 1rem + 25px + var(--mantine-spacing-sm))`
-                : undefined,
+            maxWidth: `calc(100cqh - 2 * ${BAR_HEIGHT} - 1rem + 25px + var(--mantine-spacing-sm))`,
           }}
         >
           <BoardBar
