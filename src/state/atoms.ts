@@ -38,6 +38,7 @@ import { genID, type Tab, tabSchema } from "@/utils/tabs";
 import { getEnginesDir } from "../utils/directories";
 import type { Session } from "../utils/session";
 import { createAsyncZodStorage, createZodStorage } from "./utils";
+import type { CustomBoard, CustomPieceSet } from "@/bindings";
 
 const zodArray = <Input, Output>(itemSchema: z.ZodType<Output, z.ZodTypeDef, Input>) => {
     const catchValue = {} as never;
@@ -745,3 +746,7 @@ export const enableAllAtom = atom(null, (get, set, value: boolean) => {
         set(atom, { ...get(atom), enabled: value });
     }
 });
+
+export const customPieceSetsAtom = atom<CustomPieceSet[]>([]);
+export const customBoardsAtom = atom<CustomBoard[]>([]);
+export const customAssetsLoadedAtom = atom<boolean>(false);

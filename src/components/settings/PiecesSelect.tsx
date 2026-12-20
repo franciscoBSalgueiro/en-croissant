@@ -8,10 +8,15 @@ import {
   Text,
   useCombobox,
 } from "@mantine/core";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { is3dAtom, pieceSetAtom } from "@/state/atoms";
+import {
+  customAssetsLoadedAtom,
+  customPieceSetsAtom,
+  is3dAtom,
+  pieceSetAtom,
+} from "@/state/atoms";
 import PieceComponent from "../common/Piece";
 
 type Item = {
@@ -88,8 +93,18 @@ export default function PiecesSelect() {
 
   const [pieceSet, setPieceSet] = useAtom(pieceSetAtom);
   const [is3d] = useAtom(is3dAtom);
+  const customPieceSets = useAtomValue(customPieceSetsAtom);
+  const customAssetsLoaded = useAtomValue(customAssetsLoadedAtom);
 
-  const pieceSets = is3d ? pieceSets3d : pieceSets2d;
+  const pieceSets = is3d
+    ? pieceSets3d
+    : [
+        ...pieceSets2d,
+        ...customPieceSets.map((set) => ({
+          label: set.name,
+          value: set.name,
+        })),
+      ];
 
   const options = pieceSets.map((item) => (
     <Combobox.Option
@@ -107,10 +122,11 @@ export default function PiecesSelect() {
 
   // Reset to default when switching modes if current value doesn't exist
   useEffect(() => {
+    if (!customAssetsLoaded && !is3d) return;
     if (!selected && pieceSet) {
       setPieceSet(pieceSets[0].value);
     }
-  }, [is3d, selected, pieceSet, pieceSets, setPieceSet]);
+  }, [is3d, selected, pieceSet, pieceSets, setPieceSet, customAssetsLoaded]);
 
   return (
     <div>

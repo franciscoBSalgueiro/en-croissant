@@ -11,19 +11,31 @@ import {
 } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
-import { getMatches } from "@tauri-apps/plugin-cli";
+import { getVersion } from "@tauri-apps/api/app";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getMatches } from "@tauri-apps/plugin-cli";
+import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { attachConsole, error, info, warn } from "@tauri-apps/plugin-log";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check } from "@tauri-apps/plugin-updater";
 import { getDefaultStore, useAtom, useAtomValue, useSetAtom } from "jotai";
 import { ContextMenuProvider } from "mantine-contextmenu";
 import posthog from "posthog-js";
 import { useEffect, useRef } from "react";
-import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
-
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
+import ErrorComponent from "@/components/ErrorComponent";
+import { getDatabasesDir, getDocumentDir, getEnginesDir, getPuzzlesDir } from "@/utils/directories";
+import { initUserAgent } from "@/utils/http";
+import { commands } from "./bindings";
+import { routeTree } from "./routeTree.gen";
 import {
   activeTabAtom,
+  customAssetsLoadedAtom,
+  customBoardsAtom,
+  customPieceSetsAtom,
   databaseConversionStateAtom,
   fontSizeAtom,
   is3dAtom,
@@ -37,6 +49,7 @@ import {
   tabsAtom,
   telemetryEnabledAtom,
 } from "./state/atoms";
+import { handleDeepLink, openCommandLineFile } from "./utils/launch";
 
 import "@/styles/chessgroundBaseOverride.css";
 import "@/styles/chessgroundColorsOverride.css";
@@ -52,21 +65,9 @@ import "mantine-datatable/styles.css";
 
 import "@/styles/global.css";
 
-import { commands } from "./bindings";
-import { handleDeepLink, openCommandLineFile } from "./utils/launch";
-
 const colorSchemeManager = localStorageColorSchemeManager({
   key: "mantine-color-scheme",
 });
-
-import { getVersion } from "@tauri-apps/api/app";
-import { ask } from "@tauri-apps/plugin-dialog";
-import { relaunch } from "@tauri-apps/plugin-process";
-import { check } from "@tauri-apps/plugin-updater";
-import ErrorComponent from "@/components/ErrorComponent";
-import { getDatabasesDir, getDocumentDir, getEnginesDir, getPuzzlesDir } from "@/utils/directories";
-import { initUserAgent } from "@/utils/http";
-import { routeTree } from "./routeTree.gen";
 
 export type Dirs = {
   documentDir: string;
@@ -142,12 +143,29 @@ function useAppStartup() {
   const initialized = useRef(false);
   const [, setTabs] = useAtom(tabsAtom);
   const [, setActiveTab] = useAtom(activeTabAtom);
+  const setCustomPieceSets = useSetAtom(customPieceSetsAtom);
+  const setCustomBoards = useSetAtom(customBoardsAtom);
+  const setCustomAssetsLoaded = useSetAtom(customAssetsLoadedAtom);
 
   useEffect(() => {
     if (initialized.current) return;
     initialized.current = true;
 
     const startupSequence = async () => {
+      try {
+        const result = await commands.getCustomAssets();
+        if (result.status === "ok") {
+          setCustomPieceSets(result.data.pieces);
+          setCustomBoards(result.data.boards);
+        } else {
+          warn(`Failed to load custom assets: ${result.error}`);
+        }
+      } catch (e) {
+        warn(`Failed to invoke get_custom_assets: ${e}`);
+      } finally {
+        setCustomAssetsLoaded(true);
+      }
+
       await commands.closeSplashscreen();
       await initUserAgent();
 
@@ -220,7 +238,7 @@ function useAppStartup() {
     return () => {
       if (detachFn) detachFn();
     };
-  }, [setTabs, setActiveTab]);
+  }, [setTabs, setActiveTab, setCustomPieceSets, setCustomBoards, setCustomAssetsLoaded]);
 }
 
 export default function App() {
@@ -230,6 +248,7 @@ export default function App() {
   const spellCheck = useAtomValue(spellCheckAtom);
   const is3d = useAtomValue(is3dAtom);
   const setDatabaseConversionState = useSetAtom(databaseConversionStateAtom);
+  const customPieceSets = useAtomValue(customPieceSetsAtom);
 
   useAppStartup();
 
@@ -315,12 +334,30 @@ export default function App() {
     return pieceSet;
   };
 
+  const activeCustomPieceSet = !is3d
+    ? customPieceSets.find((s) => s.name === pieceSet)
+    : undefined;
+
+  const customPieceCss = activeCustomPieceSet
+    ? Object.entries(activeCustomPieceSet.files)
+        .filter((entry): entry is [string, string] => typeof entry[1] === "string")
+        .map(
+          ([selector, filePath]) =>
+            `.${selector} { background-image: url("${convertFileSrc(filePath)}"); }`,
+        )
+        .join("\n")
+    : null;
+
   return (
     <DndProvider backend={HTML5Backend}>
-      <link
-        rel="stylesheet"
-        href={`/pieces${is3d ? "-3d" : ""}/${getPieceSet(pieceSet, is3d)}.css`}
-      />
+      {customPieceCss ? (
+        <style id="custom-piece-set">{customPieceCss}</style>
+      ) : (
+        <link
+          rel="stylesheet"
+          href={`/pieces${is3d ? "-3d" : ""}/${getPieceSet(pieceSet, is3d)}.css`}
+        />
+      )}
 
       <MantineProvider
         cssVariablesResolver={v8CssVariablesResolver}

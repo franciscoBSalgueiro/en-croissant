@@ -488,6 +488,30 @@ async getSoundServerPort() : Promise<Result<number, string>> {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async getCustomAssets() : Promise<Result<CustomAssets, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_custom_assets") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getCustomPieces() : Promise<Result<CustomPieceSet[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_custom_pieces") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getCustomBoards() : Promise<Result<CustomBoard[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_custom_boards") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -520,6 +544,33 @@ export type AnalysisOptions = { fen: string; moves: string[]; annotateNovelties:
 export type BestMoves = { nodes: number; depth: number; score: Score; uciMoves: string[]; sanMoves: string[]; multipv: number; nps: number }
 export type BestMovesPayload = { bestLines: BestMoves[]; engine: string; tab: string; fen: string; moves: string[]; progress: number }
 export type ClockUpdateEvent = { gameId: string; whiteTime: bigint | null; blackTime: bigint | null }
+export type CustomAssets = { pieces: CustomPieceSet[]; boards: CustomBoard[] }
+export type CustomBoard = { 
+/**
+ * Filename without its final extension (used for display).
+ */
+name: string; 
+/**
+ * Full filename on disk (e.g. `"my.cool.board.png"`).
+ */
+file_name: string; 
+/**
+ * Absolute path to the main board image.
+ */
+path: string; 
+/**
+ * Absolute path to `<name>.thumbnail.<ext>` if present.
+ */
+thumbnail_path: string | null }
+export type CustomPieceSet = { 
+/**
+ * Folder name under `$APPDATA/pieces/` (also used as the display name).
+ */
+name: string; 
+/**
+ * Map of CSS selector key (e.g. `"pawn.white"`) to absolute file path.
+ */
+files: Partial<{ [key in string]: string }> }
 export type DatabaseInfo = { needs_conversion: boolean; title: string; description: string; player_count: number; event_count: number; game_count: number; storage_size: bigint; filename: string }
 export type DatabaseProgress = { id: string; progress: number }
 export type DrawReason = "stalemate" | "insufficientMaterial" | "threefoldRepetition" | "fiftyMoveRule" | "agreement"

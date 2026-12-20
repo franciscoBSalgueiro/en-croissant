@@ -2,9 +2,16 @@ import { Chessground as NativeChessground } from "@lichess-org/chessground";
 import type { Api } from "@lichess-org/chessground/api";
 import type { Config } from "@lichess-org/chessground/config";
 import { Box } from "@mantine/core";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { useAtomValue } from "jotai";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { boardImageAtom, is3dAtom, moveMethodAtom, pieceAnimationAtom } from "@/state/atoms";
+import {
+  boardImageAtom,
+  customBoardsAtom,
+  is3dAtom,
+  moveMethodAtom,
+  pieceAnimationAtom,
+} from "@/state/atoms";
 import { syncBoardBounds } from "./syncBoardBounds";
 
 const BOARD_COORDINATE_COLORS: Record<string, { white: string; black: string }> = {
@@ -34,7 +41,7 @@ const BOARD_COORDINATE_COLORS: Record<string, { white: string; black: string }> 
   "purple-diag": { white: "#e5daf0", black: "#957ab0" },
   ic: { white: "#ececec", black: "#c1c18e" },
   horsey: { white: "#f0d9b5", black: "#946f51" },
-  gray: { white: "#e9ecef", black: "#868e96" },
+  gray: { white: "#e9ecef", black: "#868686" },
 };
 
 function getBoardCoordinateColors(boardImage: string): {
@@ -78,6 +85,7 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
   const moveMethod = useAtomValue(moveMethodAtom);
   const is3d = useAtomValue(is3dAtom);
   const animationSpeed = useAtomValue(pieceAnimationAtom);
+  const customBoards = useAtomValue(customBoardsAtom);
 
   useImperativeHandle(
     ref,
@@ -160,7 +168,14 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
 
   const boardImage = useAtomValue(boardImageAtom);
   const boardCoordColors = getBoardCoordinateColors(boardImage);
-  const boardImagePath = is3d ? `/board-3d/${boardImage}` : `/board/${boardImage}`;
+  const customBoard = !is3d
+    ? customBoards.find((b) => b.file_name === boardImage)
+    : undefined;
+  const boardImagePath = customBoard
+    ? convertFileSrc(customBoard.path)
+    : is3d
+      ? `/board-3d/${boardImage}`
+      : `/board/${boardImage}`;
 
   // 3D mode uses padding-bottom to create 476:512 ratio
   // 2D mode uses aspect-ratio: 1 to maintain square
@@ -173,7 +188,7 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
       className={is3d ? "is3d" : undefined}
       style={{
         ...boardStyle,
-        "--board-image": `url('${boardImagePath}')`,
+        "--board-image": `url("${boardImagePath}")`,
         "--board-coord-color-white": boardCoordColors.white,
         "--board-coord-color-black": boardCoordColors.black,
       }}
