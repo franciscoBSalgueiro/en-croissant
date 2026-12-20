@@ -105,8 +105,10 @@ export async function downloadChessCom(player: string, timestamp: number | null)
   const approximateDate = new Date(timestampDate.getFullYear(), timestampDate.getMonth(), 1);
   const archives = await getGameArchives(player);
   const file = await resolve(await getDatabasesDir(), `${player}_chesscom.pgn`);
+  const gamesWithoutPgn: string[] = [];
+  const failedArchives: string[] = [];
   info(`Found ${archives.archives.length} archives for ${player}`);
-  writeTextFile(file, "", {
+  await writeTextFile(file, "", {
     append: false,
   });
   const filteredArchives = archives.archives.filter((archive) => {
@@ -115,32 +117,67 @@ export async function downloadChessCom(player: string, timestamp: number | null)
     return archiveDate >= approximateDate;
   });
 
-  for (const archive of filteredArchives) {
+  for (const [index, archive] of filteredArchives.entries()) {
     info(`Fetching games for ${player} from ${archive}`);
-    const response = await fetch(archive, {
-      headers: apiHeaders(),
-      method: "GET",
-    });
-    const games = ChessComGames.safeParse(await response.json());
-
-    if (!games.success) {
-      error(`Failed to fetch Chess.com games: ${response.status} ${response.url}`);
-      notifications.show({
-        title: "Failed to fetch Chess.com games",
-        message: `Could not find games for "${player}" on chess.com for ${archive}`,
-        color: "red",
-        icon: <IconX />,
+    let games: z.infer<typeof ChessComGames> | null = null;
+    let failureReason: string | null = null;
+    try {
+      const response = await fetch(archive, {
+        headers: apiHeaders(),
+        method: "GET",
       });
-      return;
+      if (!response.ok) {
+        failureReason = `HTTP ${response.status} ${response.url}`;
+      } else {
+        const parsed = ChessComGames.safeParse(await response.json());
+        if (parsed.success) {
+          games = parsed.data;
+        } else {
+          failureReason = parsed.error.message;
+        }
+      }
+    } catch (e) {
+      failureReason = e instanceof Error ? e.message : String(e);
     }
 
-    writeTextFile(file, games.data.games.map((g) => g.pgn).join("\n"), {
-      append: true,
-    });
+    if (failureReason || !games) {
+      const message = `Archive: ${archive}\n${failureReason ?? "Invalid archive response"}`;
+      error(`Failed to fetch Chess.com games: ${message}`);
+      failedArchives.push(archive);
+    } else {
+      gamesWithoutPgn.push(...games.games.filter((game) => !game.pgn).map((game) => game.url));
+      await writeTextFile(
+        file,
+        games.games
+          .map((g) => g.pgn)
+          .filter(Boolean)
+          .join("\n"),
+        {
+          append: true,
+        },
+      );
+    }
+
     events.progressEvent.emit({
       finished: false,
       id: `chesscom_${player}`,
-      progress: (filteredArchives.indexOf(archive) / filteredArchives.length) * 100,
+      progress: ((index + 1) / filteredArchives.length) * 100,
+    });
+  }
+  if (failedArchives.length > 0) {
+    notifications.show({
+      title: "Some Chess.com archives could not be downloaded",
+      message: failedArchives.join("\n"),
+      color: "red",
+      icon: <IconX />,
+    });
+  }
+  if (gamesWithoutPgn.length > 0) {
+    notifications.show({
+      title: "Some Chess.com games could not be downloaded",
+      message: gamesWithoutPgn.join("\n"),
+      color: "red",
+      icon: <IconX />,
     });
   }
   events.progressEvent.emit({
