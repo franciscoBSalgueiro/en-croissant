@@ -53,6 +53,7 @@ import {
   gamePlayer1SettingsAtom,
   gamePlayer2SettingsAtom,
   gameSameTimeControlAtom,
+  isCompactLayoutAtom,
   tabsAtom,
 } from "@/state/atoms";
 import { positionFromFen } from "@/utils/chessops";
@@ -87,6 +88,7 @@ function mapBackendMoves(moves: { uci: string; clock: bigint | null }[]): Backen
 function BoardGame() {
   const { t } = useTranslation();
   const activeTab = useAtomValue(activeTabAtom);
+  const isCompact = useAtomValue(isCompactLayoutAtom);
 
   const [editingMode, toggleEditingMode] = useToggle();
   const [selectedPiece, setSelectedPiece] = useState<Piece | null>(null);
@@ -787,34 +789,36 @@ function BoardGame() {
           )}
         </Paper>
       </Portal>
-      <Portal target="#bottomRight" style={{ height: "100%" }}>
-        {gameState === "settingUp" && editingMode ? (
-          <EditingCard
-            boardRef={boardRef}
-            setEditingMode={toggleEditingMode}
-            selectedPiece={selectedPiece}
-            setSelectedPiece={setSelectedPiece}
-          />
-        ) : (
-          <Stack h="100%" gap="xs">
-            <GameNotation
-              topBar
-              controls={
-                <BoardControls
-                  editingMode={gameState === "settingUp" && editingMode}
-                  toggleEditingMode={toggleEditingMode}
-                  dirty={false}
-                  canTakeBack={onePlayerIsEngine}
-                  onTakeBack={onTakeBack}
-                  disableVariations
-                  allowEditing={gameState === "settingUp"}
-                />
-              }
+      {!isCompact && (
+        <Portal target="#bottomRight" style={{ height: "100%" }}>
+          {gameState === "settingUp" && editingMode ? (
+            <EditingCard
+              boardRef={boardRef}
+              setEditingMode={toggleEditingMode}
+              selectedPiece={selectedPiece}
+              setSelectedPiece={setSelectedPiece}
             />
-            <MoveControls />
-          </Stack>
-        )}
-      </Portal>
+          ) : (
+            <Stack h="100%" gap="xs">
+              <GameNotation
+                topBar
+                controls={
+                  <BoardControls
+                    editingMode={gameState === "settingUp" && editingMode}
+                    toggleEditingMode={toggleEditingMode}
+                    dirty={false}
+                    canTakeBack={onePlayerIsEngine}
+                    onTakeBack={onTakeBack}
+                    disableVariations
+                    allowEditing={gameState === "settingUp"}
+                  />
+                }
+              />
+              <MoveControls />
+            </Stack>
+          )}
+        </Portal>
+      )}
     </>
   );
 }
