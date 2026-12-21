@@ -3,6 +3,7 @@ import { makeFen } from "chessops/fen";
 import { parseSan } from "chessops/san";
 import { beforeEach, expect, test } from "vitest";
 import { createTreeStore } from "@/state/store/tree";
+import { getMoveText } from "@/utils/chess";
 import { createNode, defaultTree, type TreeState } from "@/utils/treeReducer";
 
 const store = createTreeStore();
@@ -424,8 +425,27 @@ test("should handle setFen", () => {
         root: {
             ...defaultTree().root,
             fen: "rnbq1bnr/ppppkppp/8/4p3/4P3/8/PPPPKPPP/RNBQ1BNR w - - 2 3",
+            halfMoves: 4,
         },
     });
+});
+
+test.each([
+    ["r3r1k1/pbqn1ppp/1p1ppn2/1B4B1/3P4/2P2N2/PP3PPP/R2QR1K1 b - - 0 13", "a7a6", "13... a6 "],
+    ["r3r1k1/1bqn1ppp/pp1ppn2/1B4B1/3P4/2P2N2/PP3PPP/R2QR1K1 w - - 0 14", "b5d3", "14. Bd3 "],
+])("should number moves from the FEN %s", (fen, uci, text) => {
+    const { headers, setHeaders, makeMove } = store.getState();
+    setHeaders({ ...headers, fen });
+    makeMove({ payload: parseUci(uci)! });
+
+    expect(
+        getMoveText(store.getState().currentNode(), {
+            glyphs: false,
+            comments: false,
+            extraMarkups: false,
+            isFirst: true,
+        }),
+    ).toBe(text);
 });
 
 test("should handle setScore", () => {
