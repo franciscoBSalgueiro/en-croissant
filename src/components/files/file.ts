@@ -71,7 +71,8 @@ export async function processEntriesRecursively(parent: string, entries: DirEntr
             if (entry.isFile) {
                 return await readFileMetadata(await join(parent, entry.name));
             }
-            if (entry.isDirectory) {
+            // The fs scope doesn't cover hidden directories on Linux and macOS, reading them fails
+            if (entry.isDirectory && !entry.name.startsWith(".")) {
                 const dir = await join(parent, entry.name);
                 const newEntries = await processEntriesRecursively(
                     dir,
