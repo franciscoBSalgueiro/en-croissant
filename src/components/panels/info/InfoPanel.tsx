@@ -25,6 +25,7 @@ import { keyMapAtom } from "@/state/keybinds";
 import { parsePGN } from "@/utils/chess";
 import { formatNumber } from "@/utils/format";
 import { deleteGameFromFile, getTabFile, getTabGameNumber } from "@/utils/tabs";
+import { type GameHeaders, getGameName } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import FenSearch from "./FenSearch";
 import FileInfo from "./FileInfo";
@@ -127,6 +128,12 @@ function DatabaseInfo({ path, id: _id }: { path: string; id: number }) {
   );
 }
 
+/** `getGameName`, with one label for a game that has no name yet ("?" is the PGN placeholder). */
+function getCurrentName(headers: GameHeaders) {
+  const name = getGameName(headers);
+  return name === "?" || name === "Unknown" ? "Untitled" : name;
+}
+
 function GameSelectorAccordion({
   games,
   setGames,
@@ -147,7 +154,9 @@ function GameSelectorAccordion({
 
   const tabFile = getTabFile(currentTab);
   const gameNumber = getTabGameNumber(currentTab);
-  const currentName = games.get(gameNumber) || "Untitled";
+  // The open game's headers, not `games`: the list only loads while it is expanded,
+  // is lost when the panel unmounts, and does not know about unsaved changes.
+  const currentName = useStore(store, (s) => getCurrentName(s.headers));
 
   const keyMap = useAtomValue(keyMapAtom);
   const { t } = useTranslation();
@@ -258,6 +267,7 @@ function GameSelectorAccordion({
                 deleteGame={deleteGame}
                 path={filePath}
                 activePage={gameNumber || 0}
+                activeName={currentName}
                 total={tabFile.numGames}
               />
             </Box>

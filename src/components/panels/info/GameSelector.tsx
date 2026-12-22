@@ -21,6 +21,7 @@ export default function GameSelector({
   total,
   path,
   activePage,
+  activeName,
   deleteGame,
 }: {
   games: Map<number, string>;
@@ -29,6 +30,8 @@ export default function GameSelector({
   total: number;
   path: string;
   activePage: number;
+  /** Name of the open game, which can have changes that are not in the file yet. */
+  activeName?: string;
   deleteGame?: (index: number) => void;
 }) {
   function isRowLoaded(index: number) {
@@ -93,7 +96,10 @@ export default function GameSelector({
           <GameRow
             key={virtualRow.index}
             index={virtualRow.index}
-            game={games.get(virtualRow.index)}
+            game={
+              (virtualRow.index === activePage ? activeName : undefined) ??
+              games.get(virtualRow.index)
+            }
             setGames={setGames}
             setPage={setPage}
             deleteGame={deleteGame}
