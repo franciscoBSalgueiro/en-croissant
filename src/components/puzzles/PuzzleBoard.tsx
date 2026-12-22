@@ -3,6 +3,7 @@ import { useElementSize, useForceUpdate } from "@mantine/hooks";
 import { type Move, makeUci, type NormalMove, parseSquare } from "chessops";
 import { chessgroundDests, chessgroundMove } from "chessops/compat";
 import { parseFen } from "chessops/fen";
+import cx from "clsx";
 import equal from "fast-deep-equal";
 import { useAtom, useAtomValue } from "jotai";
 import { useContext, useState } from "react";
@@ -10,6 +11,7 @@ import { useStore } from "zustand";
 import { Chessground } from "@/chessground/Chessground";
 import {
   eraseDrawablesOnClickAtom,
+  is3dAtom,
   jumpToNextPuzzleAtom,
   moveHighlightAtom,
   showCoordinatesAtom,
@@ -49,6 +51,7 @@ function PuzzleBoard({
   const makeMoves = useStore(store, (s) => s.makeMoves);
   const reset = useForceUpdate();
   const [jumpToNextPuzzleImmediately] = useAtom(jumpToNextPuzzleAtom);
+  const is3d = useAtomValue(is3dAtom);
 
   const currentNode = getNodeAtPath(root, position);
 
@@ -129,7 +132,7 @@ function PuzzleBoard({
   return (
     <Box w="100%" h="100%" ref={parentRef}>
       <Box
-        className={classes.chessboard}
+        className={cx(classes.chessboard, { is3d })}
         onClick={() => {
           eraseDrawablesOnClick && clearShapes();
         }}
