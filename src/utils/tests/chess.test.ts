@@ -2,7 +2,15 @@ import { expect, test, vi } from "vitest";
 import { ANNOTATION_INFO, type Annotation, NAG_INFO } from "../annotation";
 import { parseSquare } from "chessops";
 import type { GameHeaders } from "../treeReducer";
-import { getMoveDestination, hasMorePriority, headersToPGN, parsePGN } from "../chess";
+import type { Score, Token } from "@/bindings";
+import {
+    getMoveDestination,
+    getPGN,
+    hasMorePriority,
+    headersToPGN,
+    innerParsePGN,
+    parsePGN,
+} from "../chess";
 
 const { lexPgn } = vi.hoisted(() => ({
     lexPgn: vi.fn<(pgn: string) => Promise<{ status: "ok"; data: unknown[] }>>(),
@@ -128,4 +136,59 @@ test("PGN export writes ratings as integers or as the unrated dash", () => {
     const missing = headersToPGN(headers());
     expect(missing).not.toContain("[WhiteElo ");
     expect(missing).not.toContain("[BlackElo ");
+});
+
+function parseMoveWithComment(comment: string) {
+    const tokens: Token[] = [
+        { type: "San", value: "e4" },
+        { type: "Comment", value: comment },
+    ];
+    return innerParsePGN(tokens).root;
+}
+
+const EXPORT_ALL = {
+    headers: null,
+    glyphs: true,
+    comments: true,
+    variations: true,
+    extraMarkups: true,
+};
+
+test.each<Score>([
+    { value: { type: "cp", value: 35 }, wdl: [412, 560, 28] },
+    { value: { type: "cp", value: -35 }, wdl: [0, 999, 0] },
+    { value: { type: "mate", value: -3 }, wdl: [0, 0, 1000] },
+    { value: { type: "cp", value: 35 }, wdl: null },
+])("a score survives a PGN export and import: %j", (score) => {
+    const root = parseMoveWithComment("Best by test");
+    root.children[0].score = score;
+    root.children[0].depth = 20;
+    root.children[0].clock = 180;
+
+    const pgn = getPGN(root, EXPORT_ALL);
+    const comment = pgn.slice(pgn.indexOf("{") + 1, pgn.indexOf("}"));
+    const [node] = parseMoveWithComment(comment).children;
+
+    expect(node.score).toEqual(score);
+    expect(node.depth).toBe(20);
+    expect(node.clock).toBe(180);
+    expect(node.comment).toBe("Best by test");
+});
+
+test("PGN export writes the WDL next to the evaluation, and only with extra markups", () => {
+    const root = parseMoveWithComment("");
+    root.children[0].score = { value: { type: "cp", value: 35 }, wdl: [412, 560, 28] };
+
+    expect(getPGN(root, EXPORT_ALL)).toContain("[%eval +0.35] [%wdl 412,560,28]");
+    expect(getPGN(root, { ...EXPORT_ALL, extraMarkups: false })).toBe("1. e4");
+});
+
+test("a WDL that cannot be used stays in the comment", () => {
+    const withoutEval = parseMoveWithComment("[%wdl 412,560,28]").children[0];
+    expect(withoutEval.score).toBeNull();
+    expect(withoutEval.comment).toBe("[%wdl 412,560,28]");
+
+    const malformed = parseMoveWithComment("[%eval 0.35] [%wdl 412,560]").children[0];
+    expect(malformed.score?.wdl).toBeNull();
+    expect(malformed.comment).toBe("[%wdl 412,560]");
 });
