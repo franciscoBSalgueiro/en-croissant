@@ -38,7 +38,7 @@
     "Board.Analysis.AnnotateNovelties": "Annotate Novelties",
     "Board.Analysis.AnnotateNovelties.Desc": "Add a comment to the first position that is not in the reference database.",
     "Board.Analysis.Coverage": "",
-    "Board.Analysis.EnableWDL": "You have to enable UCI_ShowWDL in the engine settings to use this feature.",
+    "Board.Analysis.EnableWDL": "This game has no WDL data. Enable UCI_ShowWDL in the engine settings and generate a new report.",
     "Board.Analysis.Endgame": "",
     "Board.Analysis.EngineRequired": "Engine is required",
     "Board.Analysis.Engines": "Engines",

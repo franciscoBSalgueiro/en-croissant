@@ -102,6 +102,9 @@ export function getMoveText(
                 } else {
                     content += `[%eval #${tree.score.value.value}${tree.depth !== null ? `,${tree.depth}` : ""}] `;
                 }
+                if (tree.score.wdl) {
+                    content += `[%wdl ${tree.score.wdl.join(",")}] `;
+                }
             }
             if (tree.elapsedTime !== undefined) {
                 content += `[%emt ${makeClk(tree.elapsedTime)}] `;
@@ -381,6 +384,22 @@ export async function getOpening(root: TreeNode, position: number[]): Promise<st
     return "";
 }
 
+/**
+ * Takes the `[%wdl white,draw,black]` directive that `getMoveText` writes next to
+ * `[%eval]` out of a comment. The values are per mille.
+ */
+function extractWdl(comment: string): { text: string; wdl: Score["wdl"] } {
+    let wdl: Score["wdl"] = null;
+    const text = comment.replace(
+        /\s?\[%wdl\s(\d{1,4}),(\d{1,4}),(\d{1,4})\]\s?/g,
+        (_, white, draw, black) => {
+            wdl = [Number(white), Number(draw), Number(black)];
+            return "  ";
+        },
+    );
+    return { text: text.trim(), wdl };
+}
+
 export function innerParsePGN(
     tokens: Token[],
     fen: string = INITIAL_FEN,
@@ -399,6 +418,8 @@ export function innerParsePGN(
             const comment = parseComment(token.value);
 
             if (comment.evaluation) {
+                const { text, wdl } = extractWdl(comment.text);
+                comment.text = text;
                 root.depth = comment.evaluation.depth ?? null;
                 if (isPawns(comment.evaluation)) {
                     root.score = {
@@ -406,7 +427,7 @@ export function innerParsePGN(
                             type: "cp",
                             value: comment.evaluation.pawns * 100,
                         },
-                        wdl: null,
+                        wdl,
                     };
                 } else {
                     root.score = {
@@ -414,7 +435,7 @@ export function innerParsePGN(
                             type: "mate",
                             value: comment.evaluation.mate,
                         },
-                        wdl: null,
+                        wdl,
                     };
                 }
             }
