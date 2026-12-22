@@ -2,7 +2,7 @@ import { MantineProvider } from "@mantine/core";
 import { createStore, Provider } from "jotai";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { is3dAtom } from "@/state/atoms";
 import { createTreeStore } from "@/state/store/tree";
@@ -44,8 +44,8 @@ test("the puzzle board drops the square 2D ratio while 3D pieces are on", async 
             <PuzzleBoard
               puzzles={[]}
               currentPuzzle={0}
-              changeCompletion={vi.fn()}
-              generatePuzzle={vi.fn()}
+              changeCompletion={async () => {}}
+              generatePuzzle={async () => {}}
               db={null}
             />
           </TreeStateContext.Provider>
