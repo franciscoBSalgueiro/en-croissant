@@ -71,7 +71,7 @@ export function OpponentForm({
   }
 
   return (
-    <Stack flex={1}>
+    <Stack flex={1} miw={0}>
       <SegmentedControl
         data={[
           {
