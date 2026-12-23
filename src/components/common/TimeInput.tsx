@@ -49,6 +49,7 @@ function TimeInput({
           allowDeselect={false}
           value={timeType}
           withScrollArea={false}
+          rightSectionWidth={24}
           onChange={(v) => handleTypeChange(v as TimeType)}
           styles={{
             option: {
@@ -58,7 +59,7 @@ function TimeInput({
           }}
         />
       }
-      rightSectionWidth={"30%"}
+      rightSectionWidth="max(30%, 4rem)"
       value={displayedValue}
       onChange={(v) =>
         // setValue({ t: "Time", c: typeof v === "number" ? v : 1 })

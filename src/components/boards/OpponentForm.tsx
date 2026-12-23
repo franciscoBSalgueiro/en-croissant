@@ -1,9 +1,9 @@
 import {
   Center,
   Divider,
-  Group,
   InputWrapper,
   SegmentedControl,
+  SimpleGrid,
   Stack,
   TextInput,
 } from "@mantine/core";
@@ -137,7 +137,7 @@ export function OpponentForm({
           }
         }}
       />
-      <Group grow wrap="nowrap">
+      <SimpleGrid minColWidth="7rem">
         {opponent.timeControl && (
           <>
             <InputWrapper label={t("GoMode.Time")}>
@@ -204,7 +204,7 @@ export function OpponentForm({
             </InputWrapper>
           </>
         )}
-      </Group>
+      </SimpleGrid>
 
       {opponent.type === "engine" && (
         <Stack>
