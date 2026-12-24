@@ -1,42 +1,230 @@
-.icon {
+.home {
+  container-type: inline-size;
+  height: 100%;
+  overflow: auto;
+  padding: 1.625rem clamp(1rem, 4vw, 2rem);
+  --border: var(--mantine-color-gray-3);
+  --accent: var(--mantine-primary-color-9);
+  --secondary: var(--mantine-color-gray-7);
+  --shortcut: var(--mantine-color-gray-7);
+  --due: color-mix(in srgb, var(--mantine-color-orange-9) 80%, black);
+}
+
+[data-mantine-color-scheme="dark"] .home {
+  --border: var(--mantine-color-dark-4);
+  --accent: var(--mantine-primary-color-3);
+  --secondary: #a3a6ab;
+  --shortcut: var(--mantine-color-dark-1);
+  --due: var(--mantine-color-orange-3);
+}
+
+.columns {
+  max-width: 76.25rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+@container (min-width: 39rem) {
+  .columns {
+    grid-template-columns: clamp(14rem, 24cqi, 19rem) minmax(0, 1fr);
+    gap: clamp(2rem, 4cqi, 4rem);
+  }
+}
+
+.columns section {
+  container-type: inline-size;
+}
+
+.heading {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-height: 2.875rem;
+  margin-bottom: 0.5625rem;
+  border-bottom: 1px solid var(--border);
 }
 
-[data-mantine-color-scheme="light"] .icon {
-  color: var(--mantine-color-gray-7);
+.heading h2 {
+  font-size: 1.125rem;
+  letter-spacing: -0.01875rem;
+  font-weight: 600;
+  color: var(--mantine-color-bright);
+  margin: 0;
 }
 
-[data-mantine-color-scheme="light"] .icon svg {
-  width: 3.25rem;
-  height: 3.25rem;
-  stroke-width: 1.6;
+.action,
+.filesButton,
+.recentFileRow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--accent);
+  font-size: 0.9375rem;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
-[data-mantine-color-scheme="light"] .actionCard,
-[data-mantine-color-scheme="light"] .recentCard {
-  box-shadow: none;
-  color: var(--mantine-color-gray-9);
+.home button:is(:hover, :focus-visible) {
+  background: var(--mantine-color-default-hover);
 }
 
-[data-mantine-color-scheme="light"] .actionCard {
-  transition:
-    box-shadow 150ms ease,
-    border-color 150ms ease;
+.home button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
-[data-mantine-color-scheme="light"] .actionCard:is(:hover, :focus-within) {
-  border-color: var(--mantine-color-gray-4);
-  box-shadow: var(--mantine-shadow-sm);
+.home button > svg {
+  flex-shrink: 0;
 }
 
-[data-mantine-color-scheme="light"] .actionButton {
-  color: color-mix(in srgb, var(--mantine-primary-color-9) 85%, black);
+.action {
+  gap: 0.8125rem;
+  min-height: 2.625rem;
+  color: var(--mantine-color-bright);
 }
 
-[data-mantine-color-scheme="dark"] .recentFileRow:hover {
-  background-color: var(--mantine-color-dark-5);
+.action[data-starts-group] {
+  margin-top: 1.25rem;
+  position: relative;
 }
 
-[data-mantine-color-scheme="light"] .recentFileRow:hover {
-  background-color: var(--mantine-color-gray-1);
+.action[data-starts-group]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: -0.625rem;
+  border-top: 1px solid var(--border);
+}
+
+.action > svg,
+.action:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+
+.shortcut {
+  margin-inline-start: auto;
+  padding-inline: 0.3125rem;
+  border: 1px solid var(--border);
+  border-radius: var(--mantine-radius-sm);
+  white-space: nowrap;
+  color: var(--shortcut);
+  font: inherit;
+  font-size: var(--mantine-font-size-xs);
+}
+
+.filesButton {
+  width: fit-content;
+  min-height: 2rem;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 3.125rem 0.5rem;
+  text-align: center;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--secondary);
+}
+
+.empty strong {
+  margin-top: 0.5rem;
+  font-size: var(--mantine-font-size-md);
+  color: var(--mantine-color-bright);
+}
+
+.empty .filesButton {
+  margin-top: 0.25rem;
+}
+
+.recentFileRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 26% 7rem;
+  gap: 0.75rem;
+  min-height: 2.8125rem;
+  padding-inline: 0.625rem;
+}
+
+.recentFileRow > svg {
+  color: var(--secondary);
+}
+
+.fileName {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--mantine-color-bright);
+}
+
+.folder,
+.time {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--secondary);
+}
+
+.due {
+  flex-shrink: 0;
+  max-width: 45%;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-size: var(--mantine-font-size-xs);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--due);
+}
+
+.time {
+  text-align: end;
+}
+
+.recentFileRow:is(:hover, :focus-visible) > svg {
+  color: var(--accent);
+}
+
+@container (max-width: 38rem) {
+  .recentFileRow {
+    grid-template-columns: auto minmax(0, 1fr) fit-content(35%);
+    row-gap: 0;
+  }
+  .folder:not([data-duplicate]) {
+    display: none;
+  }
+  .folder[data-duplicate] {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    font-size: var(--mantine-font-size-xs);
+  }
+  .time {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+@container (max-width: 21rem) {
+  .recentFileRow {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-inline: 0.5rem;
+    column-gap: 0.5rem;
+  }
+  .time,
+  .dueLabel {
+    display: none;
+  }
 }

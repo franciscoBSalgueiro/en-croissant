@@ -47,8 +47,8 @@ function GameCard({
               variant="light"
               size="xs"
               leftSection={<IconZoomCheck size="1rem" stroke={1.5} />}
-              onClick={() => {
-                createTab({
+              onClick={async () => {
+                await createTab({
                   tab: {
                     name: `${game.white} - ${game.black}`,
                     type: "analysis",

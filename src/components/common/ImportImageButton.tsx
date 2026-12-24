@@ -3,7 +3,7 @@ import { IconPhotoPlus } from "@tabler/icons-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { commands } from "@/bindings";
+import { importImage } from "@/utils/importImage";
 
 export default function ImportImageButton({
   onImport,
@@ -27,9 +27,7 @@ export default function ImportImageButton({
         filters: [{ name: t("Import.Image"), extensions: ["png", "jpg", "jpeg", "webp", "bmp"] }],
       });
       if (typeof selected !== "string") return;
-      const result = await commands.recognizeChessImage(selected);
-      if (result.status === "error") throw new Error(result.error);
-      onImport(`${result.data} w - - 0 1`);
+      onImport(await importImage(selected));
     } catch (error) {
       setError(String(error));
     } finally {

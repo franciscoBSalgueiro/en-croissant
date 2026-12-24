@@ -1,51 +1,52 @@
+import { Text, Tooltip, UnstyledButton } from "@mantine/core";
 import {
-  Badge,
-  Box,
-  Button,
-  Card,
-  Group,
-  ScrollArea,
-  SimpleGrid,
-  Stack,
-  Text,
-  Tooltip,
-  UnstyledButton,
-} from "@mantine/core";
-import { useAtom, useSetAtom, useStore } from "jotai";
-import { useCallback, useEffect, useState } from "react";
-import {
-  activeTabAtom,
-  addRecentFileAtom,
-  deckAtomFamily,
-  type RecentFile,
-  recentFilesAtom,
-  tabFamily,
-  tabsAtom,
-} from "@/state/atoms";
-import type { Tab } from "@/utils/tabs";
-import { createTab } from "@/utils/tabs";
-import { unwrap } from "@/utils/unwrap";
-import CreateRepertoireModal from "./CreateRepertoireModal";
-import ImportModal from "./ImportModal";
-import classes from "./NewTabHome.module.css";
-import {
-  IconChess,
-  IconClock,
+  IconChessKnight,
   IconFileImport,
+  IconFolder,
+  IconFolderOpen,
   IconPuzzle,
-  IconTarget,
   IconTargetArrow,
 } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
-import dayjs from "dayjs";
-import relativeTime from "dayjs/plugin/relativeTime";
+import dayjs, { type Dayjs } from "dayjs";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
-import { getStats } from "@/components/files/opening";
-import Chessboard from "../icons/Chessboard";
 import { FileIcon } from "@/components/files/FileIcon";
+import { getStats } from "@/components/files/opening";
+import { useOpenFileDialog } from "@/hooks/useOpenFileDialog";
+import {
+  activeTabAtom,
+  deckAtomFamily,
+  type RecentFile,
+  recentFilesAtom,
+  tabsAtom,
+} from "@/state/atoms";
+import { keyMapAtom } from "@/state/keybinds";
+import { openFile } from "@/utils/files";
+import type { Tab } from "@/utils/tabs";
+import CreateRepertoireModal from "./CreateRepertoireModal";
+import ImportModal from "./ImportModal";
+import classes from "./NewTabHome.module.css";
 
-dayjs.extend(relativeTime);
+function ChessboardIcon({ size }: { size: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <rect
+        x="3"
+        y="3"
+        width="18"
+        height="18"
+        rx="1.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <path d="M7.5 3H12v4.5H7.5zM16.5 3H20q1 0 1 1v3.5h-4.5zM3 7.5h4.5V12H3zM12 7.5h4.5V12H12zM7.5 12H12v4.5H7.5zM16.5 12H21v4.5h-4.5zM3 16.5h4.5V21H4q-1 0-1-1zM12 16.5h4.5V21H12z" />
+    </svg>
+  );
+}
 
 function RecentFileDuePositions({ file }: { file: string }) {
   const [deck] = useAtom(
@@ -55,51 +56,70 @@ function RecentFileDuePositions({ file }: { file: string }) {
     }),
   );
 
+  const { t } = useTranslation();
   const stats = getStats(deck.positions);
 
-  if (stats.due + stats.unseen === 0) return null;
+  const count = stats.due + stats.unseen;
+  if (!count) return null;
+
+  const label = t("Board.Practice.Due");
 
   return (
-    <Badge size="sm" variant="light" color="orange" leftSection={<IconTarget size="0.75rem" />}>
-      {stats.due + stats.unseen} due
-    </Badge>
+    <span className={classes.due} title={`${count} ${label}`}>
+      {count} <span className={classes.dueLabel}>{label}</span>
+    </span>
   );
 }
 
-function RecentFileRow({ file, onOpen }: { file: RecentFile; onOpen: (file: RecentFile) => void }) {
-  const displayName = file.name.replace(/\.pgn$/i, "");
+function recentName(file: RecentFile) {
+  const name = file.name.replace(/\.pgn$/i, "").trim();
+  return name && name !== "?" ? name : file.path.split(/[\\/]/).pop() || file.name;
+}
 
+function formatLastOpened(opened: Dayjs, locale?: string) {
+  const now = dayjs();
+  for (const unit of ["year", "month", "day", "hour", "minute"] as const) {
+    const elapsed = now.diff(opened, unit);
+    if (elapsed !== 0) {
+      return new Intl.RelativeTimeFormat(locale).format(-elapsed, unit);
+    }
+  }
+  return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
+}
+
+function RecentFileRow({
+  file,
+  duplicateName,
+  onOpen,
+}: {
+  file: RecentFile;
+  duplicateName: boolean;
+  onOpen: (file: RecentFile) => void;
+}) {
+  const { i18n } = useTranslation();
+  const folder = file.path.split(/[\\/]/).at(-2);
+  const opened = dayjs(file.lastOpened);
   return (
     <UnstyledButton
       onClick={() => onOpen(file)}
-      px="sm"
-      py={6}
-      style={{
-        borderRadius: "var(--mantine-radius-sm)",
-      }}
+      title={file.path}
       className={classes.recentFileRow}
     >
-      <Group justify="space-between" wrap="nowrap">
-        <Group gap="xs" wrap="nowrap" style={{ minWidth: 0 }}>
-          <Box style={{ flexShrink: 0, color: "var(--mantine-color-dimmed)" }}>
-            <FileIcon type={file.type} size={20} />
-          </Box>
-          <Text size="sm" truncate fw={500}>
-            {displayName}
-          </Text>
-          {file.type === "repertoire" && <RecentFileDuePositions file={file.path} />}
-        </Group>
-        <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
-          <Tooltip label={dayjs(file.lastOpened).format("YYYY-MM-DD HH:mm")}>
-            <Group gap={4} wrap="nowrap">
-              <IconClock size={14} style={{ color: "var(--mantine-color-dimmed)" }} />
-              <Text size="xs" c="dimmed">
-                {dayjs(file.lastOpened).fromNow()}
-              </Text>
-            </Group>
-          </Tooltip>
-        </Group>
-      </Group>
+      <FileIcon type={file.type} size="1.125rem" stroke={1.75} aria-hidden />
+      <span className={classes.fileName}>
+        <Text component="span" inherit truncate>
+          {recentName(file)}
+        </Text>
+        {file.type === "repertoire" && <RecentFileDuePositions file={file.path} />}
+      </span>
+      <span className={classes.folder} data-duplicate={duplicateName || undefined}>
+        {folder}
+      </span>
+      <Tooltip label={opened.format("YYYY-MM-DD HH:mm")}>
+        <time className={classes.time} dateTime={opened.format()}>
+          {formatLastOpened(opened, i18n.resolvedLanguage)}
+        </time>
+      </Tooltip>
     </UnstyledButton>
   );
 }
@@ -113,68 +133,37 @@ export default function NewTabHome({ id }: { id: string }) {
   const setActiveTab = useSetAtom(activeTabAtom);
 
   const [recentFiles, setRecentFiles] = useAtom(recentFilesAtom);
-  const store = useStore();
   const navigate = useNavigate();
 
   useEffect(() => {
+    let cancelled = false;
     const checkFiles = async () => {
       const newRecentFiles = await Promise.all(
         recentFiles.map(async (file) => {
           const exists = await commands.fileExists(file.path);
-          if (exists.status === "error" || !exists.data) {
+          if (exists.status === "ok" && !exists.data) {
             return null;
           }
           return file;
         }),
       );
-      const filtered = newRecentFiles.filter((f) => f !== null) as RecentFile[];
-      if (filtered.length !== recentFiles.length) {
+      const filtered = newRecentFiles.filter((f) => f !== null);
+      if (!cancelled && filtered.length !== recentFiles.length) {
         setRecentFiles(filtered);
       }
     };
     checkFiles();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [recentFiles, setRecentFiles]);
 
   const openRecentFile = useCallback(
     async (file: RecentFile) => {
-      const [pgnResult, countResult] = await Promise.all([
-        commands.readGames(file.path, 0, 0),
-        commands.countPgnGames(file.path),
-      ]);
-      const pgn = unwrap(pgnResult);
-      const numGames = unwrap(countResult);
-      const tabId = await createTab({
-        tab: {
-          name: file.name,
-          type: "analysis",
-        },
-        setTabs,
-        setActiveTab,
-        pgn: pgn[0] || "",
-        gameOrigin: {
-          kind: "file",
-          gameNumber: 0,
-          file: {
-            type: "file",
-            name: file.name,
-            path: file.path,
-            numGames,
-            metadata: { type: file.type, tags: [] },
-            lastModified: Math.floor(Date.now() / 1000),
-          },
-        },
-      });
-      if (file.type === "repertoire") {
-        store.set(tabFamily(tabId), "practice");
-      }
-      store.set(addRecentFileAtom, {
-        name: file.name,
-        path: file.path,
-        type: file.type,
-      });
+      await openFile(file, setTabs, setActiveTab);
       navigate({ to: "/" });
     },
-    [setTabs, setActiveTab, store, navigate],
+    [setTabs, setActiveTab, navigate],
   );
 
   const updateTab = (name: string, type: Tab["type"]) => {
@@ -185,45 +174,50 @@ export default function NewTabHome({ id }: { id: string }) {
     );
   };
 
-  const cards = [
+  const openFileDialog = useOpenFileDialog();
+  const keyMap = useAtomValue(keyMapAtom);
+
+  const actions = [
     {
-      icon: <IconChess size={60} />,
+      icon: IconChessKnight,
       title: t("Home.Card.PlayChess.Title"),
       description: t("Home.Card.PlayChess.Desc"),
-      label: t("Home.Card.PlayChess.Button"),
       onClick: () => updateTab(t("Home.NewGame"), "play"),
     },
     {
-      icon: <Chessboard size={60} />,
+      icon: ChessboardIcon,
       title: t("Home.Card.AnalysisBoard.Title"),
       description: t("Home.Card.AnalysisBoard.Desc"),
-      label: t("Home.Card.AnalysisBoard.Button"),
       onClick: () => updateTab(t("Home.Card.AnalysisBoard.Title"), "analysis"),
     },
     {
-      icon: <IconTargetArrow size={60} />,
+      icon: IconPuzzle,
+      title: t("Home.Card.Puzzle.Title"),
+      description: t("Home.Card.Puzzle.Desc"),
+      onClick: () => updateTab(t("Home.PuzzleTraining"), "puzzles"),
+    },
+    {
+      icon: IconTargetArrow,
       title: t("Home.Card.NewRepertoire.Title"),
       description: t("Home.Card.NewRepertoire.Desc"),
-      label: t("Home.Card.NewRepertoire.Button"),
       onClick: () => {
         setOpenRepertoireModal(true);
       },
     },
     {
-      icon: <IconFileImport size={60} />,
+      icon: IconFileImport,
+      startsGroup: true,
       title: t("Home.Card.ImportGame.Title"),
       description: t("Home.Card.ImportGame.Desc"),
-      label: t("Home.Card.ImportGame.Button"),
       onClick: () => {
         setOpenModal(true);
       },
     },
     {
-      icon: <IconPuzzle size={60} />,
-      title: t("Home.Card.Puzzle.Title"),
-      description: t("Home.Card.Puzzle.Desc"),
-      label: t("Home.Card.Puzzle.Button"),
-      onClick: () => updateTab(t("Home.PuzzleTraining"), "puzzles"),
+      icon: IconFolder,
+      title: t("Home.OpenPgnFile"),
+      shortcut: keyMap.OPEN_FILE.keys.replace(/(^|\+)\w/g, (key) => key.toUpperCase()),
+      onClick: openFileDialog,
     },
   ];
 
@@ -236,65 +230,61 @@ export default function NewTabHome({ id }: { id: string }) {
         setActiveTab={setActiveTab}
       />
       <CreateRepertoireModal opened={openRepertoireModal} setOpened={setOpenRepertoireModal} />
-      <Stack gap="lg" pt="sm">
-        <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }}>
-          {cards.map((card) => (
-            <Card
-              className={classes.actionCard}
-              shadow="sm"
-              p="lg"
-              radius="md"
-              withBorder
-              key={card.title}
-            >
-              <Stack align="center" h="100%">
-                <Box className={classes.icon}>{card.icon}</Box>
-
-                <Box ta="center" flex={1}>
-                  <Text fw={500}>{card.title}</Text>
-                  <Text
-                    size="sm"
-                    c="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dimmed))"
-                  >
-                    {card.description}
-                  </Text>
-                </Box>
-
-                <Button
-                  variant="light"
-                  fullWidth
-                  mt="md"
-                  radius="md"
-                  className={classes.actionButton}
-                  onClick={card.onClick}
-                >
-                  {card.label}
-                </Button>
-              </Stack>
-            </Card>
-          ))}
-        </SimpleGrid>
-
-        <Card className={classes.recentCard} shadow="sm" p="md" radius="md" withBorder>
-          <Text fw={600} size="lg" mb="xs">
-            {t("Home.RecentFiles.Title")}
-          </Text>
-          {recentFiles.length === 0 ? (
-            <Stack align="center" justify="center" h={200} gap="xs">
-              <IconClock size={48} style={{ opacity: 0.3 }} />
-              <Text c="dimmed">{t("Home.RecentFiles.NoRecentFiles")}</Text>
-            </Stack>
-          ) : (
-            <ScrollArea.Autosize mah={300}>
-              <Stack gap={2}>
-                {recentFiles.map((file) => (
-                  <RecentFileRow key={file.path} file={file} onOpen={openRecentFile} />
-                ))}
-              </Stack>
-            </ScrollArea.Autosize>
-          )}
-        </Card>
-      </Stack>
+      <div className={classes.home}>
+        <div className={classes.columns}>
+          <section>
+            <header className={classes.heading}>
+              <h2>{t("Home.Start")}</h2>
+            </header>
+            {actions.map(({ icon: Icon, title, description, shortcut, startsGroup, onClick }) => (
+              <UnstyledButton
+                key={title}
+                className={classes.action}
+                data-starts-group={startsGroup}
+                title={description}
+                onClick={onClick}
+              >
+                <Icon size="1.25rem" stroke={1.75} aria-hidden />
+                {title}
+                {shortcut && <kbd className={classes.shortcut}>{shortcut}</kbd>}
+              </UnstyledButton>
+            ))}
+          </section>
+          <section>
+            <header className={classes.heading}>
+              <h2>{t("Home.RecentFiles.Title")}</h2>
+              <UnstyledButton
+                className={classes.filesButton}
+                onClick={() => navigate({ to: "/files" })}
+              >
+                <IconFolder size="1.125rem" stroke={1.75} aria-hidden />
+                {t("Home.RecentFiles.BrowseFiles")}
+              </UnstyledButton>
+            </header>
+            {recentFiles.length === 0 ? (
+              <div className={classes.empty}>
+                <IconFolderOpen size="2rem" stroke={1.75} aria-hidden />
+                <strong>{t("Home.RecentFiles.NoRecentFiles")}</strong>
+                <span>{t("Home.RecentFiles.EmptyDescription")}</span>
+                <UnstyledButton className={classes.filesButton} onClick={openFileDialog}>
+                  {t("Home.OpenPgnFile")}
+                </UnstyledButton>
+              </div>
+            ) : (
+              recentFiles.map((file) => (
+                <RecentFileRow
+                  key={file.path}
+                  file={file}
+                  onOpen={openRecentFile}
+                  duplicateName={recentFiles.some(
+                    (other) => other.path !== file.path && recentName(other) === recentName(file),
+                  )}
+                />
+              ))
+            )}
+          </section>
+        </div>
+      </div>
     </>
   );
 }

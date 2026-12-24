@@ -16,13 +16,13 @@ import { useAtom, useAtomValue } from "jotai";
 import { memo, useCallback, useContext, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
-import { commands } from "@/bindings";
+import { cancelReport } from "@/state/store/reports";
 import EvalChart from "@/components/common/EvalChart";
 import ProgressButton from "@/components/common/ProgressButton";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { activeTabAtom, currentReportModalOpenAtom } from "@/state/atoms";
 import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
-import { getGameStats, getMainLine } from "@/utils/chess";
+import { getGameStats } from "@/utils/chess";
 
 import ReportModal from "./ReportModal";
 
@@ -36,7 +36,7 @@ function ReportPanel() {
   const [reportingMode, setReportingMode] = useAtom(currentReportModalOpenAtom);
 
   const inProgress = useStore(store, (s) => s.report.inProgress);
-  const setInProgress = useStore(store, (s) => s.setReportInProgress);
+  const reportId = useStore(store, (s) => s.report.id);
 
   const stats = useMemo(() => getGameStats(root), [root]);
 
@@ -52,7 +52,7 @@ function ReportPanel() {
     Object.values(stats.blackAnnotations).some(Boolean);
 
   const handleCancel = useCallback(() => {
-    commands.cancelAnalysis(`report_${activeTab}`);
+    if (activeTab) cancelReport(activeTab);
   }, [activeTab]);
 
   const openReportingMode = useCallback(() => {
@@ -67,11 +67,8 @@ function ReportPanel() {
     <ScrollArea offsetScrollbars>
       <ReportModal
         tab={activeTab!}
-        initialFen={root.fen}
-        moves={getMainLine(root)}
         reportingMode={reportingMode}
         closeReportingMode={closeReportingMode}
-        setInProgress={setInProgress}
       />
       <Stack mb="lg" gap="xs" mr="xs">
         <Group justify="space-between" gap={4}>
@@ -86,7 +83,8 @@ function ReportPanel() {
           <div style={{ width: compact ? "auto" : "100%" }}>
             <ProgressButton
               compact={compact}
-              id={`report_${activeTab}`}
+              key={reportId}
+              id={reportId ?? `report_${activeTab}`}
               redoable
               disabled={!hasMoves}
               leftIcon={compact ? <IconRefresh size={14} /> : <IconZoomCheck size={14} />}
@@ -99,7 +97,6 @@ function ReportPanel() {
                 inProgress: t("Board.Analysis.GeneratingReport"),
               }}
               inProgress={inProgress}
-              setInProgress={setInProgress}
             />
           </div>
         </Group>

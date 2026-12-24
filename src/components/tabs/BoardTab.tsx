@@ -70,6 +70,7 @@ export function BoardTab({
             <ActionIcon
               component="div"
               className={classes.closeTabBtn}
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 closeTab(tab.value);
                 e.stopPropagation();

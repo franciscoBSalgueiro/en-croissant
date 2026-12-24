@@ -1,12 +1,4 @@
-use std::{
-    fmt::Display,
-    path::PathBuf,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc,
-    },
-    time::Instant,
-};
+use std::{fmt::Display, path::PathBuf, sync::Arc, time::Instant};
 
 use derivative::Derivative;
 use governor::{Quota, RateLimiter};
@@ -460,7 +452,7 @@ pub async fn get_best_moves(
     Ok(None)
 }
 
-#[derive(Serialize, Debug, Default, Type)]
+#[derive(Clone, Serialize, Debug, Default, Type)]
 pub struct MoveAnalysis {
     best: Vec<BestMoves>,
     novelty: bool,
@@ -480,8 +472,8 @@ pub struct AnalysisOptions {
 #[tauri::command]
 #[specta::specta]
 pub async fn cancel_analysis(id: String, state: tauri::State<'_, AppState>) -> Result<(), Error> {
-    if let Some(flag) = state.analysis_cancel_flags.get(&id) {
-        flag.store(true, Ordering::SeqCst);
+    if let Some((_, cancel)) = state.analysis_cancellations.remove(&id) {
+        let _ = cancel.send(());
     }
     Ok(())
 }
@@ -494,14 +486,31 @@ pub async fn analyze_game(
     go_mode: GoMode,
     options: AnalysisOptions,
     uci_options: Vec<EngineOption>,
+    on_position: tauri::ipc::Channel<(u32, MoveAnalysis)>,
     state: tauri::State<'_, AppState>,
     app: tauri::AppHandle,
 ) -> Result<Vec<MoveAnalysis>, Error> {
-    let cancel_flag = Arc::new(AtomicBool::new(false));
-    state
-        .analysis_cancel_flags
-        .insert(id.clone(), cancel_flag.clone());
+    let (cancel, cancelled) = tokio::sync::oneshot::channel();
+    state.analysis_cancellations.insert(id.clone(), cancel);
+    let result = tokio::select! {
+        biased;
+        _ = cancelled => Err(Error::AnalysisCancelled),
+        result = run_analysis(id.clone(), engine, go_mode, options, uci_options, on_position, state.clone(), app) => result,
+    };
+    state.analysis_cancellations.remove(&id);
+    result
+}
 
+async fn run_analysis(
+    id: String,
+    engine: String,
+    go_mode: GoMode,
+    options: AnalysisOptions,
+    uci_options: Vec<EngineOption>,
+    on_position: tauri::ipc::Channel<(u32, MoveAnalysis)>,
+    state: tauri::State<'_, AppState>,
+    app: tauri::AppHandle,
+) -> Result<Vec<MoveAnalysis>, Error> {
     let path = PathBuf::from(&engine);
     let mut analysis: Vec<MoveAnalysis> = Vec::new();
 
@@ -542,13 +551,7 @@ pub async fn analyze_game(
 
     let mut novelty_found = false;
 
-    for (i, (_, moves, _)) in fens.iter().enumerate() {
-        if cancel_flag.load(Ordering::SeqCst) {
-            proc.kill().await?;
-            state.analysis_cancel_flags.remove(&id);
-            return Err(Error::AnalysisCancelled);
-        }
-
+    for (i, (_, moves, is_sacrifice)) in fens.iter().enumerate() {
         update_progress(
             &state.progress_state,
             &app,
@@ -610,6 +613,8 @@ pub async fn analyze_game(
                 _ => {}
             }
         }
+        current_analysis.is_sacrifice = *is_sacrifice;
+        on_position.send((moves.len() as u32, current_analysis.clone()))?;
         analysis.push(current_analysis);
     }
 
@@ -626,7 +631,6 @@ pub async fn analyze_game(
             type_: "exact".to_string(),
         };
 
-        analysis.is_sacrifice = fens[i].2;
         if options.annotate_novelties && !novelty_found {
             if let Some(reference) = options.reference_db.clone() {
                 analysis.novelty = !is_position_in_db(
@@ -644,7 +648,6 @@ pub async fn analyze_game(
         }
     }
     update_progress(&state.progress_state, &app, id.clone(), 100.0, true)?;
-    state.analysis_cancel_flags.remove(&id);
     Ok(analysis)
 }
 

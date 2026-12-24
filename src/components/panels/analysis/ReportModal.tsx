@@ -4,10 +4,10 @@ import { useAtom, useAtomValue } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import { memo, useContext, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useStore } from "zustand";
-import { commands, type GoMode } from "@/bindings";
+import type { GoMode } from "@/bindings";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { enginesAtom, referenceDbAtom } from "@/state/atoms";
+import { runReport } from "@/state/store/reports";
 import type { LocalEngine } from "@/utils/engines";
 
 const reportSettingsAtom = atomWithStorage("report-settings", {
@@ -20,18 +20,12 @@ const reportSettingsAtom = atomWithStorage("report-settings", {
 
 function ReportModal({
   tab,
-  initialFen,
-  moves,
   reportingMode,
   closeReportingMode,
-  setInProgress,
 }: {
   tab: string;
-  initialFen: string;
-  moves: string[];
   reportingMode: boolean;
   closeReportingMode: () => void;
-  setInProgress: (value: boolean) => void;
 }) {
   const { t } = useTranslation();
 
@@ -42,7 +36,6 @@ function ReportModal({
     [engines],
   );
   const store = useContext(TreeStateContext)!;
-  const addAnalysis = useStore(store, (s) => s.addAnalysis);
 
   const [reportSettings, setReportSettings] = useAtom(reportSettingsAtom);
 
@@ -69,9 +62,8 @@ function ReportModal({
     form.setValues({ ...reportSettings, engine });
   }, [localEngines, reportSettings]);
 
-  function analyze() {
+  async function analyze() {
     setReportSettings(form.values);
-    setInProgress(true);
     closeReportingMode();
     const engine = localEngines.find((e) => e.id === form.values.engine);
     const engineSettings = (engine?.settings ?? []).map((s) => ({
@@ -79,28 +71,17 @@ function ReportModal({
       value: s.value?.toString() ?? "",
     }));
 
-    commands
-      .analyzeGame(
-        `report_${tab}`,
-        engine?.path ?? "",
-        form.values.goMode,
-        {
-          annotateNovelties: form.values.novelty,
-          fen: initialFen,
-          referenceDb,
-          reversed: form.values.reversed,
-          moves,
-        },
-        engineSettings,
-      )
-      .then((analysis) => {
-        if (analysis.status === "ok") {
-          addAnalysis(analysis.data, {
-            showVariations: form.values.variations,
-          });
-        }
-      })
-      .finally(() => setInProgress(false));
+    await runReport(tab, store, {
+      engine: engine?.path ?? "",
+      engineSettings,
+      goMode: form.values.goMode,
+      showVariations: form.values.variations,
+      settings: {
+        annotateNovelties: form.values.novelty,
+        referenceDb,
+        reversed: form.values.reversed,
+      },
+    });
   }
 
   return (
@@ -115,7 +96,7 @@ function ReportModal({
             allowDeselect={false}
             withAsterisk
             label={t("Common.Engine")}
-            placeholder="Pick one"
+            placeholder={t("Board.Analysis.SelectEngine")}
             data={
               localEngines.map((engine) => {
                 return {

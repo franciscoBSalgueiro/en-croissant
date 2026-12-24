@@ -5,7 +5,7 @@ import { TauriEvent } from "@tauri-apps/api/event";
 import { Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { appLogDir, resolve } from "@tauri-apps/api/path";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ask, message, open } from "@tauri-apps/plugin-dialog";
+import { ask, message } from "@tauri-apps/plugin-dialog";
 import { error } from "@tauri-apps/plugin-log";
 import { platform } from "@tauri-apps/plugin-os";
 import { exit, relaunch } from "@tauri-apps/plugin-process";
@@ -21,6 +21,7 @@ import type { Dirs } from "@/App";
 import AboutModal from "@/components/About";
 import { SideBar } from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
+import { useOpenFileDialog } from "@/hooks/useOpenFileDialog";
 import {
   activeTabAtom,
   nativeBarAtom,
@@ -101,16 +102,7 @@ function RootLayout() {
 
   const { t } = useTranslation();
 
-  const openNewFile = useCallback(async () => {
-    const selected = await open({
-      multiple: false,
-      filters: [{ name: "PGN file", extensions: ["pgn"] }],
-    });
-    if (typeof selected === "string") {
-      navigate({ to: "/" });
-      openFile(selected, setTabs, setActiveTab);
-    }
-  }, [navigate, setActiveTab, setTabs]);
+  const openNewFile = useOpenFileDialog();
 
   const createNewTab = useCallback(() => {
     navigate({ to: "/" });

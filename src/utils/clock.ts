@@ -2,20 +2,12 @@ import type { Chess } from "chessops";
 import { match } from "ts-pattern";
 import { type GameHeaders, getNodeAtPath, type TreeNode } from "./treeReducer";
 
-function calculateProgress(
-    root: TreeNode,
-    timeControl: TimeControl | null,
-    clock: number | null,
-    tc: TimeControlField | null,
-) {
+function calculateProgress(root: TreeNode, clock: number | null, tc: TimeControlField | undefined) {
     if (!clock) {
         return 0;
     }
     if (tc) {
         return tc.seconds > 0 ? clock / (tc.seconds / 1000) : 0;
-    }
-    if (timeControl?.length) {
-        return timeControl[0].seconds > 0 ? clock / (timeControl[0].seconds / 1000) : 0;
     }
     if (root.children.length > 0 && root.children[0].clock) {
         return clock / root.children[0].clock;
@@ -81,21 +73,12 @@ export function getClockInfo({
     white: ClockInfo;
     black: ClockInfo;
 } {
-    const timeControl = headers.time_control ? parseTimeControl(headers.time_control) : null;
-
-    let whiteTc: TimeControlField | null = null;
-    let blackTc: TimeControlField | null = null;
-
-    if (headers.white_time_control) {
-        whiteTc = parseTimeControl(headers.white_time_control)[0];
-    } else if (timeControl) {
-        whiteTc = timeControl[0];
+    const shared = headers.time_control ? parseTimeControl(headers.time_control)[0] : undefined;
+    function initialControl(control?: string | null) {
+        return control ? (parseTimeControl(control)[0] ?? shared) : shared;
     }
-    if (headers.black_time_control) {
-        blackTc = parseTimeControl(headers.black_time_control)[0];
-    } else if (timeControl) {
-        blackTc = timeControl[0];
-    }
+    const whiteTc = initialControl(headers.white_time_control);
+    const blackTc = initialControl(headers.black_time_control);
 
     let { whiteSeconds, blackSeconds } = match(pos?.turn)
         .with("white", () => ({
@@ -112,16 +95,9 @@ export function getClockInfo({
                 blackSeconds: undefined,
             };
         });
-    if (position.length <= 1 && timeControl) {
-        if (timeControl.length > 0) {
-            const seconds = timeControl[0].seconds / 1000;
-            if (whiteSeconds === undefined) {
-                whiteSeconds = seconds;
-            }
-            if (blackSeconds === undefined) {
-                blackSeconds = seconds;
-            }
-        }
+    if (position.length <= 1) {
+        if (whiteTc) whiteSeconds ??= whiteTc.seconds / 1000;
+        if (blackTc) blackSeconds ??= blackTc.seconds / 1000;
     }
     if (whiteTime !== undefined) {
         whiteSeconds = whiteTime / 1000;
@@ -133,11 +109,11 @@ export function getClockInfo({
     return {
         white: {
             value: whiteSeconds,
-            progress: calculateProgress(root, timeControl, whiteSeconds ?? null, whiteTc),
+            progress: calculateProgress(root, whiteSeconds ?? null, whiteTc),
         },
         black: {
             value: blackSeconds,
-            progress: calculateProgress(root, timeControl, blackSeconds ?? null, blackTc),
+            progress: calculateProgress(root, blackSeconds ?? null, blackTc),
         },
     };
 }

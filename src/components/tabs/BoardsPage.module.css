@@ -5,6 +5,10 @@
   width: 100%;
 }
 
+.newTabPanel {
+  overflow-y: auto;
+}
+
 .tabsHeader {
   margin-bottom: 0.5rem;
   flex-shrink: 0;

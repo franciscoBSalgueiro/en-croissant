@@ -34,7 +34,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.125rem clamp(0.75rem, 4cqi, 1.5rem);
-  color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-gray-5));
+  color: var(--mantine-color-gray-7);
   font-size: 0.8125rem;
   line-height: 1.35;
   white-space: nowrap;
@@ -60,7 +60,14 @@
 }
 
 .actions > button:where(:not(:hover, :disabled, [data-variant="light"])) {
-  color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-gray-5));
+  color: var(--mantine-color-gray-7);
+}
+
+[data-mantine-color-scheme="dark"] .stats,
+[data-mantine-color-scheme="dark"]
+  .actions
+  > button:where(:not(:hover, :disabled, [data-variant="light"])) {
+  color: var(--mantine-color-gray-5);
 }
 
 @container (max-width: 25rem) {

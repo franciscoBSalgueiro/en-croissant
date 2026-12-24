@@ -66,8 +66,25 @@ const remoteEngineSchema = z.object({
 
 export type RemoteEngine = z.output<typeof remoteEngineSchema>;
 
-export const engineSchema = z.union([localEngineSchema, remoteEngineSchema]);
+export const engineSchema = z.discriminatedUnion("type", [localEngineSchema, remoteEngineSchema]);
 export type Engine = z.output<typeof engineSchema>;
+
+export function parseEngineJson(value: string): { engine: Engine } | { error: string } {
+    let data: unknown;
+    try {
+        data = JSON.parse(value);
+    } catch (error) {
+        if (error instanceof SyntaxError) return { error: error.message };
+        throw error;
+    }
+
+    const result = engineSchema.safeParse(data);
+    if (result.success) return { engine: result.data };
+
+    const issue = result.error.issues[0];
+    const field = issue.path.join(".");
+    return { error: field ? `${field}: ${issue.message}` : issue.message };
+}
 
 export function stopEngine(engine: LocalEngine, tab: string): Promise<void> {
     return commands.stopEngine(engine.id, tab).then((r) => {

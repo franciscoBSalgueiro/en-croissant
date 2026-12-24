@@ -8,7 +8,7 @@ const fileTypeSchema = z.enum(["repertoire", "game", "tournament", "puzzle", "ot
 
 export type FileType = z.infer<typeof fileTypeSchema>;
 
-const fileInfoMetadataSchema = z.object({
+export const fileInfoMetadataSchema = z.object({
     type: fileTypeSchema,
     tags: z.array(z.string()),
 });

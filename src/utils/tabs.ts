@@ -8,7 +8,7 @@ import { commands } from "@/bindings";
 import { type FileMetadata, fileMetadataSchema } from "@/components/files/file";
 import type { TreeStoreState } from "@/state/store/tree";
 import { getPGN, parsePGN } from "./chess";
-import { type GameHeaders, getGameName } from "./treeReducer";
+import { type GameHeaders, getGameName, type TreeState } from "./treeReducer";
 import { unwrap } from "./unwrap";
 
 const INVALID_FILENAME_CHARS = /[\\/:*?"<>|]+/g;
@@ -93,6 +93,21 @@ export function genID() {
         return (((1 + Math.random()) * 0x10000) | 0).toString(16).substring(1);
     }
     return S4() + S4();
+}
+
+export function finishTabImport(
+    tabs: Tab[],
+    id: string,
+    tree: TreeState,
+    name: string,
+    gameOrigin: GameOrigin = { kind: "none" },
+): Tab[] {
+    const target = tabs.find((tab) => tab.value === id);
+    if (target?.type !== "new") return tabs;
+    sessionStorage.setItem(id, JSON.stringify({ version: 0, state: tree }));
+    return tabs.map((tab) =>
+        tab === target ? { ...tab, name, type: "analysis", gameOrigin } : tab,
+    );
 }
 
 export async function createTab({
@@ -185,6 +200,42 @@ export async function deleteGameFromFile(
     return true;
 }
 
+export function startAutoSave(options: Parameters<typeof saveToFile>[0]) {
+    const { store } = options;
+    let saving = false;
+    let stopped = false;
+
+    async function flush() {
+        if (saving || stopped) return;
+        saving = true;
+        try {
+            while (!stopped) {
+                const { dirty, report } = store.getState();
+                if (!dirty || report.inProgress) break;
+                if (!(await saveToFile(options))) break;
+            }
+        } catch (error) {
+            console.error("Autosave failed", error);
+        } finally {
+            saving = false;
+        }
+    }
+
+    const unsubscribe = store.subscribe((state, prev) => {
+        if (
+            state.root !== prev.root ||
+            state.headers !== prev.headers ||
+            state.report !== prev.report
+        )
+            void flush();
+    });
+    void flush();
+    return () => {
+        stopped = true;
+        unsubscribe();
+    };
+}
+
 export async function saveToFile({
     dir,
     tab,
@@ -207,8 +258,13 @@ export async function saveToFile({
             : undefined;
     const databaseOrigin = currentOrigin?.kind === "database" ? currentOrigin : undefined;
     const isTempFile = currentOrigin?.kind === "temp_file";
-    const pgn = `${getPGN(store.getState().root, {
-        headers: store.getState().headers,
+    const { root, headers } = store.getState();
+    function markSaved() {
+        const current = store.getState();
+        if (current.root === root && current.headers === headers) current.save();
+    }
+    const pgn = `${getPGN(root, {
+        headers,
         comments: true,
         extraMarkups: true,
         glyphs: true,
@@ -217,7 +273,7 @@ export async function saveToFile({
 
     if (databaseOrigin) {
         unwrap(await commands.writeDbGame(databaseOrigin.database, databaseOrigin.gameId, pgn));
-        store.getState().save();
+        markSaved();
         await mutate(
             (cacheKey) =>
                 cacheKey === "databases" ||
@@ -239,7 +295,6 @@ export async function saveToFile({
     if (fileOrigin && !(isTempFile && isUserSave)) {
         filePath = fileOrigin.file.path;
     } else {
-        const headers = store.getState().headers;
         const suggestedName = getDefaultGameFilename(headers) || "Game";
         const defaultPath = await resolve(dir, `${suggestedName}.pgn`);
         const userChoice = await save({
@@ -290,6 +345,6 @@ export async function saveToFile({
             tabs.map((item) => (item.value === tab.value ? { ...item, gameOrigin } : item)),
         );
     }
-    store.getState().save();
+    markSaved();
     return true;
 }

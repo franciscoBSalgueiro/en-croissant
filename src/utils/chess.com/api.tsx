@@ -11,6 +11,7 @@ import { z } from "zod";
 import { events } from "@/bindings";
 import { apiHeaders } from "@/utils/http";
 import { getDatabasesDir } from "../directories";
+import { chesscomGamePath } from "../gameUrl";
 import { decodeTCN } from "./tcn";
 
 const baseURL = "https://api.chess.com";
@@ -157,8 +158,7 @@ const chessComGameSchema = z.object({
 });
 
 export async function getChesscomGame(gameURL: string) {
-  const regex = /.*\/game\/(?:(live|daily)\/)?(\d+)/;
-  const match = gameURL.match(regex);
+  const match = new URL(gameURL).pathname.match(chesscomGamePath);
 
   if (!match) {
     const eventRegex = /chess.com\/events/;

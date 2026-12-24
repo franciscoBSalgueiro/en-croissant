@@ -83,15 +83,15 @@ export const currentTabAtom = atom(
     (get) => {
         const tabs = get(tabsAtom);
         const activeTab = get(activeTabAtom);
-        return tabs.find((tab) => tab.value === activeTab);
+        return tabs.find((tab) => tab.value === activeTab) ?? tabs[0];
     },
     (get, set, newValue: Tab | ((currentTab: Tab) => Tab)) => {
         const tabs = get(tabsAtom);
-        const activeTab = get(activeTabAtom);
-        const nextValue =
-            typeof newValue === "function" ? newValue(get(currentTabAtom)!) : newValue;
+        const current = get(currentTabAtom);
+        if (!current) return;
+        const nextValue = typeof newValue === "function" ? newValue(current) : newValue;
         const newTabs = tabs.map((tab) => {
-            if (tab.value === activeTab) {
+            if (tab.value === current.value) {
                 return nextValue;
             }
             return tab;
