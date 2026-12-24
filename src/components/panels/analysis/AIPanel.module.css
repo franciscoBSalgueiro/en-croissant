@@ -32,6 +32,33 @@
   margin-bottom: 0;
 }
 
+/* AI answers: text is selectable and a copy button appears on hover */
+.copyable {
+  position: relative;
+  padding-right: 1.75rem;
+}
+
+.copyable,
+.copyable :global(*) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.copyButton {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  opacity: 0;
+  transition: opacity 150ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.copyable:hover .copyButton,
+.copyButton:focus-visible {
+  opacity: 1;
+}
+
 /* Clickable move reference ("22.Nb5") in AI output */
 .moveLink {
   color: var(--mantine-color-blue-6);

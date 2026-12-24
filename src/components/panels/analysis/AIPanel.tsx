@@ -2,6 +2,7 @@ import {
   ActionIcon,
   Alert,
   Button,
+  CopyButton,
   Group,
   Paper,
   ScrollArea,
@@ -10,7 +11,14 @@ import {
   TextInput,
   Tooltip,
 } from "@mantine/core";
-import { IconAlertTriangle, IconRobot, IconSend, IconTrash } from "@tabler/icons-react";
+import {
+  IconAlertTriangle,
+  IconCheck,
+  IconCopy,
+  IconRobot,
+  IconSend,
+  IconTrash,
+} from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtom, useAtomValue } from "jotai";
 import { memo, useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -212,7 +220,8 @@ function AIPanel() {
         <ScrollArea offsetScrollbars style={{ height: "100%" }}>
           <Stack gap="sm" p="xs">
             {summary && (
-              <Paper withBorder p="sm" className={classes.summary}>
+              <Paper withBorder p="sm" className={`${classes.summary} ${classes.copyable}`}>
+                <CopyAiButton content={summary} />
                 <AiMarkdown content={summary} />
               </Paper>
             )}
@@ -281,15 +290,41 @@ function AiMarkdown({ content }: { content: string }) {
   );
 }
 
+// Copies the raw Markdown of an AI answer to the clipboard
+function CopyAiButton({ content }: { content: string }) {
+  const { t } = useTranslation();
+  return (
+    <CopyButton value={content} timeout={2000}>
+      {({ copied, copy }) => (
+        <Tooltip label={copied ? t("Common.Copied") : t("Menu.Edit.Copy")} withArrow>
+          <ActionIcon
+            className={classes.copyButton}
+            size="sm"
+            variant="subtle"
+            color={copied ? "teal" : "gray"}
+            onClick={copy}
+            aria-label={copied ? t("Common.Copied") : t("Menu.Edit.Copy")}
+          >
+            {copied ? <IconCheck size="0.875rem" /> : <IconCopy size="0.875rem" />}
+          </ActionIcon>
+        </Tooltip>
+      )}
+    </CopyButton>
+  );
+}
+
 function ChatBubble({ role, content }: { role: "user" | "assistant"; content: string }) {
   return (
     <Group wrap="nowrap" justify={role === "user" ? "flex-end" : "flex-start"}>
       <div
-        className={role === "user" ? classes.user : classes.assistant}
+        className={role === "user" ? classes.user : `${classes.assistant} ${classes.copyable}`}
         style={{ maxWidth: "95%" }}
       >
         {role === "assistant" ? (
-          <AiMarkdown content={content} />
+          <>
+            <CopyAiButton content={content} />
+            <AiMarkdown content={content} />
+          </>
         ) : (
           <span style={{ whiteSpace: "pre-wrap" }}>{content}</span>
         )}
