@@ -11,7 +11,10 @@ use vampirc_uci::UciMessage;
 
 use crate::error::Error;
 
-use super::{normalize_uci_moves_for_fen, types::GoMode};
+use super::{
+    normalize_uci_moves_for_fen,
+    types::{EngineOption, GoMode},
+};
 
 #[cfg(target_os = "windows")]
 pub const CREATE_NO_WINDOW: u32 = 0x08000000;
@@ -93,6 +96,53 @@ impl BaseEngine {
         self.wait_for("uciok").await?;
         self.send("isready").await?;
         self.wait_for("readyok").await?;
+        Ok(())
+    }
+
+    /// Standard UCI initialization order: negotiate UCI, apply options in one write,
+    /// then wait for `isready`/`readyok` once so options are guaranteed active.
+    pub async fn init_uci_with_options(
+        &mut self,
+        options: &[EngineOption],
+        chess960: bool,
+    ) -> Result<(), Error> {
+        self.send("uci").await?;
+        self.wait_for("uciok").await?;
+        self.set_game_options(options, chess960).await?;
+        self.send("isready").await?;
+        self.wait_for("readyok").await?;
+        Ok(())
+    }
+
+    pub async fn set_game_options(
+        &mut self,
+        options: &[EngineOption],
+        chess960: bool,
+    ) -> Result<(), Error> {
+        let mut commands = String::new();
+        for opt in options {
+            if opt.name == "UCI_Chess960" {
+                continue;
+            }
+            let command = format!("setoption name {} value {}", opt.name, opt.value);
+            self.log_gui(&command);
+            commands.push_str(&command);
+            commands.push('\n');
+        }
+
+        let chess960_value = if chess960 { "true" } else { "false" };
+        self.log_gui(&format!(
+            "setoption name UCI_Chess960 value {}",
+            chess960_value
+        ));
+        commands.push_str(&format!(
+            "setoption name UCI_Chess960 value {}\n",
+            chess960_value
+        ));
+
+        if !commands.is_empty() {
+            self.stdin.write_all(commands.as_bytes()).await?;
+        }
         Ok(())
     }
 
