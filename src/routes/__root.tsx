@@ -165,6 +165,13 @@ function RootLayout() {
   useHotkeys(keyMap.OPEN_FILE.keys, openNewFile);
   useHotkeys(keyMap.TOGGLE_SIDEBAR.keys, toggleSidebar);
   useHotkeys(keyMap.TOGGLE_TAB_BAR.keys, toggleTabBar);
+  useHotkeys("f11", toggleFullscreen, {
+    enabled:
+      !isNative &&
+      (import.meta.env.VITE_PLATFORM === "win32" || import.meta.env.VITE_PLATFORM === "linux"),
+    enableOnFormTags: true,
+    enableOnContentEditable: true,
+  });
   const [opened, setOpened] = useState(false);
 
   const isMacOS = platform() === "macos";
