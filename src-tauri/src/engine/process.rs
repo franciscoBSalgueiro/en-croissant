@@ -99,8 +99,6 @@ impl BaseEngine {
         Ok(())
     }
 
-    /// Standard UCI initialization order: negotiate UCI, apply options in one write,
-    /// then wait for `isready`/`readyok` once so options are guaranteed active.
     pub async fn init_uci_with_options(
         &mut self,
         options: &[EngineOption],

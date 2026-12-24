@@ -669,8 +669,6 @@ impl GameManager {
             }
         }
 
-        // Start both engines and load any opening book concurrently. Book parsing is
-        // synchronous I/O/CPU, so keep it off the async executor.
         let initial_chess960 = chess960_for_fen(config.initial_fen.as_deref());
         let white_spec = engine_spec(&config.white);
         let black_spec = engine_spec(&config.black);
