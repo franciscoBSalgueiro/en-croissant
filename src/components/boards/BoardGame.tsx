@@ -23,7 +23,7 @@ import {
 } from "@tabler/icons-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { Piece } from "chessops";
-import { makeUci, parseUci } from "chessops";
+import { makeUci } from "chessops";
 import { INITIAL_FEN } from "chessops/fen";
 import { useAtom, useAtomValue } from "jotai";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -124,7 +124,6 @@ function BoardGame() {
   const setFen = useStore(store, (s) => s.setFen);
   const setHeaders = useStore(store, (s) => s.setHeaders);
   const setResult = useStore(store, (s) => s.setResult);
-  const appendMove = useStore(store, (s) => s.appendMove);
   const resetTree = useStore(store, (s) => s.reset);
 
   const [, setTabs] = useAtom(tabsAtom);
@@ -138,6 +137,8 @@ function BoardGame() {
   const [whiteTime, setWhiteTime] = useState<number | null>(null);
   const [blackTime, setBlackTime] = useState<number | null>(null);
   const [gameId, setGameId] = useAtom(currentGameIdAtom);
+  const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
 
   const [logsOpened, toggleLogsOpened] = useToggle();
   const [logsColor, setLogsColor] = useState<"white" | "black">("white");
@@ -195,35 +196,18 @@ function BoardGame() {
 
       if (needsReset) {
         setFen(root.fen);
-        for (const move of backendMoves) {
-          const parsed = parseUci(move.uci);
-          if (parsed) {
-            appendMove({
-              payload: parsed,
-              clock: move.clock !== null ? Number(move.clock) : undefined,
-            });
-          }
-        }
+        store.getState().appendMoves(backendMoves);
         return true;
       }
 
       if (backendMoves.length > treeMoves.length) {
-        for (let i = treeMoves.length; i < backendMoves.length; i++) {
-          const move = backendMoves[i];
-          const parsed = parseUci(move.uci);
-          if (parsed) {
-            appendMove({
-              payload: parsed,
-              clock: move.clock !== null ? Number(move.clock) : undefined,
-            });
-          }
-        }
+        store.getState().appendMoves(backendMoves.slice(treeMoves.length));
         return true;
       }
 
       return false;
     },
-    [root, setFen, appendMove],
+    [root, setFen, store],
   );
 
   function changeToAnalysisMode() {
@@ -283,6 +267,10 @@ function BoardGame() {
   }
 
   async function startGame() {
+    if (startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
+
     const playerSettings = getPlayers();
     setPlayers(playerSettings);
 
@@ -329,15 +317,7 @@ function BoardGame() {
       setGameState("playing");
 
       setFen(state.initialFen);
-      for (const move of mapBackendMoves(state.moves)) {
-        const parsed = parseUci(move.uci);
-        if (parsed) {
-          appendMove({
-            payload: parsed,
-            clock: move.clock ?? undefined,
-          });
-        }
-      }
+      store.getState().appendMoves(mapBackendMoves(state.moves));
 
       const now = new Date();
       const dateStr = now.toISOString().slice(0, 10).replace(/-/g, ".");
@@ -408,6 +388,9 @@ function BoardGame() {
       );
     } catch (err) {
       console.error("Failed to start game:", err);
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
     }
   }
 
@@ -737,7 +720,12 @@ function BoardGame() {
                   </ScrollArea>
 
                   <Divider pb="sm" />
-                  <Button onClick={startGame} fullWidth variant="light" disabled={error !== null}>
+                  <Button
+                    onClick={startGame}
+                    fullWidth
+                    variant="light"
+                    disabled={error !== null || starting}
+                  >
                     {t("Board.Opponent.StartGame")}
                   </Button>
                 </Stack>

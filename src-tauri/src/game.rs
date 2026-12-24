@@ -583,6 +583,67 @@ impl GameController {
     }
 }
 
+type SharedGameEngine = Arc<Mutex<BaseEngine>>;
+
+fn chess960_for_fen(initial_fen: Option<&str>) -> bool {
+    initial_fen
+        .and_then(|fen| fen.parse::<Fen>().ok())
+        .map(|fen| CastlingMode::detect(fen.as_setup()).is_chess960())
+        .unwrap_or(false)
+}
+
+fn engine_spec(player: &PlayerConfig) -> Option<(String, Vec<EngineOption>)> {
+    match player {
+        PlayerConfig::Engine { path, options, .. } => Some((path.clone(), options.clone())),
+        PlayerConfig::Human { .. } => None,
+    }
+}
+
+async fn spawn_optional_engine(
+    spec: Option<(String, Vec<EngineOption>)>,
+    chess960: bool,
+) -> Result<Option<SharedGameEngine>, Error> {
+    let Some((path, options)) = spec else {
+        return Ok(None);
+    };
+    let mut engine = BaseEngine::spawn(PathBuf::from(path)).await?;
+    engine.init_uci_with_options(&options, chess960).await?;
+    Ok(Some(Arc::new(Mutex::new(engine))))
+}
+
+async fn apply_opening_book_async(config: GameConfig) -> Result<OpeningBookResult, Error> {
+    if config.opening_book.is_none() {
+        return Ok(OpeningBookResult {
+            config,
+            polyglot_book: None,
+            polyglot_max_ply: 0,
+        });
+    }
+    tokio::task::spawn_blocking(move || apply_opening_book(config))
+        .await
+        .map_err(|err| {
+            Error::Io(std::io::Error::new(std::io::ErrorKind::Other, err.to_string()).into())
+        })?
+}
+
+async fn sync_chess960(
+    engine: Option<SharedGameEngine>,
+    current: bool,
+    expected: bool,
+) -> Result<Option<SharedGameEngine>, Error> {
+    let Some(engine) = engine else {
+        return Ok(None);
+    };
+    if current != expected {
+        let mut proc = engine.lock().await;
+        proc.set_option("UCI_Chess960", if expected { "true" } else { "false" })
+            .await?;
+        proc.send("isready").await?;
+        proc.wait_for("readyok").await?;
+    }
+    Ok(Some(engine))
+}
+
 pub struct GameManager {
     games: DashMap<GameId, Arc<RwLock<GameController>>>,
 }
@@ -600,6 +661,7 @@ impl GameManager {
         config: GameConfig,
         app: AppHandle,
     ) -> Result<GameState, Error> {
+        let started = Instant::now();
         if let Some((_, old_game)) = self.games.remove(&game_id) {
             let mut game = old_game.write().await;
             if let Some(tx) = game.shutdown_tx.take() {
@@ -607,60 +669,43 @@ impl GameManager {
             }
         }
 
-        let OpeningBookResult {
-            config,
-            polyglot_book,
-            polyglot_max_ply,
-        } = apply_opening_book(config)?;
-        let castling_mode = CastlingMode::detect(
-            config
-                .clone()
-                .initial_fen
-                .unwrap_or_default()
-                .parse::<Fen>()
-                .unwrap_or_default()
-                .as_setup(),
-        );
+        let initial_chess960 = chess960_for_fen(config.initial_fen.as_deref());
+        let white_spec = engine_spec(&config.white);
+        let black_spec = engine_spec(&config.black);
+        let config_for_book = config.clone();
+
+        let (
+            white_engine,
+            black_engine,
+            OpeningBookResult {
+                config,
+                polyglot_book,
+                polyglot_max_ply,
+            },
+        ) = tokio::try_join!(
+            spawn_optional_engine(white_spec, initial_chess960),
+            spawn_optional_engine(black_spec, initial_chess960),
+            apply_opening_book_async(config_for_book),
+        )?;
+
+        let final_chess960 = chess960_for_fen(config.initial_fen.as_deref());
+        let (white_engine, black_engine) = tokio::try_join!(
+            sync_chess960(white_engine, initial_chess960, final_chess960),
+            sync_chess960(black_engine, initial_chess960, final_chess960),
+        )?;
 
         let mut controller = GameController::new(game_id.clone(), config.clone())?;
         controller.polyglot_book = polyglot_book;
         controller.polyglot_max_ply = polyglot_max_ply;
-
-        if let PlayerConfig::Engine { path, options, .. } = &config.white {
-            let mut engine = BaseEngine::spawn(PathBuf::from(path)).await?;
-            engine.init_uci().await?;
-            for opt in options {
-                if opt.name == "UCI_Chess960" {
-                    continue;
-                }
-                engine.set_option(&opt.name, &opt.value).await?;
-            }
-            if castling_mode.is_chess960() {
-                engine.set_option("UCI_Chess960", "true").await?;
-            } else {
-                engine.set_option("UCI_Chess960", "false").await?;
-            }
-            controller.white_engine = Some(Arc::new(Mutex::new(engine)));
-        }
-
-        if let PlayerConfig::Engine { path, options, .. } = &config.black {
-            let mut engine = BaseEngine::spawn(PathBuf::from(path)).await?;
-            engine.init_uci().await?;
-            for opt in options {
-                if opt.name == "UCI_Chess960" {
-                    continue;
-                }
-                engine.set_option(&opt.name, &opt.value).await?;
-            }
-            if castling_mode.is_chess960() {
-                engine.set_option("UCI_Chess960", "true").await?;
-            } else {
-                engine.set_option("UCI_Chess960", "false").await?;
-            }
-            controller.black_engine = Some(Arc::new(Mutex::new(engine)));
-        }
+        controller.white_engine = white_engine;
+        controller.black_engine = black_engine;
 
         controller.reset_clock();
+        info!(
+            "Game {} preparation completed in {} ms",
+            game_id,
+            started.elapsed().as_millis()
+        );
 
         let (shutdown_tx, shutdown_rx) = watch::channel(false);
         controller.shutdown_tx = Some(shutdown_tx);

@@ -1,5 +1,5 @@
 import type { DrawShape } from "@lichess-org/chessground/draw";
-import type { Move } from "chessops";
+import { type Move, parseUci } from "chessops";
 import { makeFen } from "chessops/fen";
 import { makeSan, parseSan } from "chessops/san";
 import { type Draft, produce } from "immer";
@@ -51,6 +51,8 @@ export interface TreeStoreState extends TreeState {
     }) => void;
 
     appendMove: (args: { payload: Move; clock?: number }) => void;
+
+    appendMoves: (moves: { uci: string; clock?: number | null }[]) => void;
 
     makeMoves: (args: { payload: string[]; mainline?: boolean; changeHeaders?: boolean }) => void;
     deleteMove: (path?: number[]) => void;
@@ -217,6 +219,52 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
             set(
                 produce((state) => {
                     makeMove({ state, move: payload, last: true, clock });
+                }),
+            ),
+
+        appendMoves: (moves) =>
+            set(
+                produce((state) => {
+                    if (moves.length === 0) return;
+                    let node = state.root;
+                    const position: number[] = [];
+                    while (node.children.length > 0) {
+                        position.push(0);
+                        node = node.children[0];
+                    }
+                    let added = false;
+                    for (const entry of moves) {
+                        const parent = node;
+                        const [pos] = positionFromFen(parent.fen);
+                        if (!pos) break;
+                        const move = parseUci(entry.uci);
+                        if (!move || !pos.isLegal(move)) break;
+                        const san = makeSan(pos, move);
+                        pos.play(move);
+
+                        const existingIndex = parent.children.findIndex(
+                            (child: TreeNode) => child.san === san,
+                        );
+                        if (existingIndex !== -1) {
+                            node = parent.children[existingIndex];
+                            position.push(existingIndex);
+                            continue;
+                        }
+
+                        const child = createNode({
+                            fen: makeFen(pos.toSetup()),
+                            move,
+                            san,
+                            halfMoves: parent.halfMoves + 1,
+                            clock: entry.clock ?? undefined,
+                        });
+                        parent.children.push(child);
+                        node = child;
+                        position.push(parent.children.length - 1);
+                        added = true;
+                    }
+                    state.position = position;
+                    if (added) state.dirty = true;
                 }),
             ),
 
