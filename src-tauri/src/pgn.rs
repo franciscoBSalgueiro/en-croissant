@@ -268,8 +268,21 @@ fn delete_game_at(file: &Path, n: i32, state: &AppState) -> Result<(), Error> {
     Ok(())
 }
 
+/// Writes the rest of `reader` to `writer` and makes the file end there.
+///
+/// Both can be the same file, with `reader` further ahead. `io::copy` must not
+/// be used for that: on Linux it may leave the work to `sendfile`, which damages
+/// the file when the part that is read and the part that is written overlap.
 fn write_to_end<R: Read>(reader: &mut R, writer: &mut File) -> io::Result<()> {
-    io::copy(reader, writer)?;
+    let mut buffer = vec![0; 64 * 1024];
+    loop {
+        match reader.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(n) => writer.write_all(&buffer[..n])?,
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+            Err(err) => return Err(err),
+        }
+    }
     let end = writer.stream_position()?;
     writer.set_len(end)?;
     Ok(())
@@ -315,4 +328,33 @@ fn write_game_at(file: &Path, n: i32, pgn: &str, state: &AppState) -> Result<(),
     write_to_end(&mut tmpf, &mut file_w)?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deleting_a_game_keeps_the_others_intact() {
+        let games: Vec<String> = (0..200)
+            .map(|n| {
+                let comment = format!("{n} ").repeat(n);
+                format!("[Event \"{n}\"]\n\n1. e4 {{{comment}}} e5 *\n\n")
+            })
+            .collect();
+
+        for deleted in [0, 100, 199] {
+            let mut file = tempfile::NamedTempFile::new().unwrap();
+            file.write_all(games.concat().as_bytes()).unwrap();
+
+            delete_game_at(file.path(), deleted, &AppState::default()).unwrap();
+
+            let mut others = games.clone();
+            others.remove(deleted as usize);
+            assert!(
+                std::fs::read(file.path()).unwrap() == others.concat().as_bytes(),
+                "the file is damaged after deleting game {deleted}"
+            );
+        }
+    }
 }
