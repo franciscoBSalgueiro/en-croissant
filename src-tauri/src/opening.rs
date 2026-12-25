@@ -1,6 +1,10 @@
+use std::collections::HashMap;
+
 use log::info;
 use serde::{Deserialize, Serialize};
-use shakmaty::{fen::Fen, san::San, Chess, EnPassantMode, Position, Setup};
+use shakmaty::{
+    fen::Fen, san::San, uci::UciMove, CastlingMode, Chess, EnPassantMode, Position, Setup,
+};
 
 use lazy_static::lazy_static;
 use specta::Type;
@@ -10,10 +14,25 @@ use crate::error::Error;
 
 #[derive(Debug, Clone)]
 struct Opening {
-    _eco: String,
+    eco: String,
     name: String,
+    family: String,
+    variant: Option<String>,
+    moves: Vec<String>,
     setup: Setup,
     pgn: Option<String>,
+}
+
+#[derive(Debug, Clone, Type, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpeningCatalogEntry {
+    pub id: String,
+    pub eco: String,
+    pub name: String,
+    pub moves: Vec<String>,
+    pub final_fen: String,
+    pub family: String,
+    pub variant: Option<String>,
 }
 
 #[derive(Debug, Clone, Type, Serialize)]
@@ -60,6 +79,12 @@ pub fn get_opening_from_name(name: &str) -> Result<String, Error> {
         .find(|o| o.name == name)
         .map(|o| o.pgn.clone().expect("opening without pgn"))
         .ok_or_else(|| Error::NoOpeningFound)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn get_opening_catalog() -> Vec<OpeningCatalogEntry> {
+    OPENING_CATALOG.clone()
 }
 
 #[tauri::command]
@@ -120,14 +145,20 @@ lazy_static! {
 
         let mut positions = vec![
             Opening {
-                _eco: "Extra".to_string(),
+                eco: "Extra".to_string(),
                 name: "Starting Position".to_string(),
+                family: "Starting Position".to_string(),
+                variant: None,
+                moves: Vec::new(),
                 setup: Setup::default(),
                 pgn: None,
             },
             Opening {
-                _eco: "Extra".to_string(),
+                eco: "Extra".to_string(),
                 name: "Empty Board".to_string(),
+                family: "Empty Board".to_string(),
+                variant: None,
+                moves: Vec::new(),
                 setup: Setup::empty(),
                 pgn: None,
             },
@@ -138,14 +169,29 @@ lazy_static! {
             for result in rdr.deserialize() {
                 let record: OpeningRecord = result.expect("Failed to deserialize opening");
                 let mut pos = Chess::default();
+                let mut moves = Vec::new();
                 for token in record.pgn.split_whitespace() {
                     if let Ok(san) = token.parse::<San>() {
-                        pos.play_unchecked(san.to_move(&pos).expect("legal move"));
+                        let mv = san.to_move(&pos).expect("legal move");
+                        moves.push(
+                            UciMove::from_move(mv.clone(), CastlingMode::Standard).to_string(),
+                        );
+                        pos.play_unchecked(mv);
                     }
                 }
+                let (family, variant) = record
+                    .name
+                    .split_once(": ")
+                    .map(|(family, variant)| {
+                        (family.trim().to_string(), Some(variant.trim().to_string()))
+                    })
+                    .unwrap_or_else(|| (record.name.clone(), None));
                 positions.push(Opening {
-                    _eco: record.eco,
+                    eco: record.eco,
                     name: record.name,
+                    family,
+                    variant,
+                    moves,
                     setup: pos.to_setup(EnPassantMode::Legal),
                     pgn: Some(record.pgn),
                 });
@@ -158,13 +204,44 @@ lazy_static! {
             let record: FischerRandomRecord = result.expect("Failed to deserialize opening");
             let fen: Fen = record.fen.parse().expect("Failed to parse fen");
             positions.push(Opening {
-                _eco: "FRC".to_string(),
+                eco: "FRC".to_string(),
                 name: record.name,
+                family: "Fischer Random".to_string(),
+                variant: None,
+                moves: Vec::new(),
                 setup: fen.into_setup(),
                 pgn: None,
             });
         }
         positions
+    };
+    static ref OPENING_CATALOG: Vec<OpeningCatalogEntry> = {
+        let mut id_counts = HashMap::new();
+        OPENINGS
+            .iter()
+            .filter(|opening| opening.pgn.is_some() && opening.eco != "FRC")
+            .map(|opening| {
+                let final_fen = Fen::try_from_setup(opening.setup.clone())
+                    .expect("valid opening setup")
+                    .to_string();
+                let base_id = format!("{}:{}", opening.eco, opening.name);
+                let count = id_counts.entry(base_id.clone()).or_insert(0);
+                *count += 1;
+                OpeningCatalogEntry {
+                    id: if *count == 1 {
+                        base_id
+                    } else {
+                        format!("{base_id}#{count}")
+                    },
+                    eco: opening.eco.clone(),
+                    name: opening.name.clone(),
+                    moves: opening.moves.clone(),
+                    final_fen,
+                    family: opening.family.clone(),
+                    variant: opening.variant.clone(),
+                }
+            })
+            .collect()
     };
 }
 
@@ -178,5 +255,57 @@ mod tests {
             get_opening_from_fen("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPPKPPP/RNBQ1BNR b kq - 1 2")
                 .unwrap();
         assert_eq!(opening, "Bongcloud Attack");
+    }
+
+    #[test]
+    fn opening_catalog_loads_standard_eco_entries_once() {
+        assert_eq!(get_opening_catalog().len(), OPENING_CATALOG.len());
+        assert!(!OPENING_CATALOG.is_empty());
+    }
+
+    #[test]
+    fn opening_catalog_contains_known_eco_and_final_fen() {
+        let sicilian = OPENING_CATALOG
+            .iter()
+            .find(|opening| opening.name == "Sicilian Defense")
+            .unwrap();
+
+        assert_eq!(sicilian.eco, "B20");
+        assert_eq!(sicilian.moves, ["e2e4", "c7c5"]);
+        assert_eq!(
+            sicilian.final_fen,
+            "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+        );
+    }
+
+    #[test]
+    fn opening_catalog_splits_family_and_variant_from_names() {
+        let family = OPENING_CATALOG
+            .iter()
+            .find(|opening| opening.name == "Sicilian Defense")
+            .unwrap();
+        let variant = OPENING_CATALOG
+            .iter()
+            .find(|opening| opening.name == "Sicilian Defense: Najdorf Variation")
+            .unwrap();
+
+        assert_eq!(family.family, "Sicilian Defense");
+        assert_eq!(family.variant, None);
+        assert_eq!(variant.family, "Sicilian Defense");
+        assert_eq!(variant.variant.as_deref(), Some("Najdorf Variation"));
+    }
+
+    #[test]
+    fn opening_catalog_excludes_fischer_random_positions() {
+        assert!(OPENING_CATALOG.iter().all(|opening| opening.eco != "FRC"));
+    }
+
+    #[test]
+    fn opening_catalog_ids_are_unique_for_repeated_eco_names() {
+        let ids = OPENING_CATALOG
+            .iter()
+            .map(|opening| opening.id.as_str())
+            .collect::<std::collections::HashSet<_>>();
+        assert_eq!(ids.len(), OPENING_CATALOG.len());
     }
 }

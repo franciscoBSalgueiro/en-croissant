@@ -64,6 +64,8 @@ pub struct GameConfig {
     pub initial_fen: Option<String>,
     #[serde(default)]
     pub initial_moves: Vec<String>,
+    #[serde(default)]
+    pub opening_catalog_id: Option<String>,
     pub opening_book: Option<OpeningBookConfig>,
 }
 
@@ -1175,6 +1177,13 @@ fn apply_opening_book(config: GameConfig) -> Result<OpeningBookResult, Error> {
 
     match action {
         BookAction::Selection(selection) => {
+            if config.opening_catalog_id.is_some() {
+                return Ok(OpeningBookResult {
+                    config,
+                    polyglot_book: None,
+                    polyglot_max_ply: 0,
+                });
+            }
             let mut next = config;
             next.initial_fen = Some(selection.initial_fen);
             next.initial_moves = selection.initial_moves;
