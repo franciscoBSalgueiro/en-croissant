@@ -38,17 +38,16 @@ const TimeControlSelector = ({
       : [...(allowAll ? [{ value: "any", label: "Any" }] : []), ...LICHESS_TIME_CONTROLS];
 
   const defaultTimeControl = allowAll ? "any" : "rapid";
-  const [timeControl, setTimeControl] = useState<string | null>(defaultTimeControl);
+  const [selectedTimeControl, setTimeControl] = useState<string | null>(defaultTimeControl);
+
+  // Fall back to the default when the selection isn't available for the current website.
+  const timeControl = timeControls.some((control) => control.value === selectedTimeControl)
+    ? selectedTimeControl
+    : defaultTimeControl;
 
   useEffect(() => {
     onTimeControlChange(timeControl);
-  }, [timeControl]);
-
-  useEffect(() => {
-    if (!timeControls.some((control) => control.value === timeControl)) {
-      setTimeControl(defaultTimeControl);
-    }
-  }, [website, timeControls]);
+  }, [timeControl, onTimeControlChange]);
 
   return (
     <Select
