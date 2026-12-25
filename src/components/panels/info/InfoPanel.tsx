@@ -20,7 +20,7 @@ import { commands } from "@/bindings";
 import GameInfo from "@/components/common/GameInfo";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import ConfirmChangesModal from "@/components/tabs/ConfirmChangesModal";
-import { currentTabAtom, tabsAtom } from "@/state/atoms";
+import { currentTabAtom, removeGameDeck, tabsAtom } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import { parsePGN } from "@/utils/chess";
 import { formatNumber } from "@/utils/format";
@@ -204,7 +204,9 @@ function GameSelectorAccordion({
     const deleted = await deleteGameFromFile(tabId, filePath, index, (update) =>
       atomStore.set(tabsAtom, update),
     );
-    if (deleted) setGames(new Map());
+    if (!deleted) return;
+    removeGameDeck(filePath, index);
+    setGames(new Map());
   }
 
   return (
