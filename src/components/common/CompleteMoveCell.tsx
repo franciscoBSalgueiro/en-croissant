@@ -1,5 +1,4 @@
 import { ActionIcon, Box, Menu, Portal, Text, Tooltip } from "@mantine/core";
-import { useClickOutside } from "@mantine/hooks";
 import {
   IconArrowsJoin,
   IconChevronsUp,
@@ -10,7 +9,7 @@ import {
 } from "@tabler/icons-react";
 import equal from "fast-deep-equal";
 import { useAtomValue } from "jotai";
-import { memo, type ReactNode, type RefObject, useContext, useState } from "react";
+import { memo, type ReactNode, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 import { useStoreWithEqualityFn } from "zustand/traditional";
@@ -67,7 +66,7 @@ function MoveMenu({
   movePath: number[];
   opened: boolean;
   onClose: () => void;
-  children: (ref: RefObject<HTMLButtonElement | null>) => ReactNode;
+  children: ReactNode;
 }) {
   const store = useContext(TreeStateContext)!;
   const deleteMove = useDeleteMove();
@@ -75,15 +74,14 @@ function MoveMenu({
   const promoteToMainline = useStore(store, (s) => s.promoteToMainline);
   const copyVariationPgn = useStore(store, (s) => s.copyVariationPgn);
   const setStart = useStore(store, (s) => s.setStart);
-  const ref = useClickOutside<HTMLButtonElement>(onClose);
   const currentTab = useAtomValue(currentTabAtom);
   const tabFile = getTabFile(currentTab);
 
   const { t } = useTranslation();
 
   return (
-    <Menu opened={opened} width={200}>
-      <Menu.Target>{children(ref)}</Menu.Target>
+    <Menu opened={opened} onClose={onClose} width={200}>
+      <Menu.Target>{children}</Menu.Target>
 
       <Portal>
         <Menu.Dropdown>
@@ -172,9 +170,8 @@ function CompleteMoveCell({
   // The menu is only mounted once it was opened, a big tree has thousands of cells
   const [menuMounted, setMenuMounted] = useState(false);
 
-  const renderCell = (ref?: RefObject<HTMLButtonElement | null>) => (
+  const renderCell = () => (
     <MoveCell
-      ref={ref as RefObject<HTMLButtonElement>}
       move={move!}
       annotations={annotations}
       isStart={isStart}
@@ -212,7 +209,7 @@ function CompleteMoveCell({
         {move &&
           (menuMounted ? (
             <MoveMenu movePath={movePath} opened={open} onClose={() => setOpen(false)}>
-              {renderCell}
+              {renderCell()}
             </MoveMenu>
           ) : (
             renderCell()
