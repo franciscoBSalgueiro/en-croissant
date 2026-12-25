@@ -14,6 +14,7 @@ import {
   Text,
 } from "@mantine/core";
 import { useToggle } from "@mantine/hooks";
+import useSWRImmutable from "swr/immutable";
 import {
   IconArrowsExchange,
   IconFileText,
@@ -24,7 +25,6 @@ import {
 import { open } from "@tauri-apps/plugin-dialog";
 import type { Piece } from "chessops";
 import { makeUci, parseUci } from "chessops";
-import { INITIAL_FEN } from "chessops/fen";
 import { useAtom, useAtomValue } from "jotai";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -56,6 +56,11 @@ import {
   tabsAtom,
 } from "@/state/atoms";
 import { positionFromFen } from "@/utils/chessops";
+import {
+  groupOpeningCatalog,
+  makeOpeningGameStart,
+  resolveOpeningSelection,
+} from "@/utils/openingStart";
 import type { GameHeaders } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import EngineLogsView from "../common/EngineLogsView";
@@ -67,6 +72,7 @@ import { TreeStateContext } from "../common/TreeStateContext";
 import Board from "./Board";
 import BoardControls from "./BoardControls";
 import EditingCard from "./EditingCard";
+import { gameOpeningStartSelectionAtom, OpeningStartSelector } from "./OpeningStartSelector";
 import { OpponentForm, type OpponentSettings } from "./OpponentForm";
 
 function gameResultToOutcome(result: GameResult): Outcome {
@@ -145,6 +151,17 @@ function BoardGame() {
   const [openingBookPath, setOpeningBookPath] = useAtom(gameOpeningBookPathAtom);
   const [openingBookEnabled, setOpeningBookEnabled] = useAtom(gameOpeningBookEnabledAtom);
   const [openingBookMaxPly, setOpeningBookMaxPly] = useAtom(gameOpeningBookMaxPlyAtom);
+  const [openingSelection] = useAtom(gameOpeningStartSelectionAtom);
+  const {
+    data: openingCatalog,
+    isLoading: isOpeningCatalogLoading,
+    error: openingCatalogError,
+  } = useSWRImmutable("engine-game-opening-catalog", async () => commands.getOpeningCatalog());
+  const openingFamilies = useMemo(
+    () => groupOpeningCatalog(openingCatalog ?? []),
+    [openingCatalog],
+  );
+  const selectedOpening = resolveOpeningSelection(openingFamilies, openingSelection);
 
   const hasEngine = players.white.type === "engine" || players.black.type === "engine";
 
@@ -283,6 +300,7 @@ function BoardGame() {
   }
 
   async function startGame() {
+    if (openingSelection && !selectedOpening) return;
     const playerSettings = getPlayers();
     setPlayers(playerSettings);
 
@@ -294,7 +312,8 @@ function BoardGame() {
     const newGameId = `${activeTab}-game`;
     setGameId(newGameId);
 
-    const initialMoves = getTreeMoves();
+    const openingForGame = selectedOpening;
+    const openingStart = makeOpeningGameStart(openingForGame, root.fen, getTreeMoves());
 
     const config: GameConfig = {
       white: toPlayerConfig(playerSettings.white),
@@ -311,8 +330,9 @@ function BoardGame() {
             increment: playerSettings.black.timeControl.increment ?? 0,
           }
         : null,
-      initialFen: root.fen === INITIAL_FEN ? null : root.fen,
-      initialMoves,
+      initialFen: openingStart.initialFen,
+      initialMoves: openingStart.initialMoves,
+      openingCatalogId: openingForGame?.id ?? null,
       openingBook:
         openingBookEnabled && openingBookPath
           ? { path: openingBookPath, maxPly: Math.max(1, openingBookMaxPly) }
@@ -374,6 +394,13 @@ function BoardGame() {
         time: timeStr,
         time_control: undefined,
         orientation: boardOrientation,
+        eco: openingForGame?.eco ?? null,
+        other: {
+          ...Object.fromEntries(
+            Object.entries(headers.other ?? {}).filter(([key]) => key !== "Opening"),
+          ),
+          ...(openingForGame ? { Opening: openingForGame.name } : {}),
+        },
       };
 
       if (sameTimeControl) {
@@ -731,13 +758,23 @@ function BoardGame() {
                               )}
                             </>
                           )}
+                          <OpeningStartSelector
+                            catalog={openingCatalog}
+                            loading={isOpeningCatalogLoading}
+                            error={openingCatalogError}
+                          />
                         </Stack>
                       </Paper>
                     </Stack>
                   </ScrollArea>
 
                   <Divider pb="sm" />
-                  <Button onClick={startGame} fullWidth variant="light" disabled={error !== null}>
+                  <Button
+                    onClick={startGame}
+                    fullWidth
+                    variant="light"
+                    disabled={error !== null || (openingSelection !== null && !selectedOpening)}
+                  >
                     {t("Board.Opponent.StartGame")}
                   </Button>
                 </Stack>
