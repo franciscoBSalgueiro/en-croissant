@@ -166,7 +166,9 @@ function ReportModal({
           />
 
           <Group justify="right">
-            <Button type="submit">{t("Board.Analysis.Analyze")}</Button>
+            <Button type="submit" data-autofocus>
+              {t("Board.Analysis.Analyze")}
+            </Button>
           </Group>
         </Stack>
       </form>
