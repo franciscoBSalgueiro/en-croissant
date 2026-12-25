@@ -1,4 +1,9 @@
-use std::{fmt::Display, path::PathBuf, sync::Arc, time::Instant};
+use std::{
+    fmt::Display,
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use derivative::Derivative;
 use governor::{Quota, RateLimiter};
@@ -367,9 +372,41 @@ pub async fn get_best_moves(
 
     state.engine_processes.insert(key.clone(), process.clone());
 
+    // Limit UI progress updates to 5 per second, but flush the latest state
+    // once the window allows so a fast burst of engine output is not lost.
     let lim = RateLimiter::direct(Quota::per_second(nonzero!(5u32)));
+    const UPDATE_INTERVAL: Duration = Duration::from_millis(200);
+    let mut pending_emit: Option<tokio::time::Instant> = None;
 
-    while let Some(line) = reader.next_line().await? {
+    'engine: loop {
+        let line = if let Some(deadline) = pending_emit {
+            tokio::select! {
+                line = reader.next_line() => line?,
+                _ = tokio::time::sleep_until(deadline) => {
+                    let proc = process.lock().await;
+                    if !proc.running || proc.last_best_moves.is_empty() {
+                        pending_emit = None;
+                    } else if lim.check().is_ok() {
+                        pending_emit = None;
+                        BestMovesPayload {
+                            best_lines: proc.last_best_moves.clone(),
+                            engine: id.clone(),
+                            tab: tab.clone(),
+                            fen: proc.options.fen.clone(),
+                            moves: proc.options.moves.clone(),
+                            progress: proc.last_progress as f64,
+                        }
+                        .emit(&app)?;
+                    } else {
+                        pending_emit = Some(tokio::time::Instant::now() + UPDATE_INTERVAL);
+                    }
+                    continue 'engine;
+                }
+            }
+        } else {
+            reader.next_line().await?
+        };
+        let Some(line) = line else { break };
         let mut proc = process.lock().await;
         match parse_one(&line) {
             UciMessage::Info(attrs) => {
@@ -407,6 +444,7 @@ pub async fn get_best_moves(
                                     proc.last_best_moves = proc.best_moves.clone();
                                     proc.last_progress = progress as f32;
                                     if lim.check().is_ok() {
+                                        pending_emit = None;
                                         BestMovesPayload {
                                             best_lines: proc.best_moves.clone(),
                                             engine: id.clone(),
@@ -416,6 +454,9 @@ pub async fn get_best_moves(
                                             progress,
                                         }
                                         .emit(&app)?;
+                                    } else {
+                                        pending_emit =
+                                            Some(tokio::time::Instant::now() + UPDATE_INTERVAL);
                                     }
                                 }
                                 proc.best_moves.clear();
@@ -431,6 +472,7 @@ pub async fn get_best_moves(
                 }
             }
             UciMessage::BestMove { .. } => {
+                pending_emit = None;
                 BestMovesPayload {
                     best_lines: proc.last_best_moves.clone(),
                     engine: id.clone(),
