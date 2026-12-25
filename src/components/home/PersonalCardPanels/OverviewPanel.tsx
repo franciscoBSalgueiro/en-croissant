@@ -126,7 +126,7 @@ function OverviewPanel({
         <Group grow>
           <WebsiteAccountSelector
             playerName={playerName}
-            onWebsiteChange={(website) => setWebsite(website)}
+            onWebsiteChange={setWebsite}
             onAccountChange={setAccount}
             allowAll={true}
           />
