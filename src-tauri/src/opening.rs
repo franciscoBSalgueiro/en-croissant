@@ -256,4 +256,56 @@ mod tests {
                 .unwrap();
         assert_eq!(opening, "Bongcloud Attack");
     }
+
+    #[test]
+    fn opening_catalog_loads_standard_eco_entries_once() {
+        assert_eq!(get_opening_catalog().len(), OPENING_CATALOG.len());
+        assert!(!OPENING_CATALOG.is_empty());
+    }
+
+    #[test]
+    fn opening_catalog_contains_known_eco_and_final_fen() {
+        let sicilian = OPENING_CATALOG
+            .iter()
+            .find(|opening| opening.name == "Sicilian Defense")
+            .unwrap();
+
+        assert_eq!(sicilian.eco, "B20");
+        assert_eq!(sicilian.moves, ["e2e4", "c7c5"]);
+        assert_eq!(
+            sicilian.final_fen,
+            "rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+        );
+    }
+
+    #[test]
+    fn opening_catalog_splits_family_and_variant_from_names() {
+        let family = OPENING_CATALOG
+            .iter()
+            .find(|opening| opening.name == "Sicilian Defense")
+            .unwrap();
+        let variant = OPENING_CATALOG
+            .iter()
+            .find(|opening| opening.name == "Sicilian Defense: Najdorf Variation")
+            .unwrap();
+
+        assert_eq!(family.family, "Sicilian Defense");
+        assert_eq!(family.variant, None);
+        assert_eq!(variant.family, "Sicilian Defense");
+        assert_eq!(variant.variant.as_deref(), Some("Najdorf Variation"));
+    }
+
+    #[test]
+    fn opening_catalog_excludes_fischer_random_positions() {
+        assert!(OPENING_CATALOG.iter().all(|opening| opening.eco != "FRC"));
+    }
+
+    #[test]
+    fn opening_catalog_ids_are_unique_for_repeated_eco_names() {
+        let ids = OPENING_CATALOG
+            .iter()
+            .map(|opening| opening.id.as_str())
+            .collect::<std::collections::HashSet<_>>();
+        assert_eq!(ids.len(), OPENING_CATALOG.len());
+    }
 }
