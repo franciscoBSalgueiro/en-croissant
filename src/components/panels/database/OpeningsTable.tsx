@@ -109,20 +109,31 @@ function OpeningsTable({
             const drawPercent = (draw / total) * 100;
             const blackPercent = (black / total) * 100;
             return (
-              <Progress.Root size="xl" className={classes.result}>
-                <Progress.Section value={whitePercent} className={classes.whiteResultsSection}>
-                  <Progress.Label c="black">
-                    {whitePercent > 10 ? `${whitePercent.toFixed(1)}%` : ""}
+              <Progress.Root size={24} className={classes.result}>
+                <Progress.Section
+                  value={whitePercent}
+                  className={`${classes.resultsSection} ${classes.whiteResultsSection}`}
+                >
+                  <Progress.Label c="black" className={classes.resultsLabel}>
+                    {whitePercent.toFixed(0)}%
                   </Progress.Label>
                 </Progress.Section>
-                <Progress.Section value={drawPercent} color="gray">
-                  <Progress.Label>
-                    {drawPercent > 10 ? `${drawPercent.toFixed(1)}%` : ""}
+                <Progress.Section
+                  value={drawPercent}
+                  color="gray"
+                  className={classes.resultsSection}
+                >
+                  <Progress.Label className={classes.resultsLabel}>
+                    {drawPercent.toFixed(0)}%
                   </Progress.Label>
                 </Progress.Section>
-                <Progress.Section value={blackPercent} color="black">
-                  <Progress.Label>
-                    {blackPercent > 10 ? `${blackPercent.toFixed(1)}%` : ""}
+                <Progress.Section
+                  value={blackPercent}
+                  color="black"
+                  className={classes.resultsSection}
+                >
+                  <Progress.Label className={classes.resultsLabel}>
+                    {blackPercent.toFixed(0)}%
                   </Progress.Label>
                 </Progress.Section>
               </Progress.Root>

@@ -13,3 +13,20 @@
 [data-mantine-color-scheme="dark"] .whiteResultsSection {
   background-color: var(--mantine-color-white);
 }
+
+.resultsSection {
+  container-type: inline-size;
+}
+
+.resultsLabel {
+  padding-inline: 0;
+  font-size: var(--mantine-font-size-sm);
+  line-height: var(--mantine-line-height-sm);
+}
+
+/* Hide the label when its section is too narrow to show it in full */
+@container (max-width: 2rem) {
+  .resultsLabel {
+    display: none;
+  }
+}
