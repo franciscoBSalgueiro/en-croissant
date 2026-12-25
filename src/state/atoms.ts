@@ -260,19 +260,15 @@ export const telemetryEnabledAtom = atomWithStorage<boolean>("telemetry-enabled"
 export type AiProvider = "openai" | "anthropic" | "claude-code" | "local";
 export const aiProviderAtom = atomWithStorage<AiProvider>("ai-provider", "openai");
 /** Claude model ids suggested in Settings (any other id can be typed). */
-export const CLAUDE_MODEL_IDS = [
-  "claude-opus-5-5",
-  "claude-sonnet-5-5",
-  "claude-haiku-5-5",
-];
+export const CLAUDE_MODEL_IDS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
 /** Values prefilled in Settings when switching provider. */
 export const AI_PROVIDER_DEFAULTS: Record<AiProvider, { baseUrl: string; model: string }> = {
-  openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
-  anthropic: { baseUrl: "https://api.anthropic.com", model: "claude-sonnet-5-5" },
-  // URL = optional path to the `claude` executable (blank: found automatically);
-  // model = optional (blank: Claude Code's default; aliases like "sonnet" work)
-  "claude-code": { baseUrl: "", model: "" },
-  local: { baseUrl: "http://localhost:11434", model: "llama3.2" },
+    openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+    anthropic: { baseUrl: "https://api.anthropic.com", model: "claude-sonnet-5-5" },
+    // URL = optional path to the `claude` executable (blank: found automatically);
+    // model = optional (blank: Claude Code's default; aliases like "sonnet" work)
+    "claude-code": { baseUrl: "", model: "" },
+    local: { baseUrl: "http://localhost:11434", model: "llama3.2" },
 };
 export const aiBaseUrlAtom = atomWithStorage<string>("ai-base-url", "https://api.openai.com/v1");
 export const aiModelAtom = atomWithStorage<string>("ai-model", "gpt-4o-mini");

@@ -40,7 +40,6 @@
     "Board.Analysis.AIPanel.ClearChat": "Clear chat",
     "Board.Analysis.AIPanel.ConfigureFirst": "Configure the AI coach (API URL, model and token) in Settings to use this tab.",
     "Board.Analysis.AIPanel.GenerateSummary": "Generate AI summary",
-    "Board.Analysis.AIPanel.MoveNotFound": "I could not find that move in this game.",
     "Board.Analysis.AIPanel.OpenSettings": "Open Settings",
     "Board.Analysis.AIPanel.RegenerateSummary": "Regenerate AI summary",
     "Board.Analysis.AIPanel.Thinking": "The AI is thinking…",
