@@ -4,12 +4,13 @@ import { exists, mkdir, readTextFile, writeTextFile } from "@tauri-apps/plugin-f
 import { parseUci } from "chessops";
 import { INITIAL_FEN, makeFen } from "chessops/fen";
 import equal from "fast-deep-equal";
-import { atom, type PrimitiveAtom } from "jotai";
+import { atom, getDefaultStore, type PrimitiveAtom } from "jotai";
 import {
     atomFamily,
     atomWithDefault,
     atomWithStorage,
     createJSONStorage,
+    RESET,
     unwrap,
 } from "jotai/utils";
 import type { AtomFamily } from "jotai/vanilla/utils/atomFamily";
@@ -543,6 +544,51 @@ export const deckAtomFamily = atomFamily(
 
     (a, b) => a.file === b.file && a.game === b.game,
 );
+
+type DeckParams = { file: string; game: number };
+
+function storedDecks(): DeckParams[] {
+    const decks: DeckParams[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+        const match = localStorage.key(i)?.match(/^deck-(.*)-(\d+)$/);
+        if (match) decks.push({ file: match[1], game: Number(match[2]) });
+    }
+    return decks;
+}
+
+function moveDeck(from: DeckParams, to: DeckParams) {
+    const store = getDefaultStore();
+    const stored = localStorage.getItem(`deck-${from.file}-${from.game}`);
+    store.set(deckAtomFamily(from), RESET);
+    if (stored === null) return;
+    try {
+        store.set(deckAtomFamily(to), JSON.parse(stored));
+    } catch {
+        // unparseable decks are reset on read anyway
+    }
+}
+
+export function moveDecks(oldPath: string, newPath: string) {
+    for (const deck of storedDecks()) {
+        let file: string | null = null;
+        if (deck.file === oldPath) {
+            file = newPath;
+        } else if (deck.file.startsWith(`${oldPath}/`) || deck.file.startsWith(`${oldPath}\\`)) {
+            file = newPath + deck.file.slice(oldPath.length);
+        }
+        if (file !== null) moveDeck(deck, { file, game: deck.game });
+    }
+}
+
+export function removeGameDeck(file: string, game: number) {
+    const later = storedDecks()
+        .filter((deck) => deck.file === file && deck.game > game)
+        .sort((a, b) => a.game - b.game);
+    getDefaultStore().set(deckAtomFamily({ file, game }), RESET);
+    for (const deck of later) {
+        moveDeck(deck, { file, game: deck.game - 1 });
+    }
+}
 
 export type PracticePhase =
     | "idle" // Not practicing

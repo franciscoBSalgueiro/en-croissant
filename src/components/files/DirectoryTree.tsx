@@ -24,7 +24,13 @@ import {
   createContext,
   useContext,
 } from "react";
-import { activeTabAtom, deckAtomFamily, tabsAtom, expandedDirectoriesAtom } from "@/state/atoms";
+import {
+  activeTabAtom,
+  deckAtomFamily,
+  tabsAtom,
+  expandedDirectoriesAtom,
+  moveDecks,
+} from "@/state/atoms";
 import { openFile } from "@/utils/files";
 import classes from "./DirectoryTree.module.css";
 import type { Directory, FileMetadata } from "./file";
@@ -373,6 +379,7 @@ function DirectoryNode({
             targetPath.replace(".pgn", ".info"),
           ).catch(() => {});
         }
+        moveDecks(sourcePath, targetPath);
         await refreshDirectory();
         setExpandedIds((prev) => (prev.includes(targetId!) ? prev : [...prev, targetId!]));
 
