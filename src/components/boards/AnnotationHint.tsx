@@ -24,6 +24,7 @@ export default function AnnotationHint({
         height: "12.5%",
         left: `${(file - 1) * 12.5}%`,
         bottom: `${(rank - 1) * 12.5}%`,
+        pointerEvents: "none",
       }}
     >
       <Box pl="90%">
@@ -42,7 +43,7 @@ export default function AnnotationHint({
             bg={color}
             variant="filled"
           >
-            <svg viewBox="0 0 100 100">
+            <svg viewBox="0 0 100 100" style={{ display: "block", width: "100%", height: "100%" }}>
               <title>{annotation}</title>
               <defs>
                 <filter id="shadow">
