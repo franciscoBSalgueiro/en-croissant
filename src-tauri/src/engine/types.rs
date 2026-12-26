@@ -32,6 +32,24 @@ impl GoMode {
             GoMode::Infinite => "go infinite".to_string(),
         }
     }
+    pub fn to_uci_string_with_clock(&self, clock: &PlayersTime) -> String {
+        let mut command = GoMode::PlayersTime(clock.clone()).to_uci_string();
+
+        match self {
+            GoMode::Depth(depth) => {
+                command.push_str(&format!(" depth {}", depth));
+            }
+            GoMode::Time(ms) => {
+                command.push_str(&format!(" movetime {}", ms));
+            }
+            GoMode::Nodes(nodes) => {
+                command.push_str(&format!(" nodes {}", nodes));
+            }
+            GoMode::PlayersTime(_) | GoMode::Infinite => {}
+        }
+
+        command
+    }
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, Type, PartialEq, Eq)]

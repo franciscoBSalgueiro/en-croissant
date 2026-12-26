@@ -369,6 +369,7 @@
     "GameInfo.OpeningFor": "opening for",
     "GoMode.Depth": "Depth",
     "GoMode.Infinite": "Infinite",
+    "GoMode.Limit": "Search limit",
     "GoMode.Nodes": "Nodes",
     "GoMode.Time": "Time",
     "Home.Accounts.Add": "Add Account",

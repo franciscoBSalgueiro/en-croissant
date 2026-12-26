@@ -11,7 +11,10 @@ use vampirc_uci::UciMessage;
 
 use crate::error::Error;
 
-use super::{normalize_uci_moves_for_fen, types::GoMode};
+use super::{
+    normalize_uci_moves_for_fen,
+    types::{GoMode, PlayersTime},
+};
 
 #[cfg(target_os = "windows")]
 pub const CREATE_NO_WINDOW: u32 = 0x08000000;
@@ -139,6 +142,11 @@ impl BaseEngine {
 
     pub async fn go(&mut self, mode: &GoMode) -> Result<(), Error> {
         let cmd = mode.to_uci_string();
+        self.send(&cmd).await
+    }
+
+    pub async fn go_with_clock(&mut self, mode: &GoMode, clock: &PlayersTime) -> Result<(), Error> {
+        let cmd = mode.to_uci_string_with_clock(clock);
         self.send(&cmd).await
     }
 

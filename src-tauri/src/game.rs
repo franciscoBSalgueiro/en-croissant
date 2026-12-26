@@ -1436,7 +1436,7 @@ async fn request_engine_move(
         }
     }
 
-    let (engine_arc, go_mode, initial_fen, moves, turn) = {
+    let (engine_arc, go_mode, clock, initial_fen, moves, turn) = {
         let ctrl = controller.read().await;
 
         if ctrl.status != GameStatus::Playing {
@@ -1470,7 +1470,7 @@ async fn request_engine_move(
             black_time
         };
 
-        let go_mode = if current_time.is_some() {
+        let clock = if current_time.is_some() {
             let (winc, binc) = ctrl
                 .clock
                 .as_ref()
@@ -1479,18 +1479,32 @@ async fn request_engine_move(
 
             let wt = white_time.unwrap_or(u64::MAX) as u32;
             let bt = black_time.unwrap_or(u64::MAX) as u32;
-            GoMode::PlayersTime(PlayersTime::new(wt, bt, winc, binc))
+
+            Some(PlayersTime::new(wt, bt, winc, binc))
         } else {
-            go.unwrap_or(GoMode::Depth(20))
+            None
         };
 
-        (engine, go_mode, initial_fen, moves, turn)
+        (engine, go, clock, initial_fen, moves, turn)
     };
 
     let best_move = {
         let mut engine = engine_arc.lock().await;
         engine.set_position(&initial_fen, &moves).await?;
-        engine.go(&go_mode).await?;
+        match (clock, go_mode) {
+            (Some(clock), Some(mode)) => {
+                engine.go_with_clock(&mode, &clock).await?;
+            }
+            (Some(clock), None) => {
+                engine.go(&GoMode::PlayersTime(clock)).await?;
+            }
+            (None, Some(mode)) => {
+                engine.go(&mode).await?;
+            }
+            (None, None) => {
+                engine.go(&GoMode::Depth(20)).await?;
+            }
+        }
         engine.wait_for_bestmove().await?
     };
 
