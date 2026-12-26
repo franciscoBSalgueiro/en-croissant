@@ -266,7 +266,7 @@ function BoardGame() {
           name: s.name,
           value: s.value?.toString() ?? "",
         })),
-      go: settings.timeControl ? null : settings.go,
+      go: settings.go,
     };
   }
 

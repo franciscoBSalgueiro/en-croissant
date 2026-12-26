@@ -208,23 +208,21 @@ export function OpponentForm({
 
       {opponent.type === "engine" && (
         <Stack>
-          {!opponent.timeControl && (
-            <GoModeInput
-              gameMode
-              goMode={opponent.go}
-              setGoMode={(go) =>
-                setOpponent((prev) => {
-                  if (prev.type === "human") {
-                    return prev;
-                  }
-                  return {
-                    ...prev,
-                    go,
-                  };
-                })
-              }
-            />
-          )}
+          <GoModeInput
+            gameMode
+            goMode={opponent.go}
+            setGoMode={(go) =>
+              setOpponent((prev) => {
+                if (prev.type === "human") {
+                  return prev;
+                }
+                return {
+                  ...prev,
+                  go,
+                };
+              })
+            }
+          />
           <Divider variant="dashed" label={t("Board.Opponent.EngineSettings", "Engine Settings")} />
           {opponent.engine && (
             <EngineSettingsForm
