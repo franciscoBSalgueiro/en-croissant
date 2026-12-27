@@ -158,11 +158,19 @@ function GameSelectorAccordion({
   const keyMap = useAtomValue(keyMapAtom);
   const { t } = useTranslation();
 
+  useHotkeys(keyMap.FIRST_GAME.keys, () => goToPage(0), {
+    enabled: !!tabFile,
+  });
+
   useHotkeys(keyMap.NEXT_GAME.keys, () => goToPage(gameNumber + 1), {
     enabled: !!tabFile,
   });
 
   useHotkeys(keyMap.PREVIOUS_GAME.keys, () => goToPage(gameNumber - 1), {
+    enabled: !!tabFile,
+  });
+
+  useHotkeys(keyMap.LAST_GAME.keys, () => goToPage((tabFile?.numGames ?? 0) - 1), {
     enabled: !!tabFile,
   });
 
