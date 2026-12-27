@@ -10,6 +10,7 @@ import {
   SimpleGrid,
   Stack,
   Text,
+  TextInput,
   UnstyledButton,
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
@@ -322,7 +323,10 @@ export function GameFilters({
             value: "speed:ultra_bullet",
             label: t("TimeControl.Speed.ultra_bullet", { defaultValue: "UltraBullet" }),
           },
-          { value: "speed:bullet", label: t("TimeControl.Speed.bullet", { defaultValue: "Bullet" }) },
+          {
+            value: "speed:bullet",
+            label: t("TimeControl.Speed.bullet", { defaultValue: "Bullet" }),
+          },
           { value: "speed:blitz", label: t("TimeControl.Speed.blitz", { defaultValue: "Blitz" }) },
           { value: "speed:rapid", label: t("TimeControl.Speed.rapid", { defaultValue: "Rapid" }) },
           {
@@ -516,17 +520,15 @@ export function GameFilters({
               {hasFilters && (
                 <UnstyledButton
                   className={classes.clear}
-                  onClick={() =>
-                    {
-                      setCustomTimeControlSelected(false);
-                      setQuery({
-                        options: query.options,
-                        range1: [0, MAX_ELO],
-                        range2: [0, MAX_ELO],
-                        sides: "WhiteBlack",
-                      });
-                    }
-                  }
+                  onClick={() => {
+                    setCustomTimeControlSelected(false);
+                    setQuery({
+                      options: query.options,
+                      range1: [0, MAX_ELO],
+                      range2: [0, MAX_ELO],
+                      sides: "WhiteBlack",
+                    });
+                  }}
                 >
                   {t("Databases.Game.Filters.Clear", { defaultValue: "Clear filters" })}
                   <IconX size={12} />

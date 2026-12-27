@@ -81,7 +81,8 @@ pub(super) fn time_control_filter_clause(time_control: &str) -> String {
 
     let speed_sql = sql_literal(speed);
     let initial = "TRY_CAST(regexp_extract(time_control, '^(\\d+)', 1) AS DOUBLE)";
-    let increment = "COALESCE(TRY_CAST(regexp_extract(time_control, '^\\d+\\+(\\d+)$', 1) AS DOUBLE), 0)";
+    let increment =
+        "COALESCE(TRY_CAST(regexp_extract(time_control, '^\\d+\\+(\\d+)$', 1) AS DOUBLE), 0)";
     let estimated_seconds = format!("{initial} + ({increment} * 40)");
     let classification = format!(
         "CASE WHEN time_control LIKE '1/%' OR time_control = '-' THEN 'correspondence' \
