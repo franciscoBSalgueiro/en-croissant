@@ -15,7 +15,7 @@ use std::{
 
 use crate::{db::models::*, error::Error, AppState};
 
-use super::{duckdb_pool_key, get_duckdb_pool, Connection, GameQuery, Sides};
+use super::{duckdb_pool_key, get_duckdb_pool, time_control_filter, Connection, GameQuery, Sides};
 
 const POSITION_CACHE_CAPACITY: usize = 4096;
 
@@ -130,6 +130,10 @@ fn position_filters(query: &GameQuery) -> String {
             "utc_timestamp < strptime({}, '%Y.%m.%d') + INTERVAL 1 DAY",
             sql_literal(end_date)
         ));
+    }
+
+    if let Some(time_control_filter) = time_control_filter(query) {
+        clauses.push(time_control_filter);
     }
 
     if let Some(tournament) = query.tournament.as_deref() {
