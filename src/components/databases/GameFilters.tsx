@@ -307,7 +307,7 @@ export function GameFilters({
     <Stack gap="xs">
       <Select
         label={t("Board.Database.TimeControl")}
-        value={query.time_control_category ?? (query.time_control ? "custom" : null)}
+        value={query.time_control_category ?? (query.time_control != null ? "custom" : null)}
         onChange={(value) =>
           setQuery({
             ...query,
@@ -464,7 +464,7 @@ export function GameFilters({
                 timeControlOptions.find(
                   ({ value }) =>
                     value === query.time_control_category ||
-                    (value === "custom" && query.time_control !== undefined),
+                    (value === "custom" && query.time_control != null),
                 )?.label ??
                 query.time_control ??
                 undefined
