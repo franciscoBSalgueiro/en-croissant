@@ -330,6 +330,7 @@ export function GameFilters({
         data={timeControlOptions}
         clearable
         searchable
+        comboboxProps={{ withinPortal: false }}
       />
       {query.time_control != null && (
         <TextInput
