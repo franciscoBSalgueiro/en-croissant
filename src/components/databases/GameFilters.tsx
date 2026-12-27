@@ -10,6 +10,7 @@ import {
   SimpleGrid,
   Stack,
   Text,
+  TextInput,
   UnstyledButton,
 } from "@mantine/core";
 import { DateInput } from "@mantine/dates";
@@ -160,6 +161,8 @@ export function GameFilters({
       query.tournament ||
       query.start_date ||
       query.end_date ||
+      query.time_control ||
+      query.time_control_category ||
       query.outcome ||
       query.wanted_result ||
       query.position
@@ -290,6 +293,41 @@ export function GameFilters({
       data={resultOptions.slice(1)}
     />
   );
+  const timeControlOptions = [
+    { value: "ultra_bullet", label: t("TimeControl.UltraBullet") },
+    { value: "bullet", label: t("TimeControl.Bullet") },
+    { value: "blitz", label: t("TimeControl.Blitz") },
+    { value: "rapid", label: t("TimeControl.Rapid") },
+    { value: "classical", label: t("TimeControl.Classical") },
+    { value: "correspondence", label: t("TimeControl.Correspondence") },
+    { value: "daily", label: t("Home.Personal.Daily") },
+    { value: "custom", label: t("Common.Custom", { defaultValue: "Custom" }) },
+  ];
+  const timeControl = (
+    <Stack gap="xs">
+      <Select
+        label={t("Board.Database.TimeControl")}
+        value={query.time_control_category ?? (query.time_control ? "custom" : null)}
+        onChange={(value) =>
+          setQuery({
+            ...query,
+            time_control_category: value && value !== "custom" ? value : undefined,
+            time_control: value === "custom" ? (query.time_control ?? "") : undefined,
+          })
+        }
+        data={timeControlOptions}
+        clearable
+      />
+      {query.time_control != null && (
+        <TextInput
+          aria-label={t("Board.Database.TimeControl")}
+          placeholder="300+0"
+          value={query.time_control ?? ""}
+          onChange={(event) => setQuery({ ...query, time_control: event.currentTarget.value })}
+        />
+      )}
+    </Stack>
+  );
   const position = (
     <Stack gap="sm">
       {hasScoutfishQuery && (
@@ -322,6 +360,7 @@ export function GameFilters({
           {ratings}
           {event}
           {dates}
+          {timeControl}
           {result}
           {!hidePositionSearch && position}
         </>
@@ -417,6 +456,24 @@ export function GameFilters({
               onClear={() => setQuery({ ...query, start_date: undefined, end_date: undefined })}
             >
               {dates}
+            </FilterDropdown>
+            <FilterDropdown
+              label={t("Board.Database.TimeControl")}
+              active={!!(query.time_control || query.time_control_category)}
+              summary={
+                timeControlOptions.find(
+                  ({ value }) =>
+                    value === query.time_control_category ||
+                    (value === "custom" && query.time_control !== undefined),
+                )?.label ??
+                query.time_control ??
+                undefined
+              }
+              onClear={() =>
+                setQuery({ ...query, time_control: undefined, time_control_category: undefined })
+              }
+            >
+              {timeControl}
             </FilterDropdown>
             {!hidePositionSearch && (
               <FilterDropdown

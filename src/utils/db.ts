@@ -68,6 +68,8 @@ export function normalizeGameQuery(query: GameQuery): GameQuery {
         outcome: query.outcome,
         start_date: query.start_date,
         end_date: query.end_date,
+        time_control: query.time_control,
+        time_control_category: query.time_control_category,
         position,
         options: {
             skipCount: query.options?.skipCount ?? false,

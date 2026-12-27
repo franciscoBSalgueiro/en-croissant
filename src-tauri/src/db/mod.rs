@@ -533,6 +533,10 @@ pub struct GameQuery {
     #[specta(optional)]
     pub end_date: Option<String>,
     #[specta(optional)]
+    pub time_control: Option<String>,
+    #[specta(optional)]
+    pub time_control_category: Option<String>,
+    #[specta(optional)]
     pub range1: Option<(i32, i32)>,
     #[specta(optional)]
     pub range2: Option<(i32, i32)>,
@@ -581,6 +585,32 @@ fn build_game_where_clauses(query: &GameQuery) -> Vec<String> {
             "utc_timestamp < strptime({}, '%Y.%m.%d') + INTERVAL 1 DAY",
             sql_literal(end_date)
         ));
+    }
+
+    if let Some(time_control) = query.time_control.as_deref() {
+        clauses.push(format!("time_control = {}", sql_literal(time_control)));
+    }
+    if let Some(category) = query.time_control_category.as_deref() {
+        let seconds = "try_cast(split_part(time_control, '+', 1) AS DOUBLE) + 40 * coalesce(try_cast(split_part(time_control, '+', 2) AS DOUBLE), 0)";
+        let category_clause = match category {
+            "ultra_bullet" => Some(format!("time_control NOT LIKE '1/%' AND {seconds} < 30")),
+            "bullet" => Some(format!(
+                "time_control NOT LIKE '1/%' AND {seconds} >= 30 AND {seconds} < 180"
+            )),
+            "blitz" => Some(format!(
+                "time_control NOT LIKE '1/%' AND {seconds} >= 180 AND {seconds} < 480"
+            )),
+            "rapid" => Some(format!(
+                "time_control NOT LIKE '1/%' AND {seconds} >= 480 AND {seconds} < 1500"
+            )),
+            "classical" => Some(format!("time_control NOT LIKE '1/%' AND {seconds} >= 1500")),
+            "correspondence" => Some("time_control = '-'".to_string()),
+            "daily" => Some("time_control LIKE '1/%'".to_string()),
+            _ => None,
+        };
+        if let Some(category_clause) = category_clause {
+            clauses.push(category_clause);
+        }
     }
 
     if let Some(tournament) = query.tournament.as_deref() {
