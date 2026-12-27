@@ -3,6 +3,7 @@ import {
   Group,
   InputWrapper,
   Menu,
+  MultiSelect,
   Popover,
   RangeSlider,
   type RangeSliderProps,
@@ -162,7 +163,7 @@ export function GameFilters({
       query.start_date ||
       query.end_date ||
       query.time_control ||
-      query.time_control_category ||
+      query.time_control_categories?.length ||
       query.outcome ||
       query.wanted_result ||
       query.position
@@ -305,18 +306,22 @@ export function GameFilters({
   ];
   const timeControl = (
     <Stack gap="xs">
-      <Select
+      <MultiSelect
         label={t("Board.Database.TimeControl")}
-        value={query.time_control_category ?? (query.time_control != null ? "custom" : null)}
-        onChange={(value) =>
+        value={[
+          ...(query.time_control_categories ?? []),
+          ...(query.time_control != null ? ["custom"] : []),
+        ]}
+        onChange={(values) =>
           setQuery({
             ...query,
-            time_control_category: value && value !== "custom" ? value : undefined,
-            time_control: value === "custom" ? (query.time_control ?? "") : undefined,
+            time_control_categories: values.filter((value) => value !== "custom"),
+            time_control: values.includes("custom") ? (query.time_control ?? "") : undefined,
           })
         }
         data={timeControlOptions}
         clearable
+        searchable
       />
       {query.time_control != null && (
         <TextInput
@@ -459,18 +464,17 @@ export function GameFilters({
             </FilterDropdown>
             <FilterDropdown
               label={t("Board.Database.TimeControl")}
-              active={!!(query.time_control || query.time_control_category)}
+              active={!!query.time_control || !!query.time_control_categories?.length}
               summary={
-                timeControlOptions.find(
-                  ({ value }) =>
-                    value === query.time_control_category ||
-                    (value === "custom" && query.time_control != null),
-                )?.label ??
-                query.time_control ??
-                undefined
+                [
+                  ...timeControlOptions
+                    .filter(({ value }) => query.time_control_categories?.includes(value))
+                    .map(({ label }) => label),
+                  ...(query.time_control != null ? [query.time_control || "Custom"] : []),
+                ].join(", ") || undefined
               }
               onClear={() =>
-                setQuery({ ...query, time_control: undefined, time_control_category: undefined })
+                setQuery({ ...query, time_control: undefined, time_control_categories: undefined })
               }
             >
               {timeControl}

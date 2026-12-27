@@ -535,7 +535,7 @@ pub struct GameQuery {
     #[specta(optional)]
     pub time_control: Option<String>,
     #[specta(optional)]
-    pub time_control_category: Option<String>,
+    pub time_control_categories: Option<Vec<String>>,
     #[specta(optional)]
     pub range1: Option<(i32, i32)>,
     #[specta(optional)]
@@ -587,30 +587,8 @@ fn build_game_where_clauses(query: &GameQuery) -> Vec<String> {
         ));
     }
 
-    if let Some(time_control) = query.time_control.as_deref() {
-        clauses.push(format!("time_control = {}", sql_literal(time_control)));
-    }
-    if let Some(category) = query.time_control_category.as_deref() {
-        let seconds = "try_cast(split_part(time_control, '+', 1) AS DOUBLE) + 40 * coalesce(try_cast(split_part(time_control, '+', 2) AS DOUBLE), 0)";
-        let category_clause = match category {
-            "ultra_bullet" => Some(format!("time_control NOT LIKE '1/%' AND {seconds} < 30")),
-            "bullet" => Some(format!(
-                "time_control NOT LIKE '1/%' AND {seconds} >= 30 AND {seconds} < 180"
-            )),
-            "blitz" => Some(format!(
-                "time_control NOT LIKE '1/%' AND {seconds} >= 180 AND {seconds} < 480"
-            )),
-            "rapid" => Some(format!(
-                "time_control NOT LIKE '1/%' AND {seconds} >= 480 AND {seconds} < 1500"
-            )),
-            "classical" => Some(format!("time_control NOT LIKE '1/%' AND {seconds} >= 1500")),
-            "correspondence" => Some("time_control = '-'".to_string()),
-            "daily" => Some("time_control LIKE '1/%'".to_string()),
-            _ => None,
-        };
-        if let Some(category_clause) = category_clause {
-            clauses.push(category_clause);
-        }
+    if let Some(time_control_filter) = time_control_filter(query) {
+        clauses.push(time_control_filter);
     }
 
     if let Some(tournament) = query.tournament.as_deref() {
@@ -710,6 +688,38 @@ fn build_game_where_clauses(query: &GameQuery) -> Vec<String> {
     }
 
     clauses
+}
+
+pub(super) fn time_control_filter(query: &GameQuery) -> Option<String> {
+    let mut filters = Vec::new();
+    if let Some(time_control) = query.time_control.as_deref() {
+        filters.push(format!("time_control = {}", sql_literal(time_control)));
+    }
+    if let Some(categories) = query.time_control_categories.as_deref() {
+        let seconds = "try_cast(split_part(time_control, '+', 1) AS DOUBLE) + 40 * coalesce(try_cast(split_part(time_control, '+', 2) AS DOUBLE), 0)";
+        for category in categories {
+            let filter = match category.as_str() {
+                "ultra_bullet" => Some(format!("time_control NOT LIKE '1/%' AND {seconds} < 30")),
+                "bullet" => Some(format!(
+                    "time_control NOT LIKE '1/%' AND {seconds} >= 30 AND {seconds} < 180"
+                )),
+                "blitz" => Some(format!(
+                    "time_control NOT LIKE '1/%' AND {seconds} >= 180 AND {seconds} < 480"
+                )),
+                "rapid" => Some(format!(
+                    "time_control NOT LIKE '1/%' AND {seconds} >= 480 AND {seconds} < 1500"
+                )),
+                "classical" => Some(format!("time_control NOT LIKE '1/%' AND {seconds} >= 1500")),
+                "correspondence" => Some("time_control = '-'".to_string()),
+                "daily" => Some("time_control LIKE '1/%'".to_string()),
+                _ => None,
+            };
+            if let Some(filter) = filter {
+                filters.push(filter);
+            }
+        }
+    }
+    (!filters.is_empty()).then(|| format!("({})", filters.join(" OR ")))
 }
 
 fn game_sort_expression(sort: &GameSort) -> &'static str {
@@ -1640,6 +1650,39 @@ mod tests {
         let page = query_games(&db, &query).unwrap();
         assert_eq!(page.count, Some(0));
         assert!(page.data.is_empty());
+    }
+
+    #[test]
+    fn time_control_filters_match_multiple_presets_and_custom_values() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("init-database.sql")).unwrap();
+        db.execute_batch(
+            "INSERT INTO games (white, movedata, time_control)
+             VALUES ('Bullet', from_hex('00'), '120+1'),
+                    ('Blitz', from_hex('00'), '180+0'),
+                    ('Rapid', from_hex('00'), '600+0'),
+                    ('Custom', from_hex('00'), '1800+0');",
+        )
+        .unwrap();
+
+        let mut query = GameQuery {
+            time_control_categories: Some(vec!["bullet".into(), "blitz".into()]),
+            ..Default::default()
+        };
+        let page = query_games(&db, &query).unwrap();
+        let mut matched = page
+            .data
+            .iter()
+            .map(|game| game.white.as_str())
+            .collect::<Vec<_>>();
+        matched.sort_unstable();
+        assert_eq!(matched, ["Blitz", "Bullet"]);
+
+        query.time_control = Some("1800+0".into());
+        let page = query_games(&db, &query).unwrap();
+        assert_eq!(page.data.len(), 3);
+        assert!(page.data.iter().any(|game| game.white == "Custom"));
+        assert!(!page.data.iter().any(|game| game.white == "Rapid"));
     }
 
     #[test]
