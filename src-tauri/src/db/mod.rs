@@ -544,6 +544,8 @@ pub struct GameQuery {
     pub position: Option<PositionQueryJs>,
     #[specta(optional)]
     pub wanted_result: Option<String>,
+    #[specta(optional)]
+    pub rated: Option<bool>,
 }
 
 impl GameQuery {
@@ -585,6 +587,14 @@ fn build_game_where_clauses(query: &GameQuery) -> Vec<String> {
 
     if let Some(tournament) = query.tournament.as_deref() {
         clauses.push(format!("event = {}", sql_literal(tournament)));
+    }
+
+    if let Some(rated) = query.rated {
+        clauses.push(if rated {
+            "(white_rating > 0 OR black_rating > 0)".to_owned()
+        } else {
+            "(white_rating = 0 AND black_rating = 0)".to_owned()
+        });
     }
 
     match query.sides.as_ref() {

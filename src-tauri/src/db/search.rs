@@ -136,6 +136,14 @@ fn position_filters(query: &GameQuery) -> String {
         clauses.push(format!("event = {}", sql_literal(tournament)));
     }
 
+    if let Some(rated) = query.rated {
+        clauses.push(if rated {
+            "(white_rating > 0 OR black_rating > 0)".to_owned()
+        } else {
+            "(white_rating = 0 AND black_rating = 0)".to_owned()
+        });
+    }
+
     match query.sides.as_ref() {
         Some(Sides::WhiteBlack) => {
             if let Some(player1) = query.player1.as_deref() {
