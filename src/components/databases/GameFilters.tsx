@@ -295,6 +295,7 @@ export function GameFilters({
     />
   );
   const timeControlOptions = [
+    { value: "any", label: t("Board.Database.Local.Result.Any") },
     { value: "ultra_bullet", label: t("TimeControl.UltraBullet") },
     { value: "bullet", label: t("TimeControl.Bullet") },
     { value: "blitz", label: t("TimeControl.Blitz") },
@@ -304,20 +305,27 @@ export function GameFilters({
     { value: "daily", label: t("Home.Personal.Daily") },
     { value: "custom", label: t("Settings.Repertoire.Custom") },
   ];
+  const selectedTimeControls = [
+    ...(query.time_control_categories ?? []),
+    ...(query.time_control != null ? ["custom"] : []),
+  ];
   const timeControl = (
     <Stack gap="xs">
       <MultiSelect
         label={t("Board.Database.TimeControl")}
-        value={[
-          ...(query.time_control_categories ?? []),
-          ...(query.time_control != null ? ["custom"] : []),
-        ]}
+        value={selectedTimeControls.length ? selectedTimeControls : ["any"]}
         onChange={(values) =>
-          setQuery({
-            ...query,
-            time_control_categories: values.filter((value) => value !== "custom"),
-            time_control: values.includes("custom") ? (query.time_control ?? "") : undefined,
-          })
+          setQuery(
+            values.includes("any") && selectedTimeControls.length > 0
+              ? { ...query, time_control_categories: undefined, time_control: undefined }
+              : {
+                  ...query,
+                  time_control_categories: values.filter(
+                    (value) => value !== "any" && value !== "custom",
+                  ),
+                  time_control: values.includes("custom") ? (query.time_control ?? "") : undefined,
+                },
+          )
         }
         data={timeControlOptions}
         clearable
