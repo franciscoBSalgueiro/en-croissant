@@ -674,7 +674,7 @@
     "Settings.MoveNotation": "Zugnotation",
     "Settings.MoveNotation.Desc": "Festlegen, wie Figuren in der Notation angezeigt werden",
     "Settings.MoveNotation.Letters": "Buchstaben",
-    "Settings.MoveNotation.Symbols": "Symbole",
+    "Settings.MoveNotation.Symbols": "Symbole (♔♕♖♗♘)",
     "Settings.PieceAnimation": "Figurenanimation",
     "Settings.PieceAnimation.Desc": "Geschwindigkeit der Figurenbewegung auf dem Brett",
     "Settings.PieceAnimation.Fast": "Schnell",
