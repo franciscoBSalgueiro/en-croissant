@@ -15,7 +15,9 @@ use std::{
 
 use crate::{db::models::*, error::Error, AppState};
 
-use super::{duckdb_pool_key, get_duckdb_pool, Connection, GameQuery, Sides};
+use super::{
+    duckdb_pool_key, get_duckdb_pool, time_control_filter_clause, Connection, GameQuery, Sides,
+};
 
 const POSITION_CACHE_CAPACITY: usize = 4096;
 
@@ -134,6 +136,10 @@ fn position_filters(query: &GameQuery) -> String {
 
     if let Some(tournament) = query.tournament.as_deref() {
         clauses.push(format!("event = {}", sql_literal(tournament)));
+    }
+
+    if let Some(time_control) = query.time_control.as_deref() {
+        clauses.push(time_control_filter_clause(time_control));
     }
 
     match query.sides.as_ref() {

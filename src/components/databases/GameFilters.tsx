@@ -142,6 +142,7 @@ export function GameFilters({
     openAdvancedSearchModal();
   };
   const [resultMenuOpened, setResultMenuOpened] = useState(false);
+  const [customTimeControlSelected, setCustomTimeControlSelected] = useState(false);
   const setQuery = (next: GameQuery) =>
     updateQuery({ ...next, options: next.options ? { ...next.options, page: 1 } : next.options });
   const hasScoutfishQuery = query.position?.type_ === "scoutfish";
@@ -162,6 +163,7 @@ export function GameFilters({
       query.end_date ||
       query.outcome ||
       query.wanted_result ||
+      query.time_control ||
       query.position
     );
 
@@ -290,6 +292,63 @@ export function GameFilters({
       data={resultOptions.slice(1)}
     />
   );
+  const timeControlPreset = query.time_control?.startsWith("speed:")
+    ? query.time_control
+    : customTimeControlSelected || query.time_control
+      ? "custom"
+      : "all";
+  const timeControlSummary = query.time_control?.startsWith("speed:")
+    ? t(`TimeControl.Speed.${query.time_control.slice("speed:".length)}`, {
+        defaultValue: query.time_control.slice("speed:".length),
+      })
+    : query.time_control;
+  const timeControl = (
+    <Stack gap="xs">
+      <Select
+        label={t("Board.Database.TimeControl")}
+        value={timeControlPreset}
+        onChange={(value) => {
+          if (value === "custom") {
+            setCustomTimeControlSelected(true);
+            return;
+          }
+          setCustomTimeControlSelected(false);
+          setQuery({ ...query, time_control: value === "all" ? undefined : (value ?? undefined) });
+        }}
+        comboboxProps={{ withinPortal: false }}
+        data={[
+          { value: "all", label: t("TimeControl.Speed.All", { defaultValue: "All" }) },
+          {
+            value: "speed:ultra_bullet",
+            label: t("TimeControl.Speed.ultra_bullet", { defaultValue: "UltraBullet" }),
+          },
+          { value: "speed:bullet", label: t("TimeControl.Speed.bullet", { defaultValue: "Bullet" }) },
+          { value: "speed:blitz", label: t("TimeControl.Speed.blitz", { defaultValue: "Blitz" }) },
+          { value: "speed:rapid", label: t("TimeControl.Speed.rapid", { defaultValue: "Rapid" }) },
+          {
+            value: "speed:classical",
+            label: t("TimeControl.Speed.classical", { defaultValue: "Classical" }),
+          },
+          {
+            value: "speed:correspondence",
+            label: t("TimeControl.Speed.correspondence", { defaultValue: "Correspondence" }),
+          },
+          { value: "custom", label: t("Common.Custom", { defaultValue: "Custom" }) },
+        ]}
+      />
+      {timeControlPreset === "custom" && (
+        <TextInput
+          label={t("TimeControl.Custom", { defaultValue: "Custom time control" })}
+          placeholder="300+0"
+          value={query.time_control?.startsWith("speed:") ? "" : (query.time_control ?? "")}
+          onChange={(event) => {
+            setCustomTimeControlSelected(true);
+            setQuery({ ...query, time_control: event.currentTarget.value || undefined });
+          }}
+        />
+      )}
+    </Stack>
+  );
   const position = (
     <Stack gap="sm">
       {hasScoutfishQuery && (
@@ -323,6 +382,7 @@ export function GameFilters({
           {event}
           {dates}
           {result}
+          {timeControl}
           {!hidePositionSearch && position}
         </>
       ) : (
@@ -418,6 +478,17 @@ export function GameFilters({
             >
               {dates}
             </FilterDropdown>
+            <FilterDropdown
+              label={t("Board.Database.TimeControl")}
+              active={!!query.time_control}
+              summary={timeControlSummary ?? undefined}
+              onClear={() => {
+                setCustomTimeControlSelected(false);
+                setQuery({ ...query, time_control: undefined });
+              }}
+            >
+              {timeControl}
+            </FilterDropdown>
             {!hidePositionSearch && (
               <FilterDropdown
                 label={t("Databases.Game.Filters.Position", { defaultValue: "Position" })}
@@ -446,12 +517,15 @@ export function GameFilters({
                 <UnstyledButton
                   className={classes.clear}
                   onClick={() =>
-                    setQuery({
-                      options: query.options,
-                      range1: [0, MAX_ELO],
-                      range2: [0, MAX_ELO],
-                      sides: "WhiteBlack",
-                    })
+                    {
+                      setCustomTimeControlSelected(false);
+                      setQuery({
+                        options: query.options,
+                        range1: [0, MAX_ELO],
+                        range2: [0, MAX_ELO],
+                        sides: "WhiteBlack",
+                      });
+                    }
                   }
                 >
                   {t("Databases.Game.Filters.Clear", { defaultValue: "Clear filters" })}

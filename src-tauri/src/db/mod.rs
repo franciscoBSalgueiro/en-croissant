@@ -74,6 +74,28 @@ fn sql_literal(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
 }
 
+pub(super) fn time_control_filter_clause(time_control: &str) -> String {
+    let Some(speed) = time_control.strip_prefix("speed:") else {
+        return format!("time_control = {}", sql_literal(time_control));
+    };
+
+    let speed_sql = sql_literal(speed);
+    let initial = "TRY_CAST(regexp_extract(time_control, '^(\\d+)', 1) AS DOUBLE)";
+    let increment = "COALESCE(TRY_CAST(regexp_extract(time_control, '^\\d+\\+(\\d+)$', 1) AS DOUBLE), 0)";
+    let estimated_seconds = format!("{initial} + ({increment} * 40)");
+    let classification = format!(
+        "CASE WHEN time_control LIKE '1/%' OR time_control = '-' THEN 'correspondence' \
+         WHEN time_control IS NULL OR NOT regexp_matches(time_control, '^\\d+(\\+\\d+)?$') THEN 'unknown' \
+         WHEN site = 'Chess.com' THEN CASE WHEN {estimated_seconds} < 180 THEN 'bullet' \
+              WHEN {estimated_seconds} <= 500 THEN 'blitz' ELSE 'rapid' END \
+         ELSE CASE WHEN {estimated_seconds} < 30 THEN 'ultra_bullet' \
+              WHEN {estimated_seconds} < 180 THEN 'bullet' \
+              WHEN {estimated_seconds} < 480 THEN 'blitz' \
+              WHEN {estimated_seconds} < 1500 THEN 'rapid' ELSE 'classical' END END",
+    );
+    format!("{classification} = {speed_sql}")
+}
+
 fn name_search_clauses(query: &str) -> Vec<String> {
     query
         .split(|c: char| !c.is_alphanumeric())
@@ -544,6 +566,8 @@ pub struct GameQuery {
     pub position: Option<PositionQueryJs>,
     #[specta(optional)]
     pub wanted_result: Option<String>,
+    #[specta(optional)]
+    pub time_control: Option<String>,
 }
 
 impl GameQuery {
@@ -585,6 +609,10 @@ fn build_game_where_clauses(query: &GameQuery) -> Vec<String> {
 
     if let Some(tournament) = query.tournament.as_deref() {
         clauses.push(format!("event = {}", sql_literal(tournament)));
+    }
+
+    if let Some(time_control) = query.time_control.as_deref() {
+        clauses.push(time_control_filter_clause(time_control));
     }
 
     match query.sides.as_ref() {
