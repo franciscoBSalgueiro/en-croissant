@@ -301,7 +301,7 @@ export function GameFilters({
     { value: "classical", label: t("TimeControl.Classical") },
     { value: "correspondence", label: t("TimeControl.Correspondence") },
     { value: "daily", label: t("Home.Personal.Daily") },
-    { value: "custom", label: t("Common.Custom", { defaultValue: "Custom" }) },
+    { value: "custom", label: t("Settings.Repertoire.Custom") },
   ];
   const timeControl = (
     <Stack gap="xs">
