@@ -162,6 +162,7 @@ export function GameFilters({
       query.end_date ||
       query.outcome ||
       query.wanted_result ||
+      query.rated !== undefined ||
       query.position
     );
 
@@ -290,6 +291,22 @@ export function GameFilters({
       data={resultOptions.slice(1)}
     />
   );
+  const rated = (
+    <Select
+      label={t("Databases.Game.Filters.Rated", { defaultValue: "Rated" })}
+      value={query.rated === undefined ? null : query.rated ? "rated" : "unrated"}
+      onChange={(value) =>
+        setQuery({ ...query, rated: value === null ? undefined : value === "rated" })
+      }
+      comboboxProps={{ withinPortal: false }}
+      clearable
+      placeholder={t("Common.PickValue")}
+      data={[
+        { value: "rated", label: t("Databases.Game.Filters.Rated", { defaultValue: "Rated" }) },
+        { value: "unrated", label: t("Databases.FIDE.NotRated") },
+      ]}
+    />
+  );
   const position = (
     <Stack gap="sm">
       {hasScoutfishQuery && (
@@ -323,6 +340,7 @@ export function GameFilters({
           {event}
           {dates}
           {result}
+          {rated}
           {!hidePositionSearch && position}
         </>
       ) : (
@@ -417,6 +435,20 @@ export function GameFilters({
               onClear={() => setQuery({ ...query, start_date: undefined, end_date: undefined })}
             >
               {dates}
+            </FilterDropdown>
+            <FilterDropdown
+              label={t("Databases.Game.Filters.Rated", { defaultValue: "Rated" })}
+              active={query.rated !== undefined}
+              summary={
+                query.rated === undefined
+                  ? undefined
+                  : query.rated
+                    ? t("Databases.Game.Filters.Rated", { defaultValue: "Rated" })
+                    : t("Databases.FIDE.NotRated")
+              }
+              onClear={() => setQuery({ ...query, rated: undefined })}
+            >
+              {rated}
             </FilterDropdown>
             {!hidePositionSearch && (
               <FilterDropdown
