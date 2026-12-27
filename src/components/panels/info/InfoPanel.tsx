@@ -10,7 +10,13 @@ import {
   Tooltip,
 } from "@mantine/core";
 import { useToggle } from "@mantine/hooks";
-import { IconPlus } from "@tabler/icons-react";
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconChevronsLeft,
+  IconChevronsRight,
+  IconPlus,
+} from "@tabler/icons-react";
 import { useAtom, useAtomValue, useStore as useAtomStore } from "jotai";
 import { use, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -152,24 +158,25 @@ function GameSelectorAccordion({
   const keyMap = useAtomValue(keyMapAtom);
   const { t } = useTranslation();
 
-  useHotkeys(
-    keyMap.NEXT_GAME.keys,
-    () => {
-      if (!tabFile?.numGames) return;
-      void setPage(Math.min(gameNumber + 1, tabFile.numGames - 1));
-    },
-    {
-      enabled: !!tabFile,
-    },
-  );
+  useHotkeys(keyMap.NEXT_GAME.keys, () => goToPage(gameNumber + 1), {
+    enabled: !!tabFile,
+  });
 
-  useHotkeys(keyMap.PREVIOUS_GAME.keys, () => setPage(Math.max(0, gameNumber - 1)), {
+  useHotkeys(keyMap.PREVIOUS_GAME.keys, () => goToPage(gameNumber - 1), {
     enabled: !!tabFile,
   });
 
   if (!currentTab || !tabFile) return null;
   const tabId = currentTab.value;
   const filePath = tabFile.path;
+
+  function goToPage(page: number) {
+    const numGames = tabFile?.numGames ?? 0;
+    if (numGames <= 0) return;
+    const target = Math.min(Math.max(page, 0), numGames - 1);
+    if (target === gameNumber) return;
+    void setPage(target);
+  }
 
   async function setPage(page: number, forced?: boolean) {
     if (confirmChanges && !forced) return;
@@ -232,6 +239,68 @@ function GameSelectorAccordion({
               <Text truncate flex={1}>
                 {formatNumber(gameNumber + 1)}. {currentName}
               </Text>
+              <Group gap={2} wrap="nowrap">
+                <Tooltip label={t("Board.Action.FirstGame")}>
+                  <ActionIcon
+                    size="sm"
+                    variant="subtle"
+                    aria-label={t("Board.Action.FirstGame")}
+                    disabled={gameNumber <= 0}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      goToPage(0);
+                    }}
+                  >
+                    <IconChevronsLeft size="0.9rem" />
+                  </ActionIcon>
+                </Tooltip>
+                <Tooltip label={t("Board.Action.PreviousGame")}>
+                  <ActionIcon
+                    size="sm"
+                    variant="subtle"
+                    aria-label={t("Board.Action.PreviousGame")}
+                    disabled={gameNumber <= 0}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      goToPage(gameNumber - 1);
+                    }}
+                  >
+                    <IconChevronLeft size="0.9rem" />
+                  </ActionIcon>
+                </Tooltip>
+                <Tooltip label={t("Board.Action.NextGame")}>
+                  <ActionIcon
+                    size="sm"
+                    variant="subtle"
+                    aria-label={t("Board.Action.NextGame")}
+                    disabled={gameNumber >= (tabFile.numGames ?? 0) - 1}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      goToPage(gameNumber + 1);
+                    }}
+                  >
+                    <IconChevronRight size="0.9rem" />
+                  </ActionIcon>
+                </Tooltip>
+                <Tooltip label={t("Board.Action.LastGame")}>
+                  <ActionIcon
+                    size="sm"
+                    variant="subtle"
+                    aria-label={t("Board.Action.LastGame")}
+                    disabled={gameNumber >= (tabFile.numGames ?? 0) - 1}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      goToPage((tabFile.numGames ?? 0) - 1);
+                    }}
+                  >
+                    <IconChevronsRight size="0.9rem" />
+                  </ActionIcon>
+                </Tooltip>
+              </Group>
               {addGame && (
                 <Tooltip label={t("Board.Action.AddGame")}>
                   <ActionIcon
