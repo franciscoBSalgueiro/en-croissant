@@ -35,7 +35,7 @@ vi.mock("swr", () => ({
     mutate: mockMutate,
 }));
 
-import { saveToFile, type Tab } from "@/utils/tabs";
+import { getGameNavigationTarget, saveToFile, type Tab } from "@/utils/tabs";
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -90,4 +90,18 @@ test("saveToFile writes database game and invalidates SWR database caches", asyn
 
     expect(matcher("engines")).toBe(false);
     expect(matcher(["file-directory", "/tmp"])).toBe(false);
+});
+
+test("getGameNavigationTarget clamps jumps to the available games", () => {
+    expect(getGameNavigationTarget(0, 4, 2)).toBe(0);
+    expect(getGameNavigationTarget(-1, 4, 2)).toBe(0);
+    expect(getGameNavigationTarget(3, 4, 2)).toBe(3);
+    expect(getGameNavigationTarget(99, 4, 2)).toBe(3);
+});
+
+test("getGameNavigationTarget ignores empty or unchanged targets", () => {
+    expect(getGameNavigationTarget(2, 4, 2)).toBeNull();
+    expect(getGameNavigationTarget(0, 0, 0)).toBeNull();
+    expect(getGameNavigationTarget(0, 1, 0)).toBeNull();
+    expect(getGameNavigationTarget(5, 1, 0)).toBeNull();
 });

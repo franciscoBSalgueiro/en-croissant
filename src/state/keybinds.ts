@@ -53,8 +53,10 @@ const keys: KeyMap = {
     TOGGLE_ALL_ENGINES: { name: "Toggle all engines", keys: "ctrl+a" },
     TOGGLE_BLUR: { name: "Toggle blur", keys: "ctrl+b" },
     GENERATE_REPORT: { name: "Generate game report", keys: "f12" },
+    FIRST_GAME: { name: "First game", keys: "shift+pageup" },
     PREVIOUS_GAME: { name: "Previous game", keys: "pageup" },
     NEXT_GAME: { name: "Next game", keys: "pagedown" },
+    LAST_GAME: { name: "Last game", keys: "shift+pagedown" },
     TOGGLE_SIDEBAR: { name: "Toggle Sidebar", keys: `${meta}+shift+b` },
     TOGGLE_TAB_BAR: { name: "Toggle Tab Bar", keys: `${meta}+shift+t` },
 };
