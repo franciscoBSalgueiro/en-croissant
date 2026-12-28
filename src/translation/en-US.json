@@ -655,6 +655,7 @@
     "Settings.Keybinds.Actions.TOGGLE_ALL_ENGINES": "Toggle all engines",
     "Settings.Keybinds.Actions.TOGGLE_BLUR": "Toggle blur",
     "Settings.Keybinds.Actions.TOGGLE_EVAL_BAR": "Toggle Eval Bar and Arrows",
+    "Settings.Keybinds.Actions.TOGGLE_FULLSCREEN": "Toggle fullscreen",
     "Settings.Keybinds.Actions.TOGGLE_SIDEBAR": "Toggle Sidebar",
     "Settings.Keybinds.Actions.TOGGLE_TAB_BAR": "Toggle Tab Bar",
     "Settings.Keybinds.Desc": "Customize keyboard shortcuts",
