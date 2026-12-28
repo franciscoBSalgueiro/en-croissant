@@ -37,6 +37,7 @@
     "Board.Action.PreviousGame": "",
     "Board.Action.SavePGN": "حفظ PGN ({{key}})",
     "Board.Action.TakeSnapshot": "التقاط صورة",
+    "Board.Action.ToggleGameList": "",
     "Board.Analysis.Accuracy": "الدقة",
     "Board.Analysis.Advantage": "الأفضلية",
     "Board.Analysis.Analyze": "تحليل",

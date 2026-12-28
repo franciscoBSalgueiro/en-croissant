@@ -11,6 +11,7 @@ import {
 } from "@mantine/core";
 import { useToggle } from "@mantine/hooks";
 import {
+  IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
   IconChevronsLeft,
@@ -30,7 +31,12 @@ import { currentTabAtom, tabsAtom } from "@/state/atoms";
 import { keyMapAtom } from "@/state/keybinds";
 import { parsePGN } from "@/utils/chess";
 import { formatNumber } from "@/utils/format";
-import { deleteGameFromFile, getTabFile, getTabGameNumber } from "@/utils/tabs";
+import {
+  deleteGameFromFile,
+  getGameNavigationTarget,
+  getTabFile,
+  getTabGameNumber,
+} from "@/utils/tabs";
 import { unwrap } from "@/utils/unwrap";
 import FenSearch from "./FenSearch";
 import FileInfo from "./FileInfo";
@@ -150,6 +156,7 @@ function GameSelectorAccordion({
 
   const [confirmChanges, toggleConfirmChanges] = useToggle();
   const [tempPage, setTempPage] = useState(0);
+  const [gameListOpen, setGameListOpen] = useState(false);
 
   const tabFile = getTabFile(currentTab);
   const gameNumber = getTabGameNumber(currentTab);
@@ -179,10 +186,8 @@ function GameSelectorAccordion({
   const filePath = tabFile.path;
 
   function goToPage(page: number) {
-    const numGames = tabFile?.numGames ?? 0;
-    if (numGames <= 0) return;
-    const target = Math.min(Math.max(page, 0), numGames - 1);
-    if (target === gameNumber) return;
+    const target = getGameNavigationTarget(page, tabFile?.numGames ?? 0, gameNumber);
+    if (target === null) return;
     void setPage(target);
   }
 
@@ -234,98 +239,93 @@ function GameSelectorAccordion({
         }}
       />
       <Accordion
+        value={gameListOpen ? "game" : null}
+        onChange={(value) => setGameListOpen(value === "game")}
         styles={{
-          control: {
-            borderBottom: "1px solid var(--mantine-color-default-border)",
-          },
+          control: { borderBottom: "none" },
+          chevron: { display: "none" },
           content: { padding: 0 },
         }}
       >
         <Accordion.Item value="game">
-          <Accordion.Control>
-            <Group justify="space-between" wrap="nowrap" w="100%">
-              <Text truncate flex={1}>
+          <Group wrap="nowrap" gap={0} align="center">
+            <Accordion.Control style={{ flex: 1, width: "auto", minWidth: 0 }}>
+              <Text truncate>
                 {formatNumber(gameNumber + 1)}. {currentName}
               </Text>
-              <Group gap={2} wrap="nowrap">
-                <Tooltip label={t("Board.Action.FirstGame")}>
-                  <ActionIcon
-                    size="sm"
-                    variant="subtle"
-                    aria-label={t("Board.Action.FirstGame")}
-                    disabled={gameNumber <= 0}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      goToPage(0);
-                    }}
-                  >
-                    <IconChevronsLeft size="0.9rem" />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label={t("Board.Action.PreviousGame")}>
-                  <ActionIcon
-                    size="sm"
-                    variant="subtle"
-                    aria-label={t("Board.Action.PreviousGame")}
-                    disabled={gameNumber <= 0}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      goToPage(gameNumber - 1);
-                    }}
-                  >
-                    <IconChevronLeft size="0.9rem" />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label={t("Board.Action.NextGame")}>
-                  <ActionIcon
-                    size="sm"
-                    variant="subtle"
-                    aria-label={t("Board.Action.NextGame")}
-                    disabled={gameNumber >= (tabFile.numGames ?? 0) - 1}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      goToPage(gameNumber + 1);
-                    }}
-                  >
-                    <IconChevronRight size="0.9rem" />
-                  </ActionIcon>
-                </Tooltip>
-                <Tooltip label={t("Board.Action.LastGame")}>
-                  <ActionIcon
-                    size="sm"
-                    variant="subtle"
-                    aria-label={t("Board.Action.LastGame")}
-                    disabled={gameNumber >= (tabFile.numGames ?? 0) - 1}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      goToPage((tabFile.numGames ?? 0) - 1);
-                    }}
-                  >
-                    <IconChevronsRight size="0.9rem" />
-                  </ActionIcon>
-                </Tooltip>
-              </Group>
+            </Accordion.Control>
+            <Group gap={2} wrap="nowrap" align="center">
+              <Tooltip label={t("Board.Action.FirstGame")}>
+                <ActionIcon
+                  size="sm"
+                  variant="subtle"
+                  aria-label={t("Board.Action.FirstGame")}
+                  disabled={gameNumber <= 0}
+                  onClick={() => goToPage(0)}
+                >
+                  <IconChevronsLeft size="0.9rem" />
+                </ActionIcon>
+              </Tooltip>
+              <Tooltip label={t("Board.Action.PreviousGame")}>
+                <ActionIcon
+                  size="sm"
+                  variant="subtle"
+                  aria-label={t("Board.Action.PreviousGame")}
+                  disabled={gameNumber <= 0}
+                  onClick={() => goToPage(gameNumber - 1)}
+                >
+                  <IconChevronLeft size="0.9rem" />
+                </ActionIcon>
+              </Tooltip>
+              <Tooltip label={t("Board.Action.NextGame")}>
+                <ActionIcon
+                  size="sm"
+                  variant="subtle"
+                  aria-label={t("Board.Action.NextGame")}
+                  disabled={gameNumber >= (tabFile.numGames ?? 0) - 1}
+                  onClick={() => goToPage(gameNumber + 1)}
+                >
+                  <IconChevronRight size="0.9rem" />
+                </ActionIcon>
+              </Tooltip>
+              <Tooltip label={t("Board.Action.LastGame")}>
+                <ActionIcon
+                  size="sm"
+                  variant="subtle"
+                  aria-label={t("Board.Action.LastGame")}
+                  disabled={gameNumber >= (tabFile.numGames ?? 0) - 1}
+                  onClick={() => goToPage((tabFile.numGames ?? 0) - 1)}
+                >
+                  <IconChevronsRight size="0.9rem" />
+                </ActionIcon>
+              </Tooltip>
               {addGame && (
                 <Tooltip label={t("Board.Action.AddGame")}>
-                  <ActionIcon
-                    size="sm"
-                    variant="subtle"
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      addGame();
-                    }}
-                  >
+                  <ActionIcon size="sm" variant="subtle" ml="md" onClick={() => addGame()}>
                     <IconPlus size="0.9rem" />
                   </ActionIcon>
                 </Tooltip>
               )}
             </Group>
-          </Accordion.Control>
+            <Tooltip label={t("Board.Action.ToggleGameList")}>
+              <ActionIcon
+                size="sm"
+                variant="subtle"
+                mr="sm"
+                aria-label={t("Board.Action.ToggleGameList")}
+                aria-expanded={gameListOpen}
+                onClick={() => setGameListOpen((open) => !open)}
+              >
+                <IconChevronDown
+                  size="0.9rem"
+                  style={{
+                    transform: gameListOpen ? "rotate(180deg)" : "rotate(0deg)",
+                    transition: "transform 200ms ease",
+                  }}
+                />
+              </ActionIcon>
+            </Tooltip>
+          </Group>
           <Accordion.Panel>
             <Box h="10rem">
               <GameSelector

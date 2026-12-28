@@ -36,6 +36,7 @@
     "Board.Action.PreviousGame": "",
     "Board.Action.SavePGN": "",
     "Board.Action.TakeSnapshot": "",
+    "Board.Action.ToggleGameList": "",
     "Board.Analysis.Accuracy": "準確度",
     "Board.Analysis.Advantage": "優勢",
     "Board.Analysis.Analyze": "分析",

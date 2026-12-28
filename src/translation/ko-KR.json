@@ -37,6 +37,7 @@
     "Board.Action.PreviousGame": "",
     "Board.Action.SavePGN": "PGN 저장 ({{key}})",
     "Board.Action.TakeSnapshot": "스냅샷 찍기",
+    "Board.Action.ToggleGameList": "",
     "Board.Analysis.Accuracy": "정확도",
     "Board.Analysis.Advantage": "유리",
     "Board.Analysis.Analyze": "분석",

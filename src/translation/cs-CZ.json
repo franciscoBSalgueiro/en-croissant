@@ -37,6 +37,7 @@
     "Board.Action.PreviousGame": "",
     "Board.Action.SavePGN": "Uložit PGN ({{key}})",
     "Board.Action.TakeSnapshot": "Pořídit snímek",
+    "Board.Action.ToggleGameList": "",
     "Board.Analysis.Accuracy": "Přesnost",
     "Board.Analysis.Advantage": "Převaha",
     "Board.Analysis.Analyze": "Analyzovat",

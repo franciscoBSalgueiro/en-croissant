@@ -88,6 +88,16 @@ export function isPersistentGameOrigin(tab?: Tab | null): boolean {
     return tab.gameOrigin.kind !== "none";
 }
 
+export function getGameNavigationTarget(
+    page: number,
+    numGames: number,
+    currentGame: number,
+): number | null {
+    if (numGames <= 0) return null;
+    const target = Math.min(Math.max(page, 0), numGames - 1);
+    return target === currentGame ? null : target;
+}
+
 export function genID() {
     function S4() {
         return (((1 + Math.random()) * 0x10000) | 0).toString(16).substring(1);

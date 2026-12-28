@@ -38,6 +38,7 @@
     "Board.Action.PreviousGame": "",
     "Board.Action.SavePGN": "Сохранить PGN ({{key}})",
     "Board.Action.TakeSnapshot": "Сделать скриншот",
+    "Board.Action.ToggleGameList": "",
     "Board.Analysis.Accuracy": "Точность",
     "Board.Analysis.Advantage": "Преимущество",
     "Board.Analysis.Analyze": "Анализировать",

@@ -36,6 +36,7 @@
     "Board.Action.PreviousGame": "",
     "Board.Action.SavePGN": "",
     "Board.Action.TakeSnapshot": "",
+    "Board.Action.ToggleGameList": "",
     "Board.Analysis.Accuracy": "Дакладнасць",
     "Board.Analysis.Advantage": "Перавага",
     "Board.Analysis.Analyze": "Аналізаваць",

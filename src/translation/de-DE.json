@@ -36,6 +36,7 @@
     "Board.Action.PreviousGame": "",
     "Board.Action.SavePGN": "PGN speichern ({{key}})",
     "Board.Action.TakeSnapshot": "Stellung als Bild sichern",
+    "Board.Action.ToggleGameList": "",
     "Board.Analysis.Accuracy": "Genauigkeit",
     "Board.Analysis.Advantage": "Vorteil",
     "Board.Analysis.Analyze": "Analysieren",

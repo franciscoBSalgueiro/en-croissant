@@ -36,6 +36,7 @@
     "Board.Action.PreviousGame": "",
     "Board.Action.SavePGN": "PGN Kaydet ({{key}})",
     "Board.Action.TakeSnapshot": "Tahta Görselini Kaydet",
+    "Board.Action.ToggleGameList": "",
     "Board.Analysis.Accuracy": "Doğruluk",
     "Board.Analysis.Advantage": "Avantaj",
     "Board.Analysis.Analyze": "Analiz",

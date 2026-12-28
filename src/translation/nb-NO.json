@@ -36,6 +36,7 @@
     "Board.Action.PreviousGame": "",
     "Board.Action.SavePGN": "",
     "Board.Action.TakeSnapshot": "",
+    "Board.Action.ToggleGameList": "",
     "Board.Analysis.Accuracy": "Presisjon",
     "Board.Analysis.Advantage": "Fordel",
     "Board.Analysis.Analyze": "Analyser",
