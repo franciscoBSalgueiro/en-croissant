@@ -165,7 +165,7 @@ function RootLayout() {
   useHotkeys(keyMap.OPEN_FILE.keys, openNewFile);
   useHotkeys(keyMap.TOGGLE_SIDEBAR.keys, toggleSidebar);
   useHotkeys(keyMap.TOGGLE_TAB_BAR.keys, toggleTabBar);
-  useHotkeys("f11", toggleFullscreen, {
+  useHotkeys(keyMap.TOGGLE_FULLSCREEN.keys, toggleFullscreen, {
     enabled:
       !isNative &&
       (import.meta.env.VITE_PLATFORM === "win32" || import.meta.env.VITE_PLATFORM === "linux"),
@@ -312,7 +312,7 @@ function RootLayout() {
               defaultValue: "Toggle Fullscreen",
             }),
             id: "toggle_fullscreen",
-            shortcut: isMacOS ? "Ctrl+Cmd+F" : "F11",
+            shortcut: keyMap.TOGGLE_FULLSCREEN.keys,
             action: toggleFullscreen,
           },
         ],

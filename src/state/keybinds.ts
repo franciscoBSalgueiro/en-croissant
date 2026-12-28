@@ -2,7 +2,8 @@ import { platform } from "@tauri-apps/plugin-os";
 import { atomWithStorage } from "jotai/utils";
 import type { SyncStorage, SyncStringStorage } from "jotai/vanilla/utils/atomWithStorage";
 
-const meta = platform() === "macos" ? "cmd" : "ctrl";
+const isMacOS = platform() === "macos";
+const meta = isMacOS ? "cmd" : "ctrl";
 
 type Keybind = {
     name: string;
@@ -57,6 +58,10 @@ const keys: KeyMap = {
     NEXT_GAME: { name: "Next game", keys: "pagedown" },
     TOGGLE_SIDEBAR: { name: "Toggle Sidebar", keys: `${meta}+shift+b` },
     TOGGLE_TAB_BAR: { name: "Toggle Tab Bar", keys: `${meta}+shift+t` },
+    TOGGLE_FULLSCREEN: {
+        name: "Toggle fullscreen",
+        keys: isMacOS ? "cmd+ctrl+f" : "f11",
+    },
 };
 
 export const keyMapAtom = atomWithStorage("keybinds", keys, defaultStorage(keys, localStorage));
