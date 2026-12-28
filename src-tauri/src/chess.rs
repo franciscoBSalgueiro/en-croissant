@@ -6,7 +6,12 @@ use std::{
 };
 
 use derivative::Derivative;
-use governor::{Quota, RateLimiter};
+use governor::{
+    clock::{Clock, DefaultClock},
+    middleware::NoOpMiddleware,
+    state::{InMemoryState, NotKeyed},
+    Quota, RateLimiter,
+};
 use log::{info, warn};
 use nonzero_ext::*;
 use serde::{Deserialize, Serialize};
@@ -317,6 +322,66 @@ pub async fn get_engine_logs(
     }
 }
 
+type Limiter<C> = RateLimiter<NotKeyed, InMemoryState, C, NoOpMiddleware<<C as Clock>::Instant>>;
+
+enum Flush {
+    Idle,
+    Ready,
+    Wait(Duration),
+}
+
+/// Rate limits progress payloads and remembers whether the latest state still
+/// needs a trailing emit after a burst of engine updates.
+struct UpdateThrottle<C: Clock> {
+    limiter: Limiter<C>,
+    clock: C,
+    pending: bool,
+}
+
+impl<C: Clock> UpdateThrottle<C> {
+    fn new(quota: Quota, clock: C) -> Self {
+        let limiter = RateLimiter::direct_with_clock(quota, &clock);
+        Self {
+            limiter,
+            clock,
+            pending: false,
+        }
+    }
+
+    /// Returns `true` if the update can be emitted immediately. Otherwise
+    /// remembers that a trailing emit is pending and returns `false`.
+    fn on_update(&mut self) -> bool {
+        if self.limiter.check().is_ok() {
+            self.pending = false;
+            true
+        } else {
+            self.pending = true;
+            false
+        }
+    }
+
+    fn has_pending(&self) -> bool {
+        self.pending
+    }
+
+    fn clear_pending(&mut self) {
+        self.pending = false;
+    }
+
+    fn try_flush(&mut self) -> Flush {
+        if !self.pending {
+            return Flush::Idle;
+        }
+        match self.limiter.check() {
+            Ok(()) => {
+                self.pending = false;
+                Flush::Ready
+            }
+            Err(negative) => Flush::Wait(negative.wait_time_from(self.clock.now())),
+        }
+    }
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn get_best_moves(
@@ -373,38 +438,51 @@ pub async fn get_best_moves(
     state.engine_processes.insert(key.clone(), process.clone());
 
     // Limit UI progress updates to 5 per second, but flush the latest state
-    // once the window allows so a fast burst of engine output is not lost.
-    let lim = RateLimiter::direct(Quota::per_second(nonzero!(5u32)));
-    const UPDATE_INTERVAL: Duration = Duration::from_millis(200);
-    let mut pending_emit: Option<tokio::time::Instant> = None;
+    // once the limiter allows so a fast burst of engine output is not lost
+    // (e.g. `go infinite` never sends `bestmove`).
+    let mut throttle =
+        UpdateThrottle::new(Quota::per_second(nonzero!(5u32)), DefaultClock::default());
 
     'engine: loop {
-        let line = if let Some(deadline) = pending_emit {
-            tokio::select! {
-                line = reader.next_line() => line?,
-                _ = tokio::time::sleep_until(deadline) => {
-                    let proc = process.lock().await;
-                    if !proc.running || proc.last_best_moves.is_empty() {
-                        pending_emit = None;
-                    } else if lim.check().is_ok() {
-                        pending_emit = None;
-                        BestMovesPayload {
-                            best_lines: proc.last_best_moves.clone(),
-                            engine: id.clone(),
-                            tab: tab.clone(),
-                            fen: proc.options.fen.clone(),
-                            moves: proc.options.moves.clone(),
-                            progress: proc.last_progress as f64,
-                        }
-                        .emit(&app)?;
-                    } else {
-                        pending_emit = Some(tokio::time::Instant::now() + UPDATE_INTERVAL);
+        enum Next {
+            Flush,
+            Wake,
+            Line(Option<String>),
+        }
+
+        let next = if throttle.has_pending() {
+            match throttle.try_flush() {
+                Flush::Idle => Next::Line(reader.next_line().await?),
+                Flush::Ready => Next::Flush,
+                Flush::Wait(delay) => {
+                    tokio::select! {
+                        line = reader.next_line() => Next::Line(line?),
+                        _ = tokio::time::sleep(delay) => Next::Wake,
                     }
-                    continue 'engine;
                 }
             }
         } else {
-            reader.next_line().await?
+            Next::Line(reader.next_line().await?)
+        };
+
+        let line = match next {
+            Next::Wake => continue 'engine,
+            Next::Flush => {
+                let proc = process.lock().await;
+                if proc.running && !proc.last_best_moves.is_empty() {
+                    BestMovesPayload {
+                        best_lines: proc.last_best_moves.clone(),
+                        engine: id.clone(),
+                        tab: tab.clone(),
+                        fen: proc.options.fen.clone(),
+                        moves: proc.options.moves.clone(),
+                        progress: proc.last_progress as f64,
+                    }
+                    .emit(&app)?;
+                }
+                continue 'engine;
+            }
+            Next::Line(line) => line,
         };
         let Some(line) = line else { break };
         let mut proc = process.lock().await;
@@ -443,8 +521,7 @@ pub async fn get_best_moves(
                                     proc.last_depth = cur_depth;
                                     proc.last_best_moves = proc.best_moves.clone();
                                     proc.last_progress = progress as f32;
-                                    if lim.check().is_ok() {
-                                        pending_emit = None;
+                                    if throttle.on_update() {
                                         BestMovesPayload {
                                             best_lines: proc.best_moves.clone(),
                                             engine: id.clone(),
@@ -454,9 +531,6 @@ pub async fn get_best_moves(
                                             progress,
                                         }
                                         .emit(&app)?;
-                                    } else {
-                                        pending_emit =
-                                            Some(tokio::time::Instant::now() + UPDATE_INTERVAL);
                                     }
                                 }
                                 proc.best_moves.clear();
@@ -472,7 +546,7 @@ pub async fn get_best_moves(
                 }
             }
             UciMessage::BestMove { .. } => {
-                pending_emit = None;
+                throttle.clear_pending();
                 BestMovesPayload {
                     best_lines: proc.last_best_moves.clone(),
                     engine: id.clone(),
@@ -769,6 +843,7 @@ fn naive_eval(pos: &Chess) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    use governor::clock::FakeRelativeClock;
     use shakmaty::FromSetup;
 
     use super::*;
@@ -841,6 +916,78 @@ mod tests {
         let fen = Fen::from_position(&Chess::default(), EnPassantMode::Legal);
         let best_moves = parse_uci_attrs(attrs, &fen, &[]).unwrap();
         assert_eq!(best_moves.nodes, 10_400_457_464);
+    }
+
+    #[test]
+    fn update_throttle_flushes_pending_update_after_quota_interval() {
+        let clock = FakeRelativeClock::default();
+        let mut throttle = UpdateThrottle::new(Quota::per_second(nonzero!(5u32)), clock.clone());
+
+        for _ in 0..5 {
+            assert!(throttle.on_update());
+        }
+        assert!(!throttle.on_update());
+        assert!(throttle.has_pending());
+
+        assert_eq!(
+            match throttle.try_flush() {
+                Flush::Wait(delay) => delay,
+                _ => panic!("expected pending flush to be rate limited"),
+            },
+            Duration::from_millis(200)
+        );
+
+        clock.advance(Duration::from_millis(199));
+        assert!(matches!(throttle.try_flush(), Flush::Wait(_)));
+
+        clock.advance(Duration::from_millis(1));
+        assert!(matches!(throttle.try_flush(), Flush::Ready));
+        assert!(!throttle.has_pending());
+        assert!(matches!(throttle.try_flush(), Flush::Idle));
+    }
+
+    #[test]
+    fn update_throttle_uses_configured_quota_interval() {
+        let clock = FakeRelativeClock::default();
+        let mut throttle = UpdateThrottle::new(Quota::per_second(nonzero!(2u32)), clock);
+
+        assert!(throttle.on_update());
+        assert!(throttle.on_update());
+        assert!(!throttle.on_update());
+        assert_eq!(
+            match throttle.try_flush() {
+                Flush::Wait(delay) => delay,
+                _ => panic!("expected pending flush to be rate limited"),
+            },
+            Duration::from_millis(500)
+        );
+    }
+
+    #[test]
+    fn update_throttle_clears_pending_when_update_or_bestmove_arrives() {
+        let clock = FakeRelativeClock::default();
+        let mut throttle = UpdateThrottle::new(Quota::per_second(nonzero!(5u32)), clock.clone());
+
+        for _ in 0..6 {
+            throttle.on_update();
+        }
+        assert!(throttle.has_pending());
+
+        // A new update that is allowed immediately supersedes the pending flush.
+        clock.advance(Duration::from_millis(200));
+        assert!(throttle.on_update());
+        assert!(!throttle.has_pending());
+        assert!(matches!(throttle.try_flush(), Flush::Idle));
+
+        for _ in 0..5 {
+            throttle.on_update();
+        }
+        assert!(throttle.has_pending());
+
+        // A final `bestmove` payload makes a trailing flush unnecessary.
+        throttle.clear_pending();
+        assert!(!throttle.has_pending());
+        assert!(matches!(throttle.try_flush(), Flush::Idle));
     }
 }
 
