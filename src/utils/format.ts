@@ -8,9 +8,18 @@ export function formatBytes(bytes: bigint | number, decimals = 2) {
     const dm = decimals < 0 ? 0 : decimals;
     const sizes = ["Bytes", "KB", "MB", "GB", "TB"];
 
-    const i = Math.floor(Math.log(Number(bytes)) / Math.log(k));
+    const n = Number(bytes);
+    if (!Number.isFinite(n) || n <= 0) return `0 ${sizes[0]}`;
 
-    return `${Number.parseFloat((Number(bytes) / k ** i).toFixed(dm))} ${sizes[i]}`;
+    let i = Math.min(Math.max(Math.floor(Math.log(n) / Math.log(k)), 0), sizes.length - 1);
+    let value = Number.parseFloat((n / k ** i).toFixed(dm));
+    // 1048575 bytes rounds to 1024 KB, so move up a unit when rounding reaches it
+    if (value >= k && i < sizes.length - 1) {
+        i += 1;
+        value = Number.parseFloat((n / k ** i).toFixed(dm));
+    }
+
+    return `${value} ${sizes[i]}`;
 }
 
 export function formatDuration(ms: number): string {
