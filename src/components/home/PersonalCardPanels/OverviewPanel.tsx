@@ -27,8 +27,8 @@ function fillMissingMonths(data: ActivityData[]): ActivityData[] {
   data = [...data].sort((a, b) => a.name.localeCompare(b.name));
 
   const monthStrings: string[] = [];
-  const startDate = new Date(`${data[0].name}-01`);
-  const endDate = new Date(`${data[data.length - 1].name}-01`);
+  const startDate = new Date(`${data[0].name}-01T00:00`);
+  const endDate = new Date(`${data[data.length - 1].name}-01T00:00`);
 
   const timezoneOffset = new Date().getTimezoneOffset() * 60 * 1000; // milliseconds
   const currDate = new Date(startDate);
