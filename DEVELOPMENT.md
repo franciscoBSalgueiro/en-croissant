@@ -30,3 +30,16 @@ node --test tests/*.mjs
 The storage test uses an in-memory stand-in. Before replacing an installed build, test migration,
 review persistence after relaunch, tab switching, promotions and game results in a separate profile.
 The animation uses Chessground's standard easing with a duration of 150 ms.
+
+## Review and play
+
+Enable a local Stockfish engine in Analysis to see live evaluations. Generate a report to
+populate the accuracy cards and Key moves. Select a row to jump to its position. The percentage
+on each row uses the same before and after scores as the report. A missing evaluation leaves it blank.
+Best requires a match with the engine's first choice. Great and Brilliant use En Croissant's
+generated ! and !! grades. Manual annotations are independent. Request multiple engine lines
+so the report can compare the top two choices when grading exceptional moves.
+
+Right click a square to toggle its highlight or drag with the right button to draw an arrow.
+Settings controls piece speed, captured material, victory confetti and clock alerts.
+The live clock warns at ten seconds and ticks for the final three seconds on human clocks.

@@ -24,6 +24,7 @@ import { activeTabAtom, currentReportModalOpenAtom } from "@/state/atoms";
 import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { getGameStats } from "@/utils/chess";
 
+import MoveReview from "./MoveReview";
 import ReportModal from "./ReportModal";
 
 function ReportPanel() {
@@ -107,6 +108,7 @@ function ReportPanel() {
           </SimpleGrid>
         )}
 
+        {hasScores && !inProgress && <MoveReview root={root} />}
         {hasScores || inProgress ? (
           <Paper withBorder p="sm">
             <EvalChart isAnalysing={inProgress} />

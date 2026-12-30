@@ -216,7 +216,7 @@ export const flipBoardAfterMoveAtom = atomWithStorage<boolean>("flip-board-after
 export const enableBoardScrollAtom = atomWithStorage<boolean>("board-scroll", true);
 export const materialDisplayAtom = atomWithStorage<"diff" | "all" | "none">(
     "material-display",
-    "diff",
+    "all",
 );
 export const defaultPanelTabAtom = atomWithStorage<"analysis" | "database" | "annotate" | "info">(
     "default-panel-tab",
@@ -240,6 +240,8 @@ export const soundCollectionAtom = atomWithStorage<string>(
     },
 );
 
+export const clockWarningsAtom = atomWithStorage("clock-warnings", true);
+export const victoryEffectsAtom = atomWithStorage("victory-effects", true);
 export const soundVolumeAtom = atomWithStorage<number>("sound-volume", 0.8, undefined, {
     getOnInit: true,
 });

@@ -41,6 +41,8 @@ import {
   eraseDrawablesOnClickAtom,
   forcedEnPassantAtom,
   materialDisplayAtom,
+  clockWarningsAtom,
+  victoryEffectsAtom,
   moveHighlightAtom,
   moveInputAtom,
   moveMethodAtom,
@@ -258,6 +260,14 @@ export default function Page() {
             onChange={(val) => setMoveMethod(val as "drag" | "select" | "both")}
           />
         ),
+      },
+      {
+        id: "victory-effects",
+        category: "board",
+        title: "Victory confetti",
+        description: "Celebrate wins with a brief confetti animation.",
+        keywords: ["win", "confetti", "effects"],
+        render: () => <SettingsSwitch atom={victoryEffectsAtom} />,
       },
       {
         id: "piece-animation",
@@ -584,6 +594,14 @@ export default function Page() {
         description: t("Settings.Sound.Volume.Desc"),
         keywords: ["volume", "audio", "loud"],
         render: () => <VolumeSlider />,
+      },
+      {
+        id: "clock-warning",
+        category: "sound",
+        title: "Low time sounds",
+        description: "Warn at ten seconds and tick for the last three seconds of a live game.",
+        keywords: ["timer", "clock", "warning"],
+        render: () => <SettingsSwitch atom={clockWarningsAtom} />,
       },
       {
         id: "sound-collection",
