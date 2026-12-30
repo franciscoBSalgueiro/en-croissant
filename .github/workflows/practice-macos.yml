@@ -1,0 +1,70 @@
+name: Practice macOS build
+on:
+  push:
+    branches: [feature/full-practice]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: practice-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    if: github.repository == 'kevincdurand1/en-croissant'
+    runs-on: macos-latest
+    timeout-minutes: 100
+    env:
+      AIX_EXTENSION_TARGET: osx_arm64
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test tests/*.mjs
+      - uses: pnpm/action-setup@v4
+      - name: Install locked frontend dependencies
+        id: deps
+        run: pnpm install --frozen-lockfile
+      - name: Run frontend tests
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: pnpm test
+      - name: Fetch locked Rust dependencies
+        id: rust
+        if: ${{ !cancelled() }}
+        run: |
+          rustup default stable
+          cargo fetch --locked --manifest-path src-tauri/Cargo.toml --target aarch64-apple-darwin
+      - name: Prepare DuckDB extension
+        id: aix
+        if: ${{ !cancelled() }}
+        run: node scripts/prepare-aix-extension.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Type check and build frontend
+        id: frontend
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: pnpm build-vite
+      - name: Run Rust tests
+        if: ${{ !cancelled() && steps.rust.outcome == 'success' && steps.aix.outcome == 'success' }}
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --no-default-features
+      - name: Build Apple silicon application
+        if: ${{ !cancelled() && steps.frontend.outcome == 'success' && steps.rust.outcome == 'success' && steps.aix.outcome == 'success' }}
+        run: |
+          pnpm tauri build --ci --bundles app --config '{"build":{"beforeBuildCommand":""},"bundle":{"createUpdaterArtifacts":false}}'
+          app=src-tauri/target/release/bundle/macos/en-croissant.app
+          codesign --verify --strict "$app"
+          ditto -c -k --keepParent "$app" en-croissant-macos-arm64.zip
+          shasum -a 256 en-croissant-macos-arm64.zip
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && hashFiles('en-croissant-macos-arm64.zip') != '' }}
+        with:
+          name: en-croissant-macos-arm64
+          path: en-croissant-macos-arm64.zip
+          retention-days: 7
