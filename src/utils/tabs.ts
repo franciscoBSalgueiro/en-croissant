@@ -1,3 +1,4 @@
+import { gameStorage } from "@/state/practiceStorage";
 import { resolve, tempDir } from "@tauri-apps/api/path";
 import { save } from "@tauri-apps/plugin-dialog";
 import { copyFile } from "@tauri-apps/plugin-fs";
@@ -104,7 +105,7 @@ export function finishTabImport(
 ): Tab[] {
     const target = tabs.find((tab) => tab.value === id);
     if (target?.type !== "new") return tabs;
-    sessionStorage.setItem(id, JSON.stringify({ version: 0, state: tree }));
+    gameStorage.setItem(id, JSON.stringify({ version: 0, state: tree }));
     return tabs.map((tab) =>
         tab === target ? { ...tab, name, type: "analysis", gameOrigin } : tab,
     );
@@ -141,7 +142,7 @@ export async function createTab({
                 tree.position = position;
             }
         }
-        sessionStorage.setItem(id, JSON.stringify({ version: 0, state: tree }));
+        gameStorage.setItem(id, JSON.stringify({ version: 0, state: tree }));
     }
 
     setTabs((prev) => {

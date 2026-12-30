@@ -1,3 +1,5 @@
+import { initPracticeStorage, reportStorageError } from "./state/practiceStorage";
+import { practiceDataSchema } from "./state/atoms";
 import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import i18n from "i18next";
@@ -64,4 +66,6 @@ setAutoFreeze(false);
 
 const container = document.getElementById("app");
 const root = createRoot(container!);
-root.render(<App />);
+initPracticeStorage((data) => practiceDataSchema.parse(data))
+  .then(() => root.render(<App />))
+  .catch(reportStorageError);

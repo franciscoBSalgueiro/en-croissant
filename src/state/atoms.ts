@@ -1,3 +1,4 @@
+import { practiceStorage } from "./practiceStorage";
 import type { MantineColor } from "@mantine/core";
 import { resolve } from "@tauri-apps/api/path";
 import { exists, mkdir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
@@ -520,7 +521,7 @@ const reviewLogSchema = z
     })
     .passthrough();
 
-const practiceDataSchema = z.object({
+export const practiceDataSchema = z.object({
     positions: positionSchema.array(),
     logs: reviewLogSchema.array(),
 });
@@ -538,7 +539,8 @@ export const deckAtomFamily = atomFamily(
                 positions: [],
                 logs: [],
             },
-            createZodStorage(practiceDataSchema, localStorage) as any as SyncStorage<PracticeData>, // TODO: fix types
+            createZodStorage(practiceDataSchema, practiceStorage) as unknown as SyncStorage<PracticeData>,
+            { getOnInit: true },
         ),
 
     (a, b) => a.file === b.file && a.game === b.game,
