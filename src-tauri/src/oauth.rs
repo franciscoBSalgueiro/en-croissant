@@ -74,6 +74,7 @@ pub async fn authenticate(
         .client
         .authorize_url(|| state.auth.csrf_token.clone())
         .add_scope(Scope::new("preference:read".to_string()))
+        .add_scope(Scope::new("study:read".to_string()))
         .add_extra_param("username", username)
         .set_pkce_challenge(state.auth.pkce.0.clone())
         .url();

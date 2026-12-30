@@ -11,6 +11,14 @@ export type FileType = z.infer<typeof fileTypeSchema>;
 export const fileInfoMetadataSchema = z.object({
     type: fileTypeSchema,
     tags: z.array(z.string()),
+    source: z
+        .object({
+            kind: z.literal("lichess-study"),
+            studyId: z.string(),
+            chapterId: z.string(),
+            importedAt: z.number(),
+        })
+        .optional(),
 });
 
 export type FileInfoMetadata = z.infer<typeof fileInfoMetadataSchema>;
