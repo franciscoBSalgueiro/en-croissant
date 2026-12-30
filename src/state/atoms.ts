@@ -539,6 +539,7 @@ export const deckAtomFamily = atomFamily(
                 logs: [],
             },
             createZodStorage(practiceDataSchema, localStorage) as any as SyncStorage<PracticeData>, // TODO: fix types
+            { getOnInit: true },
         ),
 
     (a, b) => a.file === b.file && a.game === b.game,
