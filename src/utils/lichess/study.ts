@@ -28,19 +28,31 @@ export function splitLichessStudyPgn(pgn: string, studyId: string): LichessStudy
         .split(/\n\s*\n(?=\[Event )/)
         .map((chunk) => chunk.trim())
         .filter((chunk) => chunk.length > 0)
-        .map((chunk, i) => {
+        .map((chunk) => {
             const chapterUrl = getHeader(chunk, "ChapterURL") ?? "";
-            const chapterId =
-                chapterUrl.match(/study\/[a-zA-Z0-9]{8}\/([a-zA-Z0-9]{8})/)?.[1] ??
-                `chapter${i + 1}`;
+            const chapterId = chapterUrl.match(/study\/[a-zA-Z0-9]{8}\/([a-zA-Z0-9]{8})/)?.[1];
+            const chapterName = getHeader(chunk, "ChapterName") ?? "";
+            if (!chapterId) {
+                throw new Error(
+                    `Chapter "${chapterName}" has no valid ChapterURL header and cannot be identified reliably.`,
+                );
+            }
             return {
                 studyId,
                 chapterId,
                 studyName: getHeader(chunk, "StudyName") ?? studyId,
-                chapterName: getHeader(chunk, "ChapterName") ?? `Chapter ${i + 1}`,
+                chapterName: chapterName || chapterId,
                 pgn: `${chunk}\n`,
             };
         });
+}
+
+export async function hashPgn(pgn: string): Promise<string> {
+    const normalized = pgn.replace(/\r\n/g, "\n").trim();
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalized));
+    return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
 }
 
 export async function getLichessStudy(

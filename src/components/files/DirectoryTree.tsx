@@ -4,6 +4,7 @@ import {
   IconEye,
   IconFolder,
   IconFolderOpen,
+  IconRefresh,
   IconTarget,
   IconTrash,
 } from "@tabler/icons-react";
@@ -24,12 +25,14 @@ import {
   createContext,
   useContext,
 } from "react";
+import { useTranslation } from "react-i18next";
 import { activeTabAtom, deckAtomFamily, tabsAtom, expandedDirectoriesAtom } from "@/state/atoms";
 import { openFile } from "@/utils/files";
 import classes from "./DirectoryTree.module.css";
 import type { Directory, FileMetadata } from "./file";
 import { getStats } from "./opening";
 import { FileIcon } from "./FileIcon";
+import { useLichessStudySync } from "./useLichessStudySync";
 
 type DragContextType = {
   draggingPath: string | null;
@@ -288,6 +291,54 @@ function DirectoryNode({
   const dragContext = useContext(DragContext);
 
   const [isDraggingNode, setIsDraggingNode] = useState(false);
+  const { t } = useTranslation();
+  const syncStudy = useLichessStudySync();
+  const documentDir = dragContext?.documentDir;
+
+  const studySource = node.type === "file" ? node.metadata.source : undefined;
+  const directoryStudyIds =
+    node.type === "directory"
+      ? [
+          ...new Set(
+            node.children.flatMap((c) =>
+              c.type === "file" && c.metadata.source ? [c.metadata.source.studyId] : [],
+            ),
+          ),
+        ]
+      : [];
+
+  const runStudySync = async (studyId: string, chapterId?: string) => {
+    if (!documentDir) return;
+    await syncStudy({ studyId, chapterId, documentDir });
+    await refreshDirectory();
+  };
+
+  const studyMenuItems = documentDir
+    ? [
+        ...(studySource
+          ? [
+              {
+                key: "lichess-update-chapter",
+                icon: <IconRefresh size={16} />,
+                title: t("Import.Study.UpdateChapter"),
+                onClick: () => void runStudySync(studySource.studyId, studySource.chapterId),
+              },
+              {
+                key: "lichess-update-study",
+                icon: <IconRefresh size={16} />,
+                title: t("Import.Study.UpdateStudy"),
+                onClick: () => void runStudySync(studySource.studyId),
+              },
+            ]
+          : []),
+        ...directoryStudyIds.map((studyId) => ({
+          key: `lichess-update-study-${studyId}`,
+          icon: <IconRefresh size={16} />,
+          title: t("Import.Study.UpdateStudy"),
+          onClick: () => void runStudySync(studyId),
+        })),
+      ]
+    : [];
 
   useEffect(() => {
     if (!dragContext || node.type !== "directory") {
@@ -454,6 +505,7 @@ function DirectoryNode({
                 void handleOpenFile(node);
               },
             },
+            ...studyMenuItems,
             {
               key: "delete-file",
               icon: <IconTrash size={16} />,

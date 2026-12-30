@@ -17,6 +17,7 @@ export const fileInfoMetadataSchema = z.object({
             studyId: z.string(),
             chapterId: z.string(),
             importedAt: z.number(),
+            pgnHash: z.string().optional(),
         })
         .optional(),
 });

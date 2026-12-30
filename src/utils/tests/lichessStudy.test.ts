@@ -23,27 +23,29 @@ const STUDY_PGN = `[Event "Repertoire: Sicilian"]
 `;
 
 describe("lichess study", () => {
-  test("parses study ids from urls", () => {
-    expect(parseLichessStudyId("AbCd1234")).toBe("AbCd1234");
-    expect(parseLichessStudyId("https://lichess.org/study/AbCd1234")).toBe("AbCd1234");
-    expect(parseLichessStudyId("https://lichess.org/study/AbCd1234/Chap0001#3")).toBe("AbCd1234");
-    expect(parseLichessStudyId("https://lichess.org/abc")).toBeNull();
-  });
-
-  test("splits a study into chapters", () => {
-    const chapters = splitLichessStudyPgn(STUDY_PGN, "AbCd1234");
-    expect(chapters).toHaveLength(2);
-    expect(chapters[0]).toMatchObject({
-      studyName: "Repertoire",
-      chapterName: "Sicilian",
-      chapterId: "Chap0001",
+    test("parses study ids from urls", () => {
+        expect(parseLichessStudyId("AbCd1234")).toBe("AbCd1234");
+        expect(parseLichessStudyId("https://lichess.org/study/AbCd1234")).toBe("AbCd1234");
+        expect(parseLichessStudyId("https://lichess.org/study/AbCd1234/Chap0001#3")).toBe(
+            "AbCd1234",
+        );
+        expect(parseLichessStudyId("https://lichess.org/abc")).toBeNull();
     });
-    expect(chapters[0].pgn).toContain("(1... e5 2. Nf3)");
-    expect(chapters[1].chapterId).toBe("Chap0002");
-    expect(chapters[1].pgn.startsWith("[Event")).toBe(true);
-  });
 
-  test("sanitizes filenames", () => {
-    expect(sanitizeFilename('a/b:c*  "d"')).toBe("a_b_c_ _d_");
-  });
+    test("splits a study into chapters", () => {
+        const chapters = splitLichessStudyPgn(STUDY_PGN, "AbCd1234");
+        expect(chapters).toHaveLength(2);
+        expect(chapters[0]).toMatchObject({
+            studyName: "Repertoire",
+            chapterName: "Sicilian",
+            chapterId: "Chap0001",
+        });
+        expect(chapters[0].pgn).toContain("(1... e5 2. Nf3)");
+        expect(chapters[1].chapterId).toBe("Chap0002");
+        expect(chapters[1].pgn.startsWith("[Event")).toBe(true);
+    });
+
+    test("sanitizes filenames", () => {
+        expect(sanitizeFilename('a/b:c*  "d"')).toBe("a_b_c_ _d_");
+    });
 });

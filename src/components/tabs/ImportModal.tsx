@@ -16,7 +16,7 @@ import { notifications } from "@mantine/notifications";
 import { useLoaderData } from "@tanstack/react-router";
 import { resolve, tempDir } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
-import { exists, mkdir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { makeFen, parseFen } from "chessops/fen";
 import { useAtomValue, useStore } from "jotai";
 import { useState } from "react";
@@ -35,12 +35,13 @@ import { chessopsError } from "@/utils/chessops";
 import { createFile, openFile } from "@/utils/files";
 import { getGameFromUrl } from "@/utils/import";
 import { importImage } from "@/utils/importImage";
-import { getLichessStudy, parseLichessStudyId, sanitizeFilename } from "@/utils/lichess/study";
+import { parseLichessStudyId } from "@/utils/lichess/study";
 import { finishTabImport, isInTempDir, type Tab } from "@/utils/tabs";
 import { defaultTree, getGameName } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import GenericCard from "../common/GenericCard";
 import ImportImageButton from "../common/ImportImageButton";
+import { useLichessStudySync } from "../files/useLichessStudySync";
 import type { FileMetadata, FileType } from "../files/file";
 import { getHomePaste } from "./homePaste";
 
@@ -84,6 +85,7 @@ export default function ImportModal({
   const [studyInput, setStudyInput] = useState("");
   const sessions = useAtomValue(sessionsAtom);
   const lichessToken = sessions.find((s) => s.lichess?.accessToken)?.lichess?.accessToken;
+  const syncStudy = useLichessStudySync();
 
   async function importLichessStudy() {
     const studyId = parseLichessStudyId(studyInput);
@@ -91,40 +93,11 @@ export default function ImportModal({
       setError(t("Import.Study.InvalidUrl"));
       return;
     }
-    const chapters = await getLichessStudy(studyId, lichessToken);
-    if (chapters.length === 0) {
-      setError(t("Import.Study.NoChapters"));
-      return;
+    const result = await syncStudy({ studyId, documentDir });
+    if (result) {
+      setStudyInput("");
+      setOpenModal(false);
     }
-    const dir = await resolve(documentDir, sanitizeFilename(chapters[0].studyName));
-    if (!(await exists(dir))) {
-      await mkdir(dir, { recursive: true });
-    }
-    let imported = 0;
-    const skipped: string[] = [];
-    for (const chapter of chapters) {
-      const result = await createFile({
-        filename: sanitizeFilename(chapter.chapterName),
-        filetype: "repertoire",
-        pgn: chapter.pgn,
-        dir,
-        source: {
-          kind: "lichess-study",
-          studyId: chapter.studyId,
-          chapterId: chapter.chapterId,
-          importedAt: Date.now(),
-        },
-      });
-      if (result.isErr) skipped.push(chapter.chapterName);
-      else imported++;
-    }
-    notifications.show({
-      color: skipped.length ? "yellow" : "green",
-      title: chapters[0].studyName,
-      message: t("Import.Study.Result", { imported, skipped: skipped.length }),
-    });
-    setStudyInput("");
-    setOpenModal(false);
   }
 
   function selectImportType(type: ImportType) {
