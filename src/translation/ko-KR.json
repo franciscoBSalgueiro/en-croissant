@@ -392,6 +392,8 @@
     "Home.Card.ImportGame.Title": "게임 불러오기",
     "Home.Card.NewRepertoire.Color": "다음으로 플레이",
     "Home.Card.NewRepertoire.Desc": "오프닝 레퍼토리를 쌓고 연습하세요",
+    "Home.Card.NewRepertoire.Empty": "",
+    "Home.Card.NewRepertoire.FromLichess": "",
     "Home.Card.NewRepertoire.NamePlaceholder": "레퍼토리 이름 입력",
     "Home.Card.NewRepertoire.Title": "새 레퍼토리",
     "Home.Card.PlayChess.Desc": "엔진이나 친구와 대국하세요",

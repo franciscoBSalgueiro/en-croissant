@@ -379,6 +379,8 @@
     "Home.Card.ImportGame.Title": "Spiel importieren",
     "Home.Card.NewRepertoire.Color": "Farbe",
     "Home.Card.NewRepertoire.Desc": "Anlegen eines Repertoires",
+    "Home.Card.NewRepertoire.Empty": "Leer",
+    "Home.Card.NewRepertoire.FromLichess": "Aus Lichess-Studie",
     "Home.Card.NewRepertoire.NamePlaceholder": "",
     "Home.Card.NewRepertoire.Title": "Repertoire erstellen",
     "Home.Card.PlayChess.Desc": "Gegen eine Engine oder einen Freund spielen",

@@ -385,6 +385,8 @@
     "Home.Card.ImportGame.Title": "Імпорт гри",
     "Home.Card.NewRepertoire.Color": "",
     "Home.Card.NewRepertoire.Desc": "",
+    "Home.Card.NewRepertoire.Empty": "",
+    "Home.Card.NewRepertoire.FromLichess": "",
     "Home.Card.NewRepertoire.NamePlaceholder": "",
     "Home.Card.NewRepertoire.Title": "",
     "Home.Card.PlayChess.Desc": "Грайте проти движка або друга",

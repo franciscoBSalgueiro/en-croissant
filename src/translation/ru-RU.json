@@ -401,6 +401,8 @@
     "Home.Card.ImportGame.Title": "Импорт игры",
     "Home.Card.NewRepertoire.Color": "За",
     "Home.Card.NewRepertoire.Desc": "Создавайте и тренируйте свой дебютный репертуар",
+    "Home.Card.NewRepertoire.Empty": "",
+    "Home.Card.NewRepertoire.FromLichess": "",
     "Home.Card.NewRepertoire.NamePlaceholder": "Введите название репертуара",
     "Home.Card.NewRepertoire.Title": "Новый репертуар",
     "Home.Card.PlayChess.Desc": "Играйте против движка или друга",

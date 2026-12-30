@@ -406,6 +406,8 @@
     "Home.Card.ImportGame.Title": "استيراد مباراة",
     "Home.Card.NewRepertoire.Color": "اللون",
     "Home.Card.NewRepertoire.Desc": "بناء ذخيرة افتتاحياتك والتدرب عليها",
+    "Home.Card.NewRepertoire.Empty": "",
+    "Home.Card.NewRepertoire.FromLichess": "",
     "Home.Card.NewRepertoire.NamePlaceholder": "أدخل اسم الذخيرة",
     "Home.Card.NewRepertoire.Title": "ذخيرة جديدة",
     "Home.Card.PlayChess.Desc": "العب ضد محرك أو صديق",

@@ -397,6 +397,8 @@
     "Home.Card.ImportGame.Title": "Importa partita",
     "Home.Card.NewRepertoire.Color": "Seleziona colore",
     "Home.Card.NewRepertoire.Desc": "Costruisci e pratica il tuo repertorio aperture",
+    "Home.Card.NewRepertoire.Empty": "",
+    "Home.Card.NewRepertoire.FromLichess": "",
     "Home.Card.NewRepertoire.NamePlaceholder": "Aggiungi nome repertorio",
     "Home.Card.NewRepertoire.Title": "Nome repertorio",
     "Home.Card.PlayChess.Desc": "Giochi contro un motore o un amico",

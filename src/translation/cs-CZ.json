@@ -400,6 +400,8 @@
     "Home.Card.ImportGame.Title": "Import partie",
     "Home.Card.NewRepertoire.Color": "Pro",
     "Home.Card.NewRepertoire.Desc": "Vytvořte si repertoár zahájení a procvičujte ho",
+    "Home.Card.NewRepertoire.Empty": "",
+    "Home.Card.NewRepertoire.FromLichess": "",
     "Home.Card.NewRepertoire.NamePlaceholder": "Zadejte název repertoáru",
     "Home.Card.NewRepertoire.Title": "Nový repertoár",
     "Home.Card.PlayChess.Desc": "Hrajte proti enginu nebo kamarádovi",

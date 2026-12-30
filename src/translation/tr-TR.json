@@ -393,6 +393,8 @@
     "Home.Card.ImportGame.Title": "Oyun içe aktar",
     "Home.Card.NewRepertoire.Color": "Renk",
     "Home.Card.NewRepertoire.Desc": "Açılış repertuvarınızı oluşturun ve çalışın",
+    "Home.Card.NewRepertoire.Empty": "",
+    "Home.Card.NewRepertoire.FromLichess": "",
     "Home.Card.NewRepertoire.NamePlaceholder": "Repertuvar adını girin",
     "Home.Card.NewRepertoire.Title": "Yeni Repertuvar",
     "Home.Card.PlayChess.Desc": "Motora veya bir arkadaşa karşı oyna",

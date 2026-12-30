@@ -393,6 +393,8 @@
     "Home.Card.ImportGame.Title": "Import Game",
     "Home.Card.NewRepertoire.Color": "",
     "Home.Card.NewRepertoire.Desc": "Build and practise your openings",
+    "Home.Card.NewRepertoire.Empty": "Empty",
+    "Home.Card.NewRepertoire.FromLichess": "From Lichess study",
     "Home.Card.NewRepertoire.NamePlaceholder": "",
     "Home.Card.NewRepertoire.Title": "",
     "Home.Card.PlayChess.Desc": "Play against an engine or a friend",
