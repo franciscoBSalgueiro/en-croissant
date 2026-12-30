@@ -1,3 +1,4 @@
+import { hasNeoSound } from "@/utils/localTheme";
 import { practiceStorage } from "./practiceStorage";
 import type { MantineColor } from "@mantine/core";
 import { resolve } from "@tauri-apps/api/path";
@@ -232,7 +233,7 @@ export const showCoordinatesAtom = atomWithStorage<"no" | "edge" | "all">(
 );
 export const soundCollectionAtom = atomWithStorage<string>(
     "sound-collection",
-    "standard",
+    hasNeoSound ? "neo" : "standard",
     undefined,
     {
         getOnInit: true,

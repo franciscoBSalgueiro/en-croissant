@@ -1,3 +1,5 @@
+import { playGameCue } from "@/utils/sound";
+import { resultCue } from "@/utils/gameCues";
 import {
   ActionIcon,
   Box,
@@ -282,6 +284,17 @@ function BoardGame() {
     return moves;
   }
 
+  const finished = useRef(false);
+  const announceResult = useCallback((result: GameResult) => {
+    if (finished.current) return;
+    finished.current = true;
+    const home = players.white.type === players.black.type
+      ? store.getState().headers.orientation ?? "white"
+      : players.white.type === "human" ? "white" : "black";
+    const cue = resultCue(gameResultToOutcome(result), home);
+    if (cue) playGameCue(cue);
+  }, [players, store]);
+
   async function startGame() {
     const playerSettings = getPlayers();
     setPlayers(playerSettings);
@@ -322,6 +335,8 @@ function BoardGame() {
     try {
       const result = await commands.startGame(newGameId, config);
       const state = unwrap(result);
+      finished.current = false;
+      playGameCue("start");
 
       setWhiteTime(state.whiteTime !== null ? Number(state.whiteTime) : null);
       setBlackTime(state.blackTime !== null ? Number(state.blackTime) : null);
@@ -494,6 +509,7 @@ function BoardGame() {
       pendingMovesRef.current = null;
       pendingTimesRef.current = null;
 
+      announceResult(payload.result);
       syncTreeWithMovesRef.current(mapBackendMoves(payload.moves));
 
       setGameState("gameOver");
@@ -509,13 +525,16 @@ function BoardGame() {
       unlistenClock.then((f) => f());
       unlistenGameOver.then((f) => f());
     };
-  }, [gameId, gameState, scheduleUpdate, setGameState, setResult]);
+  }, [gameId, gameState, scheduleUpdate, setGameState, setResult, announceResult]);
 
   useEffect(() => {
     if (gameState === "playing" && gameId) {
       commands.getGameState(gameId).then((result) => {
         if (result.status === "ok") {
           const state = result.data;
+          if (typeof state.status === "object" && "finished" in state.status) {
+            announceResult(state.status.finished.result);
+          }
 
           syncTreeWithMovesRef.current(mapBackendMoves(state.moves));
 
@@ -531,7 +550,7 @@ function BoardGame() {
         }
       });
     }
-  }, [gameId, gameState, setGameState, setResult]);
+  }, [gameId, gameState, setGameState, setResult, announceResult]);
 
   const movable = useMemo(() => {
     if (players.white.type === "human" && players.black.type === "human") {

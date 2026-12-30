@@ -1,3 +1,4 @@
+import { neoStyle } from "@/utils/localTheme";
 import {
   Box,
   Combobox,
@@ -20,6 +21,7 @@ type Item = {
 };
 
 const pieceSets2d: Item[] = [
+  ...(neoStyle ? [{ label: "Neo Classic", value: "neoClassic" }] : []),
   { label: "Alpha", value: "alpha" },
   { label: "Anarcandy", value: "anarcandy" },
   { label: "California", value: "california" },

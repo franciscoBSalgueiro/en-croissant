@@ -1,3 +1,5 @@
+import { moveCue, type GameCue, type Side } from "./gameCues";
+import { neoSound } from "./localTheme";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { resolveResource } from "@tauri-apps/api/path";
 import { platform } from "@tauri-apps/plugin-os";
@@ -70,16 +72,31 @@ async function getSoundServerPort(): Promise<number> {
     throw new Error("Failed to get sound server port");
 }
 
-export function playSound(capture: boolean, check: boolean, castles = false, checkmate = false) {
+export function playGameCue(event: GameCue) {
+    playSound(false, false, false, false, { event });
+}
+
+export function playSound(
+    capture: boolean,
+    check: boolean,
+    castles = false,
+    checkmate = false,
+    context: { san?: string; side?: Side; home?: Side; event?: GameCue } = {},
+) {
+    const store = getDefaultStore();
+    const selected = store.get(soundCollectionAtom);
+    const clip = selected === "neo"
+        ? neoSound(context.event ?? moveCue(context.san ?? "", context.side, context.home))
+        : undefined;
+    if (context.event && !clip) return;
     // only play at most 1 sound every 75ms
     const now = Date.now();
-    if (now - lastTime < 75) {
+    if (!context.event && now - lastTime < 75) {
         return;
     }
     lastTime = now;
 
-    const store = getDefaultStore();
-    const collection = store.get(soundCollectionAtom);
+    const collection = selected === "neo" ? "standard" : selected;
     const volume = store.get(soundVolumeAtom);
 
     const type = getSoundType(capture, check, castles, checkmate);
@@ -108,6 +125,10 @@ export function playSound(capture: boolean, check: boolean, castles = false, che
         });
     };
 
+    if (clip) {
+        playWithUrls([clip]);
+        return;
+    }
     if (isLinux()) {
         getSoundServerPort()
             .then((port) => {

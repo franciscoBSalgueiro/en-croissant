@@ -151,6 +151,7 @@ function PuzzleBoard({
         />
         <Chessground
           animation={{
+            duration: 150,
             enabled: true,
           }}
           coordinates={showCoordinates !== "no"}

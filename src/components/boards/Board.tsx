@@ -511,7 +511,7 @@ function Board({
                 setBoardFen={setBoardFen}
                 orientation={orientation}
                 fen={currentNode.fen}
-                animation={{ enabled: !editingMode }}
+                animation={{ enabled: !editingMode, duration: 150 }}
                 coordinates={showCoordinates !== "no"}
                 coordinatesOnSquares={showCoordinates === "all"}
                 movable={{

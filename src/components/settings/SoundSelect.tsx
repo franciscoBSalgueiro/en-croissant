@@ -1,3 +1,4 @@
+import { hasNeoSound } from "@/utils/localTheme";
 import { Combobox, Group, Input, InputBase, ScrollArea, Text, useCombobox } from "@mantine/core";
 import { useAtom } from "jotai";
 import { useTranslation } from "react-i18next";
@@ -10,6 +11,7 @@ type Item = {
 };
 
 const soundCollections: Item[] = [
+  ...(hasNeoSound ? [{ label: "Neo Classic", value: "neo" }] : []),
   { label: "Futuristic", value: "futuristic" },
   { label: "Lisp", value: "lisp" },
   { label: "NES", value: "nes" },
