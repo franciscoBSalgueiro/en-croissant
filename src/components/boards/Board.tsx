@@ -563,7 +563,7 @@ function Board({
                   select: (key) => {
                     if (editingMode && selectedPiece) {
                       const square = parseSquare(key);
-                      if (square) {
+                      if (square !== undefined) {
                         const setup = parseFen(currentNode.fen).unwrap();
                         setup.board.set(square, selectedPiece);
                         setFen(makeFen(setup));
