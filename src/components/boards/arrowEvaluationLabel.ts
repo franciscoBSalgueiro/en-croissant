@@ -20,6 +20,24 @@ const LABEL_SPECS: Record<
     }
 > = {
     small: {
+        fontSize: 16,
+        height: 26,
+        characterWidth: 10,
+        horizontalPadding: 13,
+        minWidth: 44,
+        baseline: 5.5,
+        strokeWidth: 1.6,
+    },
+    medium: {
+        fontSize: 18,
+        height: 29,
+        characterWidth: 11,
+        horizontalPadding: 15,
+        minWidth: 48,
+        baseline: 6.5,
+        strokeWidth: 1.8,
+    },
+    large: {
         fontSize: 20,
         height: 32,
         characterWidth: 12,
@@ -27,24 +45,6 @@ const LABEL_SPECS: Record<
         minWidth: 52,
         baseline: 7,
         strokeWidth: 2,
-    },
-    medium: {
-        fontSize: 24,
-        height: 38,
-        characterWidth: 14,
-        horizontalPadding: 18,
-        minWidth: 60,
-        baseline: 9,
-        strokeWidth: 2.25,
-    },
-    large: {
-        fontSize: 28,
-        height: 44,
-        characterWidth: 16,
-        horizontalPadding: 20,
-        minWidth: 64,
-        baseline: 10,
-        strokeWidth: 2.5,
     },
 };
 

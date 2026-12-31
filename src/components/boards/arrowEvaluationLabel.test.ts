@@ -75,15 +75,15 @@ test("scales the badge, text, and border together for each size option", () => {
     const medium = renderArrowEvaluationSvg({ ...base, size: "medium" });
     const large = renderArrowEvaluationSvg({ ...base, size: "large" });
 
-    expect(small).toContain('width="76" height="32"');
-    expect(small).toContain('stroke-width="2"');
-    expect(small).toContain('font-size="20"');
+    expect(small).toContain('width="63" height="26"');
+    expect(small).toContain('stroke-width="1.6"');
+    expect(small).toContain('font-size="16"');
 
-    expect(medium).toContain('width="88" height="38"');
-    expect(medium).toContain('stroke-width="2.25"');
-    expect(medium).toContain('font-size="24"');
+    expect(medium).toContain('width="70" height="29"');
+    expect(medium).toContain('stroke-width="1.8"');
+    expect(medium).toContain('font-size="18"');
 
-    expect(large).toContain('width="100" height="44"');
-    expect(large).toContain('stroke-width="2.5"');
-    expect(large).toContain('font-size="28"');
+    expect(large).toContain('width="76" height="32"');
+    expect(large).toContain('stroke-width="2"');
+    expect(large).toContain('font-size="20"');
 });

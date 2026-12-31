@@ -26,5 +26,5 @@
   fill: currentColor;
   font-family: var(--mantine-font-family-monospace);
   font-weight: 700;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.025em;
 }
