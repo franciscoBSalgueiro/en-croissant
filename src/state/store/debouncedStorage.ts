@@ -1,3 +1,4 @@
+import { gameStorage } from "@/state/practiceStorage";
 import { type PersistStorage, type StorageValue } from "zustand/middleware";
 
 const DEBOUNCE_MS = 300;
@@ -16,7 +17,7 @@ function flush() {
 
     for (const [name, value] of entries) {
         try {
-            sessionStorage.setItem(name, JSON.stringify(value));
+            gameStorage.setItem(name, JSON.stringify(value));
         } catch (err) {
             console.warn(`Failed to persist "${name}" to sessionStorage:`, err);
         }
@@ -65,7 +66,7 @@ export function createDebouncedSessionStorage<S>(delay = DEBOUNCE_MS) {
             }
 
             try {
-                const stored = sessionStorage.getItem(name);
+                const stored = gameStorage.getItem(name);
                 return stored ? (JSON.parse(stored) as StorageValue<S>) : null;
             } catch (err) {
                 console.warn(`Failed to read "${name}" from sessionStorage:`, err);
@@ -79,7 +80,7 @@ export function createDebouncedSessionStorage<S>(delay = DEBOUNCE_MS) {
         removeItem: (name) => {
             pendingWrites.delete(name);
             try {
-                sessionStorage.removeItem(name);
+                gameStorage.removeItem(name);
             } catch (err) {
                 console.warn(`Failed to remove "${name}" from sessionStorage:`, err);
             }

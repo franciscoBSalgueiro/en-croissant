@@ -1,0 +1,21 @@
+.move-review {
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: 8px;
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.move-review header { display: flex; align-items: center; justify-content: space-between; padding: .45rem .7rem; }
+.move-review button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+.move-review header button { border-radius: 6px; padding: .25rem .5rem; }
+.move-review button:hover, .move-review button[aria-pressed=true] { background: var(--mantine-color-default-hover); }
+.review-list { max-height: 16rem; overflow: auto; }
+.review-list p { padding-inline: .8rem; }
+.review-list button {
+  width: 100%; display: grid; grid-template-columns: 1.5rem 1fr 1.25fr auto; align-items: center;
+  text-align: left; gap: .5rem; padding: .45rem .65rem; border-top: 1px solid var(--mantine-color-default-border);
+}
+.review-list button[aria-current] { background: var(--mantine-primary-color-light); box-shadow: inset 3px 0 var(--mantine-primary-color-filled); }
+.review-list button span:last-child { text-align: right; }
+.review-list small { display: block; color: var(--mantine-color-dimmed); }
+.grade-mark { display: grid; place-items: center; border-radius: 50%; color: white; font-weight: 800; width: 1.5rem; height: 1.5rem; }

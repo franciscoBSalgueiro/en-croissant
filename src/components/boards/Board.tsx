@@ -52,13 +52,14 @@ import { keyMapAtom } from "@/state/keybinds";
 import classes from "@/styles/Chessboard.module.css";
 import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { getMoveDestination, getVariationLine } from "@/utils/chess";
-import { chessopsError, forceEnPassant, positionFromFen } from "@/utils/chessops";
+import { chessopsError, forceEnPassant, positionFromFen, squareToCoordinates } from "@/utils/chessops";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
 import ShowMaterial from "../common/ShowMaterial";
 import { TreeStateContext } from "../common/TreeStateContext";
 import FideInfo from "../databases/FideInfo";
 import { updateCardPerformance } from "../files/opening";
 import { arrowColors } from "../panels/analysis/BestMoves";
+import { reviewGrade } from "@/utils/review";
 import AnnotationHint from "./AnnotationHint";
 import { renderArrowEvaluationSvg } from "./arrowEvaluationLabel";
 import { BoardBar } from "./BoardBar";
@@ -336,9 +337,12 @@ function Board({
 
   const awaitingMove = practicing && practiceState.phase === "waiting";
   if (!awaitingMove && currentNode.shapes.length > 0) {
-    shapes = shapes.concat(currentNode.shapes);
+    shapes = shapes.concat(currentNode.shapes.filter((shape) => is3d || shape.dest));
   }
 
+  const highlighted = !is3d && !awaitingMove
+    ? currentNode.shapes.filter((shape) => !shape.dest)
+    : [];
   const hasClock =
     whiteTime !== undefined ||
     blackTime !== undefined ||
@@ -389,12 +393,19 @@ function Board({
   useHotkeys(keyMap.TOGGLE_EVAL_BAR.keys, () => setEvalOpen((e) => !e));
 
   const square = getMoveDestination(currentNode);
+  const grade = !practicing && !editingMode && (currentNode.generatedGrade || !currentNode.annotations.some(isBasicAnnotation))
+    ? reviewGrade(currentNode.generatedGrade, currentNode.san, currentNode.reviewBest)
+    : undefined;
 
   const lastMove =
     currentNode.move && square !== undefined
       ? [chessgroundMove(currentNode.move)[0], makeSquare(square)!]
       : undefined;
 
+  const mate = pos?.isCheckmate();
+  const evaluation = mate
+    ? { value: { type: "mate" as const, value: turn === "white" ? -1 : 1 }, wdl: null }
+    : currentNode.score;
   const topPlayer = orientation === "white" ? headers.black : headers.white;
   const bottomPlayer = orientation === "white" ? headers.white : headers.black;
 
@@ -450,15 +461,16 @@ function Board({
             gap="sm"
           >
             {showComments &&
-              currentNode.annotations.length > 0 &&
+              (grade || currentNode.annotations.length > 0) &&
               currentNode.move &&
               square !== undefined && (
-                <Box pl="2.5rem" w="100%" h="100%" pos="absolute">
+                <Box pl="calc(25px + var(--mantine-spacing-sm))" w="100%" h="100%" pos="absolute" style={{ pointerEvents: "none" }}>
                   <Box pos="relative" w="100%" h="100%">
                     <AnnotationHint
                       orientation={orientation}
                       square={square}
-                      annotation={currentNode.annotations[0]}
+                      grade={grade}
+                      annotation={currentNode.annotations[0] ?? ""}
                     />
                   </Box>
                 </Box>
@@ -483,7 +495,7 @@ function Board({
                   </ActionIcon>
                 </Center>
               )}
-              {evalOpen && <EvalBar score={currentNode.score || null} orientation={orientation} />}
+              {evalOpen && <EvalBar score={evaluation} orientation={orientation} mate={mate} />}
             </Box>
             <Box
               style={
@@ -509,6 +521,20 @@ function Board({
                 }
               }}
             >
+              {highlighted.map(({ orig, brush }) => {
+                const square = parseSquare(orig);
+                if (square === undefined) return null;
+                const { file, rank } = squareToCoordinates(square, orientation);
+                const color = brush === "red" ? "#fa4141" : brush === "blue" ? "#3698ff"
+                  : brush === "yellow" ? "#ffce32" : "#42c573";
+                return (
+                  <span key={orig} aria-hidden style={{
+                    position: "absolute", zIndex: 3, width: "12.5%", height: "12.5%",
+                    left: (file - 1) * 12.5 + "%", bottom: (rank - 1) * 12.5 + "%",
+                    pointerEvents: "none", background: color, opacity: .3,
+                  }} />
+                );
+              })}
               <PromotionModal
                 pendingMove={pendingMove}
                 cancelMove={() => setPendingMove(null)}

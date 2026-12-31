@@ -67,6 +67,11 @@ function gradeMove(
 ) {
     const result = analysis[ply]!;
     const previousMoves = analysis[ply - 1]?.best ?? [];
+    if (parent && previousMoves[0]?.sanMoves[0] && !report.manualGrades?.[ply]) {
+        node.reviewBest = previousMoves[0].sanMoves[0];
+    } else {
+        delete node.reviewBest;
+    }
     const grade = getAnnotation(
         analysis[ply - 2]?.best[0]?.score.value ?? null,
         previousMoves[0]?.score.value ?? null,

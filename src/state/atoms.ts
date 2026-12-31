@@ -1,3 +1,5 @@
+import { hasNeoSound } from "@/utils/localTheme";
+import { practiceStorage } from "./practiceStorage";
 import type { MantineColor } from "@mantine/core";
 import { resolve } from "@tauri-apps/api/path";
 import { exists, mkdir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
@@ -220,7 +222,7 @@ export const flipBoardAfterMoveAtom = atomWithStorage<boolean>("flip-board-after
 export const enableBoardScrollAtom = atomWithStorage<boolean>("board-scroll", true);
 export const materialDisplayAtom = atomWithStorage<"diff" | "all" | "none">(
     "material-display",
-    "diff",
+    "all",
 );
 export const defaultPanelTabAtom = atomWithStorage<"analysis" | "database" | "annotate" | "info">(
     "default-panel-tab",
@@ -237,13 +239,15 @@ export const showCoordinatesAtom = atomWithStorage<"no" | "edge" | "all">(
 );
 export const soundCollectionAtom = atomWithStorage<string>(
     "sound-collection",
-    "standard",
+    hasNeoSound ? "neo" : "standard",
     undefined,
     {
         getOnInit: true,
     },
 );
 
+export const clockWarningsAtom = atomWithStorage("clock-warnings", true);
+export const victoryEffectsAtom = atomWithStorage("victory-effects", true);
 export const soundVolumeAtom = atomWithStorage<number>("sound-volume", 0.8, undefined, {
     getOnInit: true,
 });
@@ -526,7 +530,7 @@ const reviewLogSchema = z
     })
     .passthrough();
 
-const practiceDataSchema = z.object({
+export const practiceDataSchema = z.object({
     positions: positionSchema.array(),
     logs: reviewLogSchema.array(),
 });
@@ -544,7 +548,8 @@ export const deckAtomFamily = atomFamily(
                 positions: [],
                 logs: [],
             },
-            createZodStorage(practiceDataSchema, localStorage) as any as SyncStorage<PracticeData>, // TODO: fix types
+            createZodStorage(practiceDataSchema, practiceStorage) as unknown as SyncStorage<PracticeData>,
+            { getOnInit: true },
         ),
 
     (a, b) => a.file === b.file && a.game === b.game,

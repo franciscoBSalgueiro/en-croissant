@@ -50,7 +50,7 @@ function getBoardCoordinateColors(boardImage: string): {
   );
 }
 
-const PIECE_ANIMATION_MS = { none: 0, fast: 120, normal: 200, slow: 400 };
+const PIECE_ANIMATION_MS = { none: 0, fast: 120, normal: 150, slow: 400 };
 
 export function pieceAnimation(
   speed: keyof typeof PIECE_ANIMATION_MS,
@@ -98,6 +98,7 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
     if (api) {
       api.set({
         ...props,
+        animation: pieceAnimation(animationSpeed, props.animation),
         events: {
           ...props.events,
           change: () => {
@@ -132,7 +133,7 @@ export function Chessground({ ref, ...props }: ChessgroundProps) {
       });
       setApi(chessgroundApi);
     }
-  }, [api, props, boardRef]);
+  }, [api, props, boardRef, animationSpeed]);
 
   useEffect(() => {
     api?.set({

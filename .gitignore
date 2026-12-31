@@ -28,3 +28,6 @@ tsconfig.tsbuildinfo
 *.sw?
 
 src-tauri/gen/
+
+# Personal piece artwork and sound recordings
+/src/local-neo/

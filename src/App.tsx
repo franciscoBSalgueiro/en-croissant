@@ -1,3 +1,4 @@
+import { neoStyle } from "@/utils/localTheme";
 import {
   ActionIcon,
   Autocomplete,
@@ -317,10 +318,14 @@ export default function App() {
 
   return (
     <DndProvider backend={HTML5Backend}>
-      <link
-        rel="stylesheet"
-        href={`/pieces${is3d ? "-3d" : ""}/${getPieceSet(pieceSet, is3d)}.css`}
-      />
+      {!is3d && pieceSet === "neoClassic" && neoStyle ? (
+        <style>{neoStyle}</style>
+      ) : (
+        <link
+          rel="stylesheet"
+          href={`/pieces${is3d ? "-3d" : ""}/${getPieceSet(pieceSet === "neoClassic" ? "staunty" : pieceSet, is3d)}.css`}
+        />
+      )}
 
       <MantineProvider
         cssVariablesResolver={v8CssVariablesResolver}
