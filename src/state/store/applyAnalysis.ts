@@ -5,6 +5,7 @@ import { makeSan } from "chessops/san";
 import type { MoveAnalysis } from "@/bindings";
 import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { positionFromFen } from "@/utils/chessops";
+import { buildExplanationEvidence } from "@/utils/explanation";
 import { getAnnotation } from "@/utils/score";
 import { createNode, type TreeNode, type TreeState } from "@/utils/treeReducer";
 
@@ -41,6 +42,9 @@ export function applyAnalysis(state: TreeState, analysis: Analysis, options?: Re
             if (!alreadyGraded && hasGradingContext(analysis, ply)) {
                 gradeMove(state.report, node, parent, analysis, ply, options?.showVariations);
             }
+            const evidence = buildExplanationEvidence(parent, node);
+            if (evidence) node.explanation = evidence;
+            else delete node.explanation;
             if (result.novelty && !state.report.manualNovelties?.[ply]) {
                 node.annotations.push("N");
             }

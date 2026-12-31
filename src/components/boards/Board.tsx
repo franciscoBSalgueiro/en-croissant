@@ -45,6 +45,7 @@ import {
   showConsecutiveArrowsAtom,
   showCoordinatesAtom,
   showDestsAtom,
+  showVisualExplanationsAtom,
   showVariationArrowsAtom,
   snapArrowsAtom,
 } from "@/state/atoms";
@@ -52,7 +53,12 @@ import { keyMapAtom } from "@/state/keybinds";
 import classes from "@/styles/Chessboard.module.css";
 import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { getMoveDestination, getVariationLine } from "@/utils/chess";
-import { chessopsError, forceEnPassant, positionFromFen, squareToCoordinates } from "@/utils/chessops";
+import {
+  chessopsError,
+  forceEnPassant,
+  positionFromFen,
+  squareToCoordinates,
+} from "@/utils/chessops";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
 import ShowMaterial from "../common/ShowMaterial";
 import { TreeStateContext } from "../common/TreeStateContext";
@@ -60,6 +66,8 @@ import FideInfo from "../databases/FideInfo";
 import { updateCardPerformance } from "../files/opening";
 import { arrowColors } from "../panels/analysis/BestMoves";
 import { reviewGrade } from "@/utils/review";
+import { buildMoveExplanation, type ExplanationArrow } from "@/utils/explanation";
+import { getNodeAtPath } from "@/utils/treeReducer";
 import AnnotationHint from "./AnnotationHint";
 import { renderArrowEvaluationSvg } from "./arrowEvaluationLabel";
 import { BoardBar } from "./BoardBar";
@@ -74,8 +82,18 @@ const MEDIUM_BRUSH = 7.5;
 const SMALL_BRUSH = 4;
 const BAR_HEIGHT = "1.9rem";
 
+function explanationBrush({ role, tone }: ExplanationArrow) {
+  if (role === "best") return "reviewBest";
+  if (role === "threat") return "reviewThreat";
+  if (tone === "bad") return "reviewBad";
+  if (tone === "warning") return "reviewWarn";
+  if (tone === "good") return "reviewGood";
+  return "reviewInfo";
+}
+
 interface ChessboardProps {
   editingMode: boolean;
+  analysisMode?: boolean;
   viewOnly?: boolean;
   disableVariations?: boolean;
   movable?: "both" | "white" | "black" | "turn" | "none";
@@ -91,6 +109,7 @@ interface ChessboardProps {
 
 function Board({
   editingMode,
+  analysisMode = false,
   viewOnly,
   disableVariations,
   movable = "turn",
@@ -111,6 +130,7 @@ function Board({
 
   const root = useStore(store, (s) => s.root);
   const rootFen = useStore(store, (s) => s.root.fen);
+  const position = useStore(store, (s) => s.position);
   const moves = useStore(
     store,
     useShallow((s) => getVariationLine(s.root, s.position)),
@@ -143,6 +163,7 @@ function Board({
   const showArrows = useAtomValue(showArrowsAtom);
   const showArrowEvaluations = useAtomValue(showArrowEvaluationsAtom);
   const arrowEvaluationSize = useAtomValue(arrowEvaluationSizeAtom);
+  const showVisualExplanations = useAtomValue(showVisualExplanationsAtom);
   const showVariationArrows = useAtomValue(showVariationArrowsAtom);
   const showConsecutiveArrows = useAtomValue(showConsecutiveArrowsAtom);
   const eraseDrawablesOnClick = useAtomValue(eraseDrawablesOnClickAtom);
@@ -150,6 +171,14 @@ function Board({
   const forcedEP = useAtomValue(forcedEnPassantAtom);
   const showCoordinates = useAtomValue(showCoordinatesAtom);
   const materialDisplay = useAtomValue(materialDisplayAtom);
+
+  const explanation = useMemo(() => {
+    if (!analysisMode || !showVisualExplanations || practicing || editingMode || !position.length) {
+      return null;
+    }
+    const parent = getNodeAtPath(root, position.slice(0, -1));
+    return buildMoveExplanation(parent, currentNode);
+  }, [analysisMode, showVisualExplanations, practicing, editingMode, position, root, currentNode]);
 
   let dests: Map<SquareName, SquareName[]> = pos ? chessgroundDests(pos) : new Map();
   if (forcedEP && pos) {
@@ -335,14 +364,33 @@ function Board({
     }
   }
 
+  if (explanation && !practicing && !editingMode) {
+    for (const arrow of explanation.arrows) {
+      if (
+        arrow.orig !== arrow.dest &&
+        !shapes.find((shape) => shape.orig === arrow.orig && shape.dest === arrow.dest)
+      ) {
+        shapes.push({
+          orig: arrow.orig,
+          dest: arrow.dest,
+          brush: explanationBrush(arrow),
+          modifiers: {
+            lineWidth: arrow.role === "threat" ? 6.5 : arrow.role === "best" ? 8 : 9,
+          },
+        });
+      }
+    }
+  }
+
   const awaitingMove = practicing && practiceState.phase === "waiting";
   if (!awaitingMove && currentNode.shapes.length > 0) {
     shapes = shapes.concat(currentNode.shapes.filter((shape) => is3d || shape.dest));
   }
 
-  const highlighted = !is3d && !awaitingMove
-    ? currentNode.shapes.filter((shape) => !shape.dest)
-    : [];
+  const highlighted =
+    !is3d && !awaitingMove ? currentNode.shapes.filter((shape) => !shape.dest) : [];
+  const explanationHighlights =
+    explanation && !is3d && !awaitingMove && !editingMode ? explanation.highlights : [];
   const hasClock =
     whiteTime !== undefined ||
     blackTime !== undefined ||
@@ -393,9 +441,12 @@ function Board({
   useHotkeys(keyMap.TOGGLE_EVAL_BAR.keys, () => setEvalOpen((e) => !e));
 
   const square = getMoveDestination(currentNode);
-  const grade = !practicing && !editingMode && (currentNode.generatedGrade || !currentNode.annotations.some(isBasicAnnotation))
-    ? reviewGrade(currentNode.generatedGrade, currentNode.san, currentNode.reviewBest)
-    : undefined;
+  const grade =
+    !practicing &&
+    !editingMode &&
+    (currentNode.generatedGrade || !currentNode.annotations.some(isBasicAnnotation))
+      ? reviewGrade(currentNode.generatedGrade, currentNode.san, currentNode.reviewBest)
+      : undefined;
 
   const lastMove =
     currentNode.move && square !== undefined
@@ -464,7 +515,13 @@ function Board({
               (grade || currentNode.annotations.length > 0) &&
               currentNode.move &&
               square !== undefined && (
-                <Box pl="calc(25px + var(--mantine-spacing-sm))" w="100%" h="100%" pos="absolute" style={{ pointerEvents: "none" }}>
+                <Box
+                  pl="calc(25px + var(--mantine-spacing-sm))"
+                  w="100%"
+                  h="100%"
+                  pos="absolute"
+                  style={{ pointerEvents: "none" }}
+                >
                   <Box pos="relative" w="100%" h="100%">
                     <AnnotationHint
                       orientation={orientation}
@@ -521,18 +578,65 @@ function Board({
                 }
               }}
             >
+              {explanationHighlights.map(({ square, tone }) => {
+                const parsed = parseSquare(square);
+                if (parsed === undefined) return null;
+                const { file, rank } = squareToCoordinates(parsed, orientation);
+                const color =
+                  tone === "bad"
+                    ? "#d63939"
+                    : tone === "warning"
+                      ? "#f08c00"
+                      : tone === "good"
+                        ? "#2f9e44"
+                        : "#228be6";
+                return (
+                  <span
+                    key={`explanation-${square}`}
+                    aria-hidden
+                    style={{
+                      position: "absolute",
+                      zIndex: 3,
+                      width: "12.5%",
+                      height: "12.5%",
+                      left: `${(file - 1) * 12.5}%`,
+                      bottom: `${(rank - 1) * 12.5}%`,
+                      pointerEvents: "none",
+                      background: color,
+                      opacity: 0.24,
+                      boxShadow: `inset 0 0 0 2px ${color}`,
+                    }}
+                  />
+                );
+              })}
               {highlighted.map(({ orig, brush }) => {
                 const square = parseSquare(orig);
                 if (square === undefined) return null;
                 const { file, rank } = squareToCoordinates(square, orientation);
-                const color = brush === "red" ? "#fa4141" : brush === "blue" ? "#3698ff"
-                  : brush === "yellow" ? "#ffce32" : "#42c573";
+                const color =
+                  brush === "red"
+                    ? "#fa4141"
+                    : brush === "blue"
+                      ? "#3698ff"
+                      : brush === "yellow"
+                        ? "#ffce32"
+                        : "#42c573";
                 return (
-                  <span key={orig} aria-hidden style={{
-                    position: "absolute", zIndex: 3, width: "12.5%", height: "12.5%",
-                    left: (file - 1) * 12.5 + "%", bottom: (rank - 1) * 12.5 + "%",
-                    pointerEvents: "none", background: color, opacity: .3,
-                  }} />
+                  <span
+                    key={orig}
+                    aria-hidden
+                    style={{
+                      position: "absolute",
+                      zIndex: 3,
+                      width: "12.5%",
+                      height: "12.5%",
+                      left: (file - 1) * 12.5 + "%",
+                      bottom: (rank - 1) * 12.5 + "%",
+                      pointerEvents: "none",
+                      background: color,
+                      opacity: 0.3,
+                    }}
+                  />
                 );
               })}
               <PromotionModal
@@ -632,6 +736,42 @@ function Board({
                   defaultSnapToValidMove: snapArrows,
                   autoShapes: shapes,
                   brushes: {
+                    reviewBad: {
+                      key: "reviewBad",
+                      color: "#d63939",
+                      opacity: 0.8,
+                      lineWidth: 9,
+                    },
+                    reviewWarn: {
+                      key: "reviewWarn",
+                      color: "#f08c00",
+                      opacity: 0.8,
+                      lineWidth: 9,
+                    },
+                    reviewGood: {
+                      key: "reviewGood",
+                      color: "#228be6",
+                      opacity: 0.78,
+                      lineWidth: 9,
+                    },
+                    reviewInfo: {
+                      key: "reviewInfo",
+                      color: "#228be6",
+                      opacity: 0.78,
+                      lineWidth: 9,
+                    },
+                    reviewBest: {
+                      key: "reviewBest",
+                      color: "#2f9e44",
+                      opacity: 0.82,
+                      lineWidth: 8,
+                    },
+                    reviewThreat: {
+                      key: "reviewThreat",
+                      color: "#f08c00",
+                      opacity: 0.75,
+                      lineWidth: 6.5,
+                    },
                     variation: {
                       key: "v",
                       color: "#9b59b6",

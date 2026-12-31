@@ -17,6 +17,11 @@ import { makeSan, parseSan } from "chessops/san";
 import { commands, type Outcome, type Score, type Token } from "@/bindings";
 import { ANNOTATION_INFO, isBasicAnnotation, NAG_INFO } from "./annotation";
 import { parseSanOrUci, positionFromFen } from "./chessops";
+import {
+    applyExplanationEvidence,
+    extractExplanationEvidence,
+    serializeExplanationEvidence,
+} from "./explanation";
 import { harmonicMean, isPrefix, mean } from "./misc";
 import { formatScore, getAccuracy, getCPLoss, INITIAL_SCORE, resolveMateScore } from "./score";
 import {
@@ -129,6 +134,10 @@ export function getMoveText(
                     })
                     .join(",")}]`;
             }
+        }
+
+        if (opt.comments && tree.explanation) {
+            content += `${serializeExplanationEvidence(tree.explanation)} `;
         }
 
         if (opt.comments && tree.comment !== "") {
@@ -396,7 +405,8 @@ export function innerParsePGN(
         const token = tokens[i];
 
         if (token.type === "Comment") {
-            const comment = parseComment(token.value);
+            const parsedEvidence = extractExplanationEvidence(token.value);
+            const comment = parseComment(parsedEvidence.text);
 
             if (comment.evaluation) {
                 root.depth = comment.evaluation.depth ?? null;
@@ -433,6 +443,7 @@ export function innerParsePGN(
             }
 
             if (comment.emt !== undefined) root.elapsedTime = comment.emt;
+            if (parsedEvidence.evidence) applyExplanationEvidence(root, parsedEvidence.evidence);
             // Preserve unrecognised directives and every comment on this node.
             root.comment = [root.comment, comment.text].filter(Boolean).join("\n");
         } else if (token.type === "ParenOpen") {

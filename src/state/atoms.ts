@@ -209,6 +209,12 @@ export const arrowEvaluationSizeAtom = atomWithStorage<ArrowEvaluationSize>(
     "arrow-evaluation-size",
     "small",
 );
+export const showMoveExplanationsAtom = atomWithStorage<boolean>("show-move-explanations", true);
+export const showVisualExplanationsAtom = atomWithStorage<boolean>(
+    "show-visual-explanations",
+    true,
+);
+export const showThreatAlertsAtom = atomWithStorage<boolean>("show-threat-alerts", true);
 export const showConsecutiveArrowsAtom = atomWithStorage<boolean>("show-consecutive-arrows", false);
 export const showVariationArrowsAtom = atomWithStorage<boolean>("show-variation-arrows", false);
 export const eraseDrawablesOnClickAtom = atomWithStorage<boolean>(
@@ -548,7 +554,10 @@ export const deckAtomFamily = atomFamily(
                 positions: [],
                 logs: [],
             },
-            createZodStorage(practiceDataSchema, practiceStorage) as unknown as SyncStorage<PracticeData>,
+            createZodStorage(
+                practiceDataSchema,
+                practiceStorage,
+            ) as unknown as SyncStorage<PracticeData>,
             { getOnInit: true },
         ),
 
