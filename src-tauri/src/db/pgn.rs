@@ -280,6 +280,7 @@ impl GameInProcessing<'_> {
 
     fn finish(mut self) -> StoredGame {
         self.close_variations();
+        self.annotations.date = preserved_date(&self.headers);
         StoredGame {
             annotations: self.annotations.encode(),
             headers: self.headers,
@@ -543,6 +544,27 @@ fn build_utc_timestamp(date: Option<&str>, time: Option<&str>) -> Option<i64> {
     let micros = dt.and_utc().timestamp_micros();
 
     Some(micros)
+}
+
+/// Keeps the exact Date tag when the timestamp can only store a normalized
+/// version of it. Complete dates can be reconstructed and need no extra copy.
+fn preserved_date(headers: &Headers) -> Option<String> {
+    let raw = headers.date.as_ref()?.trim();
+    if raw.is_empty() || !raw.chars().any(|ch| ch.is_ascii_digit()) {
+        return None;
+    }
+
+    // When UTCDate is present it remains the canonical indexed/export date.
+    if headers.utc_date.is_some() {
+        return None;
+    }
+
+    let canonical = parse_pgn_datetime(raw, None).map(|date| date.format("%Y.%m.%d").to_string());
+    if canonical.as_deref() == Some(raw) {
+        None
+    } else {
+        Some(raw.to_owned())
+    }
 }
 
 fn parse_pgn_datetime(date: &str, time: Option<&str>) -> Option<chrono::NaiveDateTime> {

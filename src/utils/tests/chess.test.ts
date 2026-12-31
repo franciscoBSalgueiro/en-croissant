@@ -2,7 +2,15 @@ import { expect, test, vi } from "vitest";
 import { ANNOTATION_INFO, type Annotation, NAG_INFO } from "../annotation";
 import { parseSquare } from "chessops";
 import type { GameHeaders } from "../treeReducer";
-import { getMoveDestination, hasMorePriority, headersToPGN, parsePGN } from "../chess";
+import {
+    formatPgnDate,
+    getMoveDestination,
+    hasMorePriority,
+    headersToPGN,
+    isCompletePgnDate,
+    normalizePgnDate,
+    parsePGN,
+} from "../chess";
 
 const { lexPgn } = vi.hoisted(() => ({
     lexPgn: vi.fn<(pgn: string) => Promise<{ status: "ok"; data: unknown[] }>>(),
@@ -26,6 +34,64 @@ async function parsePGNHeaders(headers: Record<string, string>) {
     lexPgn.mockResolvedValue({ status: "ok", data: headerTokens(headers) });
     return (await parsePGN("")).headers;
 }
+
+test("partial PGN dates are normalized without inventing missing values", () => {
+    expect(normalizePgnDate("1800.??.??")).toBe("1800.??.??");
+    expect(normalizePgnDate("1800.05.??")).toBe("1800.05.??");
+    expect(normalizePgnDate("1800")).toBe("1800.??.??");
+    expect(normalizePgnDate("1800.5")).toBe("1800.05.??");
+    expect(normalizePgnDate("1800-05-03")).toBe("1800.05.03");
+    expect(normalizePgnDate("2024.13.32")).toBe("2024.13.32");
+    expect(normalizePgnDate("")).toBeUndefined();
+});
+
+test("only complete calendar dates count as complete", () => {
+    expect(isCompletePgnDate("2024.02.29")).toBe(true);
+    expect(isCompletePgnDate("1800.??.??")).toBe(false);
+    expect(isCompletePgnDate("2024.02.30")).toBe(false);
+    expect(isCompletePgnDate("????.??.??")).toBe(false);
+});
+
+test("date formatting shows only the known precision", () => {
+    expect(formatPgnDate("1800.??.??")).toBe("1800");
+    expect(formatPgnDate("1800.05.??")).toBe("1800.05");
+    expect(formatPgnDate("1800.05.03")).toBe("1800.05.03");
+    expect(formatPgnDate("????.??.??")).toBe("");
+    expect(formatPgnDate("2024.13.32")).toBe("2024.13.32");
+});
+
+test("PGN header parsing preserves year-only dates", async () => {
+    const headers = await parsePGNHeaders({ Date: "1800.??.??" });
+    expect(headers.date).toBe("1800.??.??");
+});
+
+test("PGN export preserves and canonicalizes incomplete dates", () => {
+    const yearOnly = headersToPGN({
+        id: 0,
+        fen: "",
+        event: "",
+        site: "",
+        date: "1800.??.??",
+        round: "",
+        white: "",
+        black: "",
+        result: "*",
+    });
+    expect(yearOnly).toContain('[Date "1800.??.??"]');
+
+    const bareYear = headersToPGN({
+        id: 0,
+        fen: "",
+        event: "",
+        site: "",
+        date: "1800",
+        round: "",
+        white: "",
+        black: "",
+        result: "*",
+    });
+    expect(bareYear).toContain('[Date "1800.??.??"]');
+});
 
 test("NAGs are consistent", () => {
     for (const k of Object.keys(ANNOTATION_INFO)) {

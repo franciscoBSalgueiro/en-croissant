@@ -207,6 +207,108 @@ function formatRatingTag(rating: number): string {
     return Number.isInteger(rating) && rating > 0 && rating <= MAX_RATING ? `${rating}` : "-";
 }
 
+export interface PgnDateParts {
+    year?: string;
+    month?: string;
+    day?: string;
+}
+
+const PGN_DATE_PART_SEPARATOR = /[./-]/;
+
+function normalizeDatePart(value: string | undefined, length: 2 | 4): string | undefined {
+    if (value === undefined) return undefined;
+    if (/^\?+$/.test(value)) return "?".repeat(length);
+    if (!/^\d{1,4}$/.test(value)) return undefined;
+    return value.padStart(length, "0");
+}
+
+/**
+ * Parses the date components used by PGN tags. Unknown components are written
+ * as `?` in PGN, so a year-only date is represented as `YYYY.??.??`.
+ */
+export function parsePgnDate(value?: string | null): PgnDateParts | null {
+    const trimmed = value?.trim();
+    if (!trimmed) return null;
+
+    const parts = trimmed.split(PGN_DATE_PART_SEPARATOR);
+    if (parts.length < 1 || parts.length > 3 || parts.some((part) => part.length === 0)) {
+        return null;
+    }
+
+    const [rawYear, rawMonth, rawDay] = parts;
+    const year = normalizeDatePart(rawYear, 4);
+    const month = normalizeDatePart(rawMonth, 2);
+    const day = normalizeDatePart(rawDay, 2);
+
+    if (!year && !month && !day) return null;
+    return { year, month, day };
+}
+
+/**
+ * Canonicalizes a PGN date without discarding malformed values. Missing
+ * components become `?`; values that do not look like a date are returned
+ * unchanged so that imports never silently lose the original tag.
+ */
+export function normalizePgnDate(value?: string | null): string | undefined {
+    const trimmed = value?.trim();
+    if (!trimmed) return undefined;
+
+    const parts = parsePgnDate(trimmed);
+    if (!parts) return trimmed;
+
+    return [parts.year ?? "????", parts.month ?? "??", parts.day ?? "??"].join(".");
+}
+
+export function isCompletePgnDate(value?: string | null): value is string {
+    const normalized = normalizePgnDate(value);
+    const match = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(normalized ?? "");
+    if (!match) return false;
+
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    return (
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day
+    );
+}
+
+/**
+ * Formats only the date precision that is actually known. Year-only PGN dates
+ * therefore render as `YYYY`, while complete dates keep `YYYY.MM.DD`.
+ */
+export function formatPgnDate(value?: string | null): string {
+    const trimmed = value?.trim();
+    if (!trimmed) return "";
+
+    const parts = parsePgnDate(trimmed);
+    if (!parts) return trimmed;
+
+    const normalized = normalizePgnDate(trimmed)!;
+    const hasKnownYear = Boolean(parts.year && parts.year !== "????");
+    const hasKnownMonth = Boolean(parts.month && parts.month !== "??");
+    const hasKnownDay = Boolean(parts.day && parts.day !== "??");
+
+    if (hasKnownYear && hasKnownMonth && hasKnownDay) {
+        // Keep invalid numeric dates visible instead of reducing or correcting them.
+        return normalized;
+    }
+    if (hasKnownYear && hasKnownMonth) {
+        return `${parts.year}.${parts.month}`;
+    }
+    if (hasKnownYear) {
+        return parts.year!;
+    }
+    // Preserve unusual dates such as `????.05.03` instead of hiding them.
+    if (hasKnownMonth || hasKnownDay) {
+        return normalized;
+    }
+    return "";
+}
+
 export function headersToPGN(game: GameHeaders): string {
     const tags: Record<string, string> = {
         ...Object.fromEntries(
@@ -216,7 +318,7 @@ export function headersToPGN(game: GameHeaders): string {
         ),
         Event: game.event || "?",
         Site: game.site || "?",
-        Date: game.date || "????.??.??",
+        Date: normalizePgnDate(game.date) || "????.??.??",
         Round: game.round || "?",
         White: game.white || "?",
         Black: game.black || "?",
@@ -575,7 +677,7 @@ function getPgnHeaders(tokens: Token[]): GameHeaders {
         round: Round ?? "?",
         black_elo: parseRatingTag(BlackElo),
         white_elo: parseRatingTag(WhiteElo),
-        date: Date ?? "",
+        date: normalizePgnDate(Date) ?? "",
         time: UTCTime,
         site: Site ?? "",
         event: Event ?? "",

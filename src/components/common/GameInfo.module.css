@@ -142,6 +142,10 @@
   width: auto;
 }
 
+.input.dateInput {
+  width: 7rem;
+}
+
 .round {
   display: inline-flex;
   align-items: center;

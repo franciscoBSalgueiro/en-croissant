@@ -1,7 +1,5 @@
 import { Box, Group, Select, Text, UnstyledButton } from "@mantine/core";
-import { DateInput } from "@mantine/dates";
 import cx from "clsx";
-import dayjs from "dayjs";
 import { memo, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createStore, useStore } from "zustand";
@@ -9,6 +7,7 @@ import type { Outcome } from "@/bindings";
 import type { GameHeaders } from "@/utils/treeReducer";
 import FideInfo from "../databases/FideInfo";
 import classes from "./GameInfo.module.css";
+import PgnDateInput from "./PgnDateInput";
 import { TreeStateContext } from "./TreeStateContext";
 
 const EMPTY_STORE = createStore(() => ({ setHeaders: (_headers: GameHeaders) => {} }));
@@ -36,8 +35,6 @@ function GameInfo({
   const roundValue = detail(headers.round?.trim());
   const round = /^[-–—]+$/.test(roundValue) ? "" : roundValue;
   const date = detail(headers.date);
-  const parsedDate =
-    date && dayjs(date, "YYYY.MM.DD").isValid() ? dayjs(date, "YYYY.MM.DD").toDate() : null;
   const siteName = site.startsWith("https://lichess.org/")
     ? "Lichess"
     : site.startsWith("https://www.chess.com/")
@@ -218,25 +215,12 @@ function GameInfo({
                 onChange={(e) => setHeaders({ ...headers, site: e.currentTarget.value })}
               />
             )}
-            {disabled ? (
-              date && <span>{date}</span>
-            ) : (
-              <DateInput
-                w="6rem"
-                size="xs"
-                variant="unstyled"
-                valueFormat="YYYY.MM.DD"
-                placeholder="????.??.??"
-                value={parsedDate}
-                allowDeselect
-                onChange={(value) =>
-                  setHeaders({
-                    ...headers,
-                    date: value ? dayjs(value).format("YYYY.MM.DD") : undefined,
-                  })
-                }
-              />
-            )}
+            <PgnDateInput
+              disabled={disabled}
+              value={headers.date}
+              className={cx(classes.input, classes.dateInput)}
+              onChange={(nextDate) => setHeaders({ ...headers, date: nextDate })}
+            />
           </div>
         </div>
       )}
