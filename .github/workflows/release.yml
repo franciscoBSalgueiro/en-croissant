@@ -25,6 +25,9 @@ jobs:
           - platform: "windows-latest"
             args: "--bundles nsis --config src-tauri/target/windows-runtime.json"
             aix_target: "windows_amd64"
+          - platform: "windows-11-arm"
+            args: "--bundles nsis --config src-tauri/target/windows-runtime.json"
+            aix_target: "windows_arm64"
     runs-on: ${{ matrix.platform }}
     steps:
       - name: Checkout repository
@@ -88,4 +91,30 @@ jobs:
           releaseBody: "See the assets to download and install this version."
           releaseDraft: true
           prerelease: false
+          # Jobs that update latest.json at the same moment drop each other's entries, so the last job adds Arm64.
+          includeUpdaterJson: ${{ matrix.platform != 'windows-11-arm' }}
           args: ${{ matrix.args }}
+
+  updater-windows-arm64:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Add Windows Arm64 to latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release download "$TAG" -p latest.json
+          setup="en-croissant_$(jq -r .version latest.json)_arm64-setup"
+          gh release download "$TAG" -p "$setup.exe.sig" -p "$setup.nsis.zip.sig"
+          jq --arg url "https://github.com/$GH_REPO/releases/download/$TAG/$setup" \
+            --rawfile exe "$setup.exe.sig" --rawfile zip "$setup.nsis.zip.sig" \
+            '.platforms += {
+              "windows-aarch64": {signature: $zip, url: "\($url).nsis.zip"},
+              "windows-aarch64-nsis": {signature: $exe, url: "\($url).exe"}
+            }' latest.json > updated.json
+          mv updated.json latest.json
+          gh release upload "$TAG" latest.json --clobber
