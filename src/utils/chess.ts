@@ -461,7 +461,9 @@ export function innerParsePGN(
                             token.type === "Comment",
                     )
                     .map((token) => token.value);
-                prevNode.children.push(first);
+                // A variation can itself start with alternatives to its first move,
+                // as in "1. e4 (1. d4 (1. c4))". They are alternatives here too.
+                prevNode.children.push(...newTree.root.children);
             }
         } else if (token.type === "ParenClose") {
         } else if (token.type === "Nag") {
