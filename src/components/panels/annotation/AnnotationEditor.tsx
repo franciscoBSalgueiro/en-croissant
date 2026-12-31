@@ -1,4 +1,5 @@
 import { Box, Textarea } from "@mantine/core";
+import { useWindowEvent } from "@mantine/hooks";
 import { RichTextEditor } from "@mantine/tiptap";
 import { IconMarkdown } from "@tabler/icons-react";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -32,6 +33,7 @@ function AnnotationEditor() {
   // only takes the focus when it is first shown or when switching back from the Markdown
   // source, so the move hotkeys keep working while stepping through the game.
   const createdModeRef = useRef<EditorMode | null>(null);
+  const sourceInputRef = useRef<HTMLTextAreaElement>(null);
 
   const editor = useEditor(
     {
@@ -68,6 +70,17 @@ function AnnotationEditor() {
     },
     [position.join(","), editorMode],
   );
+
+  useWindowEvent("focus", () => {
+    // Don't move focus away from a modal that is currently open.
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+
+    if (isSourceMode) {
+      sourceInputRef.current?.focus();
+    } else {
+      editor?.commands.focus();
+    }
+  });
 
   return (
     <RichTextEditor
@@ -137,6 +150,7 @@ function AnnotationEditor() {
         />
         {isSourceMode && (
           <Textarea
+            ref={sourceInputRef}
             value={currentNode.comment}
             onChange={(event) => setComment(event.currentTarget.value)}
             onKeyDown={(event) => {
