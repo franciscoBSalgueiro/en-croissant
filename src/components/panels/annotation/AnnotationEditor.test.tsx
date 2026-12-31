@@ -20,6 +20,16 @@ window.matchMedia ??= (query: string) =>
     dispatchEvent: () => false,
   }) as MediaQueryList;
 
+if (!document.fonts) {
+  Object.defineProperty(document, "fonts", {
+    configurable: true,
+    value: {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    },
+  });
+}
+
 let cleanup: (() => void) | undefined;
 afterEach(() => cleanup?.());
 
@@ -90,4 +100,47 @@ test("Escape leaves the annotation editor so the move hotkeys work again", async
     editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   });
   expect(editorHasFocus(container)).toBe(false);
+});
+
+test("focuses the rich text editor when the window regains focus", async () => {
+  const { container } = await renderEditor();
+
+  const outside = document.createElement("button");
+  document.body.appendChild(outside);
+  outside.focus();
+  expect(editorHasFocus(container)).toBe(false);
+
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await flush();
+
+  expect(editorHasFocus(container)).toBe(true);
+  outside.remove();
+});
+
+test("focuses the Markdown source textarea when the window regains focus", async () => {
+  const { container } = await renderEditor();
+
+  const toolbarButtons = container.querySelectorAll("button");
+  const sourceToggle = toolbarButtons[toolbarButtons.length - 1];
+  await act(async () => {
+    sourceToggle.click();
+  });
+  await flush();
+
+  const textarea = container.querySelector("textarea")!;
+  expect(textarea).toBeTruthy();
+
+  const outside = document.createElement("button");
+  document.body.appendChild(outside);
+  outside.focus();
+  expect(document.activeElement).toBe(outside);
+
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
+
+  expect(document.activeElement).toBe(textarea);
+  outside.remove();
 });
