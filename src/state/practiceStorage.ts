@@ -11,8 +11,10 @@ export function reportStorageError(error: unknown) {
     const banner = document.createElement("div");
     banner.id = "practice-error";
     banner.role = "alert";
-    banner.style.cssText = "position:fixed;inset:0 0 auto;z-index:999999;background:#8c2424;color:white;padding:14px";
-    banner.textContent = "Practice storage failed. Stop reviewing and restart En Croissant. " + String(error);
+    banner.style.cssText =
+        "position:fixed;inset:0 0 auto;z-index:999999;background:#8c2424;color:white;padding:14px";
+    banner.textContent =
+        "Practice storage failed. Stop reviewing and restart En Croissant. " + String(error);
     document.body.append(banner);
 }
 
@@ -97,7 +99,8 @@ export const gameStorage = {
             sessionStorage.setItem(key, value);
             overflow.delete(key);
         } catch (error) {
-            if (!(error instanceof DOMException && error.name === "QuotaExceededError")) throw error;
+            if (!(error instanceof DOMException && error.name === "QuotaExceededError"))
+                throw error;
             overflow.set(key, value);
             sessionStorage.removeItem(key);
         }

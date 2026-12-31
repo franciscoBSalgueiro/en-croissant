@@ -9,15 +9,26 @@ export const grades = {
 };
 export type Grade = keyof typeof grades;
 
-export function reviewGrade(mark: string | undefined, san?: string | null, best?: string): Grade | undefined {
+export function reviewGrade(
+    mark: string | undefined,
+    san?: string | null,
+    best?: string,
+): Grade | undefined {
     switch (mark) {
-        case "!!": return "brilliant";
-        case "!": return "great";
-        case "!?": return "interesting";
-        case "?!": return "inaccuracy";
-        case "?": return "mistake";
-        case "??": return "blunder";
-        default: return san && san === best ? "best" : undefined;
+        case "!!":
+            return "brilliant";
+        case "!":
+            return "great";
+        case "!?":
+            return "interesting";
+        case "?!":
+            return "inaccuracy";
+        case "?":
+            return "mistake";
+        case "??":
+            return "blunder";
+        default:
+            return san && san === best ? "best" : undefined;
     }
 }
 

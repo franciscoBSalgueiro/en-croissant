@@ -85,9 +85,10 @@ export function playSound(
 ) {
     const store = getDefaultStore();
     const selected = store.get(soundCollectionAtom);
-    const clip = selected === "neo"
-        ? neoSound(context.event ?? moveCue(context.san ?? "", context.side, context.home))
-        : undefined;
+    const clip =
+        selected === "neo"
+            ? neoSound(context.event ?? moveCue(context.san ?? "", context.side, context.home))
+            : undefined;
     if (context.event && !clip) return;
     // only play at most 1 sound every 75ms
     const now = Date.now();

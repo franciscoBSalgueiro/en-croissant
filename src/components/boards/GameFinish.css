@@ -1,30 +1,75 @@
 .game-finish {
-  position: absolute; inset: 0; display: grid; place-items: center;
-  overflow: hidden; pointer-events: none; z-index: 105;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 105;
 }
 .game-finish > div {
-  display: grid; grid-template-columns: auto auto; column-gap: .85rem; align-items: center;
-  color: #fafbf6; background: #20261ff5; border: 1px solid #ffffff30;
-  border-radius: 14px; padding: .95rem 1.45rem; box-shadow: 0 10px 36px #0004;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 0.85rem;
+  align-items: center;
+  color: #fafbf6;
+  background: #20261ff5;
+  border: 1px solid #ffffff30;
+  border-radius: 14px;
+  padding: 0.95rem 1.45rem;
+  box-shadow: 0 10px 36px #0004;
   animation: finish-enter 3.4s ease both;
 }
-.game-finish span { grid-row: span 2; font: 2.7rem/1 serif; color: #c2e699; }
-.game-finish strong { font-size: 1.3rem; line-height: 1.2; }
-.game-finish small { color: #c1c8bd; }
+.game-finish span {
+  grid-row: span 2;
+  font: 2.7rem/1 serif;
+  color: #c2e699;
+}
+.game-finish strong {
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+.game-finish small {
+  color: #c1c8bd;
+}
 .game-finish i {
-  position: absolute; top: -14px; width: 6px; height: 11px; border-radius: 2px;
+  position: absolute;
+  top: -14px;
+  width: 6px;
+  height: 11px;
+  border-radius: 2px;
   animation: finish-fall linear both;
 }
 @keyframes finish-enter {
-  0%, 100% { opacity: 0; transform: translateY(8px) scale(.96); }
-  9%, 86% { opacity: 1; transform: none; }
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  9%,
+  86% {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes finish-fall {
-  from { top: -14px; transform: rotate(0); }
-  to { top: 104%; transform: translateX(32px) rotate(520deg); }
+  from {
+    top: -14px;
+    transform: rotate(0);
+  }
+  to {
+    top: 104%;
+    transform: translateX(32px) rotate(520deg);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .game-finish i { display: none; }
-  .game-finish > div { animation: none; }
-  .live-eval > * { transition: none !important; }
+  .game-finish i {
+    display: none;
+  }
+  .game-finish > div {
+    animation: none;
+  }
+  .live-eval > * {
+    transition: none !important;
+  }
 }

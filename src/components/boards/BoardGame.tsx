@@ -289,21 +289,33 @@ function BoardGame() {
 
   const [ending, setEnding] = useState<{ result: GameResult; celebrate: boolean } | null>(null);
   const confetti = useAtomValue(victoryEffectsAtom);
-  useClockWarning(gameState === "playing",
+  useClockWarning(
+    gameState === "playing",
     players.white.type === "human" ? whiteTime : null,
-    players.black.type === "human" ? blackTime : null);
+    players.black.type === "human" ? blackTime : null,
+  );
   const finished = useRef(false);
-  const announceResult = useCallback((result: GameResult) => {
-    if (finished.current) return;
-    finished.current = true;
-    const home = players.white.type === players.black.type
-      ? store.getState().headers.orientation ?? "white"
-      : players.white.type === "human" ? "white" : "black";
-    const cue = resultCue(gameResultToOutcome(result), home);
-    const shared = players.white.type === "human" && players.black.type === "human";
-    setEnding({ result, celebrate: result.type !== "draw" && (shared || (cue === "win" && players[home].type === "human")) });
-    if (cue) playGameCue(cue);
-  }, [players, store]);
+  const announceResult = useCallback(
+    (result: GameResult) => {
+      if (finished.current) return;
+      finished.current = true;
+      const home =
+        players.white.type === players.black.type
+          ? (store.getState().headers.orientation ?? "white")
+          : players.white.type === "human"
+            ? "white"
+            : "black";
+      const cue = resultCue(gameResultToOutcome(result), home);
+      const shared = players.white.type === "human" && players.black.type === "human";
+      setEnding({
+        result,
+        celebrate:
+          result.type !== "draw" && (shared || (cue === "win" && players[home].type === "human")),
+      });
+      if (cue) playGameCue(cue);
+    },
+    [players, store],
+  );
 
   async function startGame() {
     const playerSettings = getPlayers();
