@@ -23,6 +23,7 @@ import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { Chessground, type ChessgroundRef } from "@/chessground/Chessground";
 import {
+  arrowEvaluationSizeAtom,
   autoPromoteAtom,
   bestMovesFamily,
   currentEvalOpenAtom,
@@ -39,6 +40,7 @@ import {
   practiceCardStartTimeAtom,
   practiceSessionStatsAtom,
   practiceStateAtom,
+  showArrowEvaluationsAtom,
   showArrowsAtom,
   showConsecutiveArrowsAtom,
   showCoordinatesAtom,
@@ -58,6 +60,7 @@ import FideInfo from "../databases/FideInfo";
 import { updateCardPerformance } from "../files/opening";
 import { arrowColors } from "../panels/analysis/BestMoves";
 import AnnotationHint from "./AnnotationHint";
+import { renderArrowEvaluationSvg } from "./arrowEvaluationLabel";
 import { BoardBar } from "./BoardBar";
 import Clock from "./Clock";
 import EvalBar from "./EvalBar";
@@ -137,6 +140,8 @@ function Board({
   const showDests = useAtomValue(showDestsAtom);
   const moveHighlight = useAtomValue(moveHighlightAtom);
   const showArrows = useAtomValue(showArrowsAtom);
+  const showArrowEvaluations = useAtomValue(showArrowEvaluationsAtom);
+  const arrowEvaluationSize = useAtomValue(arrowEvaluationSizeAtom);
   const showVariationArrows = useAtomValue(showVariationArrowsAtom);
   const showConsecutiveArrows = useAtomValue(showConsecutiveArrowsAtom);
   const eraseDrawablesOnClick = useAtomValue(eraseDrawablesOnClickAtom);
@@ -246,7 +251,7 @@ function Board({
     for (const [i, moves] of entries) {
       if (i < 4) {
         const bestWinChance = moves[0].winChance;
-        for (const [j, { pv, winChance }] of moves.entries()) {
+        for (const [j, { pv, winChance, score }] of moves.entries()) {
           const posClone = pos.clone();
           let prevSquare = null;
           for (const [ii, uci] of pv.entries()) {
@@ -282,6 +287,20 @@ function Board({
                   modifiers: {
                     lineWidth: brushSize,
                   },
+                  customSvg:
+                    ii === 0 && showArrowEvaluations
+                      ? {
+                          html: renderArrowEvaluationSvg({
+                            orig: from,
+                            dest: to,
+                            score,
+                            color: arrowColors[i].strong,
+                            orientation,
+                            size: arrowEvaluationSize,
+                          }),
+                          center: "orig",
+                        }
+                      : undefined,
                 });
                 prevSquare = to;
               } else {

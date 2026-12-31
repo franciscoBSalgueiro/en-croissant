@@ -1,0 +1,30 @@
+.arrowEvaluationLabel {
+  color: light-dark(var(--mantine-color-blue-8), var(--mantine-color-blue-4));
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
+  pointer-events: none;
+}
+
+.arrowEvaluationLabel[data-color="green"] {
+  color: light-dark(var(--mantine-color-green-8), var(--mantine-color-green-4));
+}
+
+.arrowEvaluationLabel[data-color="red"] {
+  color: light-dark(var(--mantine-color-red-8), var(--mantine-color-red-4));
+}
+
+.arrowEvaluationLabel[data-color="yellow"] {
+  color: light-dark(var(--mantine-color-yellow-9), var(--mantine-color-yellow-4));
+}
+
+.arrowEvaluationLabel rect {
+  fill: var(--mantine-color-body);
+  fill-opacity: 0.94;
+  stroke: currentColor;
+}
+
+.arrowEvaluationLabel text {
+  fill: currentColor;
+  font-family: var(--mantine-font-family-monospace);
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}

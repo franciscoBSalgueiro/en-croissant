@@ -51,7 +51,7 @@ export const arrowColors = [
   { strong: "green", pale: "paleGreen" },
   { strong: "red", pale: "paleRed" },
   { strong: "yellow", pale: "yellow" }, // there's no paleYellow in chessground
-];
+] as const;
 
 interface BestMovesProps {
   id: number;
