@@ -1,8 +1,16 @@
 import { expect, test, vi } from "vitest";
 import { ANNOTATION_INFO, type Annotation, NAG_INFO } from "../annotation";
 import { parseSquare } from "chessops";
+import type { Token } from "@/bindings";
 import type { GameHeaders } from "../treeReducer";
-import { getMoveDestination, hasMorePriority, headersToPGN, parsePGN } from "../chess";
+import {
+    getMoveDestination,
+    getPGN,
+    hasMorePriority,
+    headersToPGN,
+    innerParsePGN,
+    parsePGN,
+} from "../chess";
 
 const { lexPgn } = vi.hoisted(() => ({
     lexPgn: vi.fn<(pgn: string) => Promise<{ status: "ok"; data: unknown[] }>>(),
@@ -128,4 +136,48 @@ test("PGN export writes ratings as integers or as the unrated dash", () => {
     const missing = headersToPGN(headers());
     expect(missing).not.toContain("[WhiteElo ");
     expect(missing).not.toContain("[BlackElo ");
+});
+
+test("a variation nested on the first move of a variation is kept", () => {
+    const san = (value: string): Token => ({ type: "San", value });
+    const open: Token = { type: "ParenOpen" };
+    const close: Token = { type: "ParenClose" };
+
+    // 1. e4 (1. d4 (1. c4 {English} e5) (1. Nf3) 1... d5) 1... e5
+    const { root } = innerParsePGN([
+        san("e4"),
+        open,
+        san("d4"),
+        open,
+        san("c4"),
+        { type: "Comment", value: "English" },
+        san("e5"),
+        close,
+        open,
+        san("Nf3"),
+        close,
+        san("d5"),
+        close,
+        san("e5"),
+    ]);
+
+    expect(root.children.map((node) => node.san)).toEqual(["e4", "d4", "c4", "Nf3"]);
+    expect(root.children.map((node) => node.halfMoves)).toEqual([1, 1, 1, 1]);
+    expect(root.children.map((node) => node.children[0]?.san)).toEqual([
+        "e5",
+        "d5",
+        "e5",
+        undefined,
+    ]);
+
+    const exported = getPGN(root, {
+        headers: null,
+        glyphs: true,
+        comments: true,
+        variations: true,
+        extraMarkups: true,
+    });
+    expect(exported.replace(/\s+/g, " ")).toBe(
+        "1. e4 (1. d4 d5) (1. c4 {English} e5) (1. Nf3 ) e5",
+    );
 });
