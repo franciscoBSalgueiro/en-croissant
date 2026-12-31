@@ -265,7 +265,9 @@ export function findThreats(pos: Chess): ThreatAlert[] {
 
         const victim = pos.board.get(move.to);
         const attacker = pos.board.get(move.from);
-        if (!victim || !attacker) continue;
+        // Chessops encodes castling as the king moving onto its own rook.
+        // That is not a capture, so only enemy pieces can be threatened.
+        if (!victim || !attacker || victim.color === attacker.color) continue;
         const defenderCount = attackersOf(
             next,
             move.to,

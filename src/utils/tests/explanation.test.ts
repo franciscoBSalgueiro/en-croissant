@@ -90,3 +90,10 @@ test("detects an immediate profitable capture as a threat", () => {
     ).toBe(true);
     expect(threats[0].message).toContain("undefended queen on d4");
 });
+
+test("does not report castling onto a friendly rook as a capture threat", () => {
+    const [pos] = positionFromFen("4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1");
+    expect(pos).not.toBeNull();
+    const threats = findThreats(pos!);
+    expect(threats).toEqual([]);
+});
