@@ -9,6 +9,7 @@ import useSWR from "swr";
 import { useStore } from "zustand";
 import type { GameSort, NormalizedGame } from "@/bindings";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
+import { formatPgnDate } from "@/utils/chess";
 import { getDatabases, query_games } from "@/utils/db";
 import { createTab } from "@/utils/tabs";
 import { DatabaseViewStateContext } from "./DatabaseViewStateContext";
@@ -151,7 +152,11 @@ function GameTable() {
                 </div>
               ),
             },
-            { accessor: "date", sortable: true },
+            {
+              accessor: "date",
+              sortable: true,
+              render: ({ date }) => formatPgnDate(date),
+            },
             {
               accessor: "result",
               render: ({ result }) => result?.replaceAll("1/2", "½"),

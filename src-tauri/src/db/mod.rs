@@ -705,9 +705,13 @@ fn parse_normalized_game(row: &duckdb::Row) -> duckdb::Result<NormalizedGame> {
 
     let initial_fen = row.get::<_, Option<String>>("fen")?;
     let fen = initial_fen.clone().unwrap_or(Fen::default().to_string());
+    let annotation_data = row.get::<_, Option<Vec<u8>>>("annotations")?;
+    let preserved_date = annotations::restored_date(annotation_data.as_deref())
+        .map_err(duckdb::Error::InvalidParameterName)?;
     let bare_moves =
         annotations::decode_movetext(&row.get::<_, Vec<u8>>("movedata")?, initial_fen.as_deref())
             .map_err(duckdb::Error::InvalidParameterName)?;
+    let sql_date: Option<String> = row.get("date")?;
 
     Ok(NormalizedGame {
         id: row.get("id")?,
@@ -724,13 +728,10 @@ fn parse_normalized_game(row: &duckdb::Row) -> duckdb::Result<NormalizedGame> {
         result,
 
         ply_count: row.get("ply_count")?,
-        date: row.get("date")?,
+        date: preserved_date.or(sql_date),
         time: row.get("time")?,
-        moves: annotations::restore_movetext(
-            &bare_moves,
-            row.get::<_, Option<Vec<u8>>>("annotations")?.as_deref(),
-        )
-        .map_err(duckdb::Error::InvalidParameterName)?,
+        moves: annotations::restore_movetext(&bare_moves, annotation_data.as_deref())
+            .map_err(duckdb::Error::InvalidParameterName)?,
         time_control: row.get("time_control")?,
         other: Some(
             [
@@ -1809,6 +1810,49 @@ mod tests {
     }
 
     #[test]
+    fn partial_date_survives_database_round_trip_and_edit() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(include_str!("init-database.sql")).unwrap();
+
+        let input = "[Date \"1800.??.??\"]\n\n1. e4 *";
+        let game = pgn::parse_single_game(input).unwrap();
+        {
+            let mut appender = game_appender(&db).unwrap();
+            appender
+                .append_row(duckdb::appender_params_from_iter(game.database_values()))
+                .unwrap();
+            appender.flush().unwrap();
+        }
+
+        let stored = db
+            .query_row(READ_TEST_GAME, [], parse_normalized_game)
+            .unwrap();
+        assert_eq!(stored.date.as_deref(), Some("1800.??.??"));
+
+        let exported = db.query_row(READ_TEST_GAME, [], export_game).unwrap();
+        assert!(exported.contains("[Date \"1800.??.??\"]"), "{exported}");
+
+        let indexed_date: String = db
+            .query_row(
+                "SELECT strftime(utc_timestamp, '%Y.%m.%d') FROM games WHERE id = 0",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(indexed_date, "1800.01.01");
+
+        update_game(&db, 0, "[Date \"1800.05.03\"]\n\n1. e4 *").unwrap();
+        let updated = db
+            .query_row(READ_TEST_GAME, [], parse_normalized_game)
+            .unwrap();
+        assert_eq!(updated.date.as_deref(), Some("1800.05.03"));
+
+        let exported_after_edit = db.query_row(READ_TEST_GAME, [], export_game).unwrap();
+        assert!(exported_after_edit.contains("[Date \"1800.05.03\"]"));
+        assert!(!exported_after_edit.contains("1800.??.??"));
+    }
+
+    #[test]
     fn unrated_ratings_export_as_dash() {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch(include_str!("init-database.sql")).unwrap();
@@ -1901,7 +1945,7 @@ mod tests {
         let game = db
             .query_row(READ_TEST_GAME, [], parse_normalized_game)
             .unwrap();
-        assert_eq!(game.date.as_deref(), Some("2026.01.01"));
+        assert_eq!(game.date.as_deref(), Some("2026.??.??"));
         assert_eq!(game.time_control.as_deref(), Some("300+3"));
         let other = game.other.as_ref().unwrap();
         assert_eq!(other["WhiteTitle"], "IM");
@@ -1939,7 +1983,7 @@ mod tests {
             .replace("Original", "Edited")
             .replace("Root comentário", "Edited root")
             .replace("2. Nf3", "2. Bc4")
-            .replace("2026.01.01", "2026.10.15")
+            .replace("2026.??.??", "2026.10.15")
             .replace("2100", "2300")
             .replace("300+3", "600+5")
             .replace("*", "1-0");

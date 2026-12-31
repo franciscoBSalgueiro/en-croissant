@@ -68,6 +68,9 @@ pub fn decode_movetext(bytes: &[u8], fen: Option<&str>) -> Result<String, String
 #[derive(Default, Debug, Serialize, Deserialize)]
 pub struct Annotations {
     pub events: BTreeMap<usize, Vec<Annotation>>,
+    /// Exact PGN date when the indexed timestamp cannot represent its precision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -83,7 +86,7 @@ impl Annotations {
     }
 
     pub fn encode(&self) -> Option<Vec<u8>> {
-        if self.events.is_empty() {
+        if self.events.is_empty() && self.date.is_none() {
             return None;
         }
         let json = serde_json::to_vec(self).unwrap();
@@ -94,6 +97,13 @@ impl Annotations {
 fn decode(data: &[u8]) -> Result<Annotations, String> {
     let decoder = zstd::stream::read::Decoder::new(data).map_err(|e| e.to_string())?;
     serde_json::from_reader(std::io::BufReader::new(decoder)).map_err(|e| e.to_string())
+}
+
+pub fn restored_date(data: Option<&[u8]>) -> Result<Option<String>, String> {
+    let Some(data) = data else {
+        return Ok(None);
+    };
+    Ok(decode(data)?.date)
 }
 
 /// Aix returns annotation-free PGN with whitespace-delimited move numbers and
@@ -155,4 +165,15 @@ pub fn write_tags(tags: &BTreeMap<String, String>) -> String {
 fn write_tag(output: &mut String, name: &str, value: &str) {
     let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
     output.push_str(&format!("[{name} \"{escaped}\"]\n"));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_annotation_payloads_default_to_no_preserved_date() {
+        let payload = zstd::bulk::compress(br#"{"events":{}}"#, 3).unwrap();
+        assert_eq!(restored_date(Some(&payload)).unwrap(), None);
+    }
 }

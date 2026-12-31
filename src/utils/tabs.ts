@@ -7,7 +7,7 @@ import type { StoreApi } from "zustand";
 import { commands } from "@/bindings";
 import { type FileMetadata, fileMetadataSchema } from "@/components/files/file";
 import type { TreeStoreState } from "@/state/store/tree";
-import { getPGN, parsePGN } from "./chess";
+import { formatPgnDate, getPGN, parsePGN } from "./chess";
 import { type GameHeaders, getGameName, type TreeState } from "./treeReducer";
 import { unwrap } from "./unwrap";
 
@@ -15,9 +15,9 @@ const INVALID_FILENAME_CHARS = /[\\/:*?"<>|]+/g;
 
 function getDefaultGameFilename(headers: GameHeaders) {
     const baseName = getGameName(headers).trim();
-    const date = headers.date?.trim() || "";
+    const date = formatPgnDate(headers.date);
     const hasUsableBase = baseName.length > 0 && baseName !== "Unknown";
-    const hasUsableDate = Boolean(date) && date !== "????.??.??" && date !== "????.??";
+    const hasUsableDate = Boolean(date);
 
     let filename = hasUsableBase ? baseName : "";
     if (hasUsableDate) {
