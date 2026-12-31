@@ -23,21 +23,29 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { match } from "ts-pattern";
 import { commands } from "@/bindings";
-import { addRecentFileAtom, boardEditingFamily, currentTabAtom, tabsAtom } from "@/state/atoms";
+import {
+  addRecentFileAtom,
+  boardEditingFamily,
+  currentTabAtom,
+  sessionsAtom,
+  tabsAtom,
+} from "@/state/atoms";
 import { parsePGN } from "@/utils/chess";
 import { chessopsError } from "@/utils/chessops";
 import { createFile, openFile } from "@/utils/files";
 import { getGameFromUrl } from "@/utils/import";
 import { importImage } from "@/utils/importImage";
+import { parseLichessStudyId } from "@/utils/lichess/study";
 import { finishTabImport, isInTempDir, type Tab } from "@/utils/tabs";
 import { defaultTree, getGameName } from "@/utils/treeReducer";
 import { unwrap } from "@/utils/unwrap";
 import GenericCard from "../common/GenericCard";
 import ImportImageButton from "../common/ImportImageButton";
+import { useLichessStudySync } from "../files/useLichessStudySync";
 import type { FileMetadata, FileType } from "../files/file";
 import { getHomePaste } from "./homePaste";
 
-type ImportType = "PGN" | "Link" | "FEN";
+type ImportType = "PGN" | "Link" | "FEN" | "Study";
 
 const FILE_TYPES = [
   { label: "Files.FileType.Game", value: "game" },
@@ -74,6 +82,23 @@ export default function ImportModal({
   const [error, setError] = useState("");
   const { documentDir } = useLoaderData({ from: "/" });
   const store = useStore();
+  const [studyInput, setStudyInput] = useState("");
+  const sessions = useAtomValue(sessionsAtom);
+  const lichessToken = sessions.find((s) => s.lichess?.accessToken)?.lichess?.accessToken;
+  const syncStudy = useLichessStudySync();
+
+  async function importLichessStudy() {
+    const studyId = parseLichessStudyId(studyInput);
+    if (!studyId) {
+      setError(t("Import.Study.InvalidUrl"));
+      return;
+    }
+    const result = await syncStudy({ studyId, documentDir });
+    if (result) {
+      setStudyInput("");
+      setOpenModal(false);
+    }
+  }
 
   function selectImportType(type: ImportType) {
     if (!loading) setImportType(type);
@@ -207,6 +232,13 @@ export default function ImportModal({
       }
     } else if (importType === "FEN") {
       openPosition(fen, false);
+    } else if (importType === "Study") {
+      setError("");
+      try {
+        await importLichessStudy();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
     }
     setLoading(false);
   }
@@ -324,12 +356,29 @@ export default function ImportModal({
         }}
       />
     ))
+    .with("Study", () => (
+      <Stack>
+        <TextInput
+          value={studyInput}
+          onChange={(event) => setStudyInput(event.currentTarget.value)}
+          label={t("Import.Study.Url")}
+          description={t(lichessToken ? "Import.Study.LoggedIn" : "Import.Study.NotLoggedIn")}
+          placeholder="https://lichess.org/study/..."
+          error={error}
+          data-autofocus
+          onKeyDown={(e) => {
+            if (e.key === "Enter") handleSubmit();
+          }}
+        />
+      </Stack>
+    ))
     .exhaustive();
 
   const disabled = match(importType)
     .with("PGN", () => !pgn && !file)
     .with("Link", () => !link)
     .with("FEN", () => !fen)
+    .with("Study", () => !studyInput)
     .exhaustive();
 
   return (
@@ -363,6 +412,13 @@ export default function ImportModal({
           isSelected={importType === "FEN"}
           setSelected={selectImportType}
           Header={<Text ta="center">FEN</Text>}
+        />
+
+        <GenericCard
+          id={"Study"}
+          isSelected={importType === "Study"}
+          setSelected={selectImportType}
+          Header={<Text ta="center">{t("Import.Study")}</Text>}
         />
       </Group>
 

@@ -6,7 +6,11 @@ import { defaultGame, makePgn } from "chessops/pgn";
 import { getDefaultStore } from "jotai";
 import useSWR from "swr";
 import { commands } from "@/bindings";
-import { fileInfoMetadataSchema, type FileMetadata } from "@/components/files/file";
+import {
+    type FileInfoMetadata,
+    fileInfoMetadataSchema,
+    type FileMetadata,
+} from "@/components/files/file";
 import { addRecentFileAtom, type RecentFile, tabFamily } from "@/state/atoms";
 import { unwrap } from "@/utils/unwrap";
 import { parsePGN } from "./chess";
@@ -116,19 +120,22 @@ export async function createFile({
     filetype,
     pgn,
     dir,
+    source,
 }: {
     filename: string;
     filetype: "game" | "repertoire" | "tournament" | "puzzle" | "other";
     pgn?: string;
     dir: string;
+    source?: FileInfoMetadata["source"];
 }): Promise<Result<FileMetadata>> {
     const file = await resolve(dir, `${filename}.pgn`);
     if (await exists(file)) {
         return Result.err(Error("File already exists"));
     }
-    const metadata = {
+    const metadata: FileInfoMetadata = {
         type: filetype,
         tags: [],
+        ...(source ? { source } : {}),
     };
     await writeTextFile(file, pgn || makePgn(defaultGame()));
     await writeTextFile(file.replace(".pgn", ".info"), JSON.stringify(metadata));
