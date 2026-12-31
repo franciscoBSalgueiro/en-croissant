@@ -480,6 +480,7 @@
     "Import.Study.NotLoggedIn": "Each chapter is saved as a separate repertoire. Log in to Lichess to import private studies.",
     "Import.Study.RemovedOnLichess_one": "{{count}} local chapter no longer exists on Lichess and was kept.",
     "Import.Study.RemovedOnLichess_other": "{{count}} local chapters no longer exist on Lichess and were kept.",
+    "Import.Study.StartLost": "Start position removed because its moves no longer exist on Lichess:",
     "Import.Study.Syncing": "Syncing Lichess study...",
     "Import.Study.SyncResult": "{{created}} new, {{updated}} updated, {{unchanged}} unchanged, {{skipped}} skipped",
     "Import.Study.UpdateChapter": "Update chapter from Lichess",

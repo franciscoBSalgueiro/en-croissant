@@ -12,6 +12,7 @@ import {
     type LichessStudyChapter,
     sanitizeFilename,
 } from "@/utils/lichess/study";
+import type { TreeNode } from "@/utils/treeReducer";
 
 type StudySource = NonNullable<FileInfoMetadata["source"]>;
 
@@ -27,6 +28,8 @@ export type StudySyncResult = {
     unchanged: string[];
     skipped: string[];
     removedOnLichess: string[];
+    /** Chapters whose practice start position no longer exists on Lichess. */
+    startLost: string[];
 };
 
 export async function findLocalStudyChapters(
@@ -53,14 +56,95 @@ export async function findLocalStudyChapters(
     return result;
 }
 
-async function writeChapter(local: LocalStudyChapter, chapter: LichessStudyChapter, hash: string) {
-    await writeTextFile(local.path, chapter.pgn);
+export function pathToSans(root: TreeNode, path: number[]): string[] | null {
+    const sans: string[] = [];
+    let node = root;
+    for (const index of path) {
+        const child = node.children[index];
+        if (!child?.san) return null;
+        sans.push(child.san);
+        node = child;
+    }
+    return sans;
+}
+
+export function sansToPath(root: TreeNode, sans: string[]): number[] | null {
+    const path: number[] = [];
+    let node = root;
+    for (const san of sans) {
+        const index = node.children.findIndex((c) => c.san === san);
+        if (index === -1) return null;
+        path.push(index);
+        node = node.children[index];
+    }
+    return path;
+}
+
+export function setStartHeader(pgn: string, start: number[] | null): string {
+    const lines = pgn.replace(/\r\n/g, "\n").split("\n");
+    const withoutStart = lines.filter((line) => !/^\[Start "/.test(line));
+    if (!start || start.length === 0) return withoutStart.join("\n");
+    let lastHeader = -1;
+    for (let i = 0; i < withoutStart.length; i++) {
+        if (/^\[\w+ ".*"\]\s*$/.test(withoutStart[i])) lastHeader = i;
+        else if (withoutStart[i].trim() !== "") break;
+    }
+    withoutStart.splice(lastHeader + 1, 0, `[Start "${JSON.stringify(start)}"]`);
+    return withoutStart.join("\n");
+}
+
+/**
+ * Hash of the move tree only. En Croissant rewrites files in its own PGN format
+ * when saving, so comparing the file text would report changes that aren't any.
+ */
+async function hashTree(root: TreeNode): Promise<string> {
+    const parts: string[] = [];
+    for (const { position, node } of iterate(root)) {
+        parts.push(`${position.join(".")}:${node.san ?? ""}`);
+    }
+    return hashPgn(parts.join(";"));
+}
+
+function* iterate(
+    node: TreeNode,
+    position: number[] = [],
+): Generator<{ position: number[]; node: TreeNode }> {
+    yield { position, node };
+    for (let i = 0; i < node.children.length; i++) {
+        yield* iterate(node.children[i], [...position, i]);
+    }
+}
+
+type ParsedChapter = { chapter: LichessStudyChapter; hash: string; root: TreeNode };
+
+async function writeChapter(
+    local: LocalStudyChapter,
+    { chapter, hash, root }: ParsedChapter,
+    localStart: string[] | null,
+): Promise<{ startLost: boolean }> {
+    const start = localStart ? sansToPath(root, localStart) : null;
+    const pgn = setStartHeader(chapter.pgn, start);
+    await writeTextFile(local.path, pgn);
     const metadata: FileInfoMetadata = {
         ...local.metadata,
-        source: { ...local.metadata.source, importedAt: Date.now(), pgnHash: hash },
+        source: {
+            ...local.metadata.source,
+            importedAt: Date.now(),
+            pgnHash: hash,
+            treeHash: await hashTree(root),
+        },
     };
     await writeTextFile(local.path.replace(/\.pgn$/, ".info"), JSON.stringify(metadata));
-    await syncPracticeDeck(local.path, chapter.pgn);
+    await syncPracticeDeck(local.path, pgn);
+    return { startLost: localStart !== null && start === null };
+}
+
+async function updateTreeHash(local: LocalStudyChapter, root: TreeNode) {
+    const metadata: FileInfoMetadata = {
+        ...local.metadata,
+        source: { ...local.metadata.source, treeHash: await hashTree(root) },
+    };
+    await writeTextFile(local.path.replace(/\.pgn$/, ".info"), JSON.stringify(metadata));
 }
 
 // Keeps the review progress of unchanged positions; new positions become new cards.
@@ -83,6 +167,8 @@ async function syncPracticeDeck(path: string, pgn: string) {
  * Imports a Lichess study or updates its already imported chapters.
  * Chapters are matched by their Lichess chapter ID, so renaming or reordering
  * chapters on Lichess does not affect local files or practice progress.
+ * A practice start position set in En Croissant is kept as long as its moves
+ * still exist in the updated chapter.
  */
 export async function syncLichessStudy({
     studyId,
@@ -112,6 +198,7 @@ export async function syncLichessStudy({
         unchanged: [],
         skipped: [],
         removedOnLichess: [],
+        startLost: [],
     };
 
     if (chapterId && chapters.length === 0) {
@@ -121,44 +208,58 @@ export async function syncLichessStudy({
         return result;
     }
 
-    const toWrite: { local: LocalStudyChapter; chapter: LichessStudyChapter; hash: string }[] = [];
-    const conflicts: typeof toWrite = [];
-    const toCreate: { chapter: LichessStudyChapter; hash: string }[] = [];
+    type Pending = { local: LocalStudyChapter; remote: ParsedChapter; localStart: string[] | null };
+    const toWrite: Pending[] = [];
+    const conflicts: Pending[] = [];
+    const toCreate: ParsedChapter[] = [];
 
     for (const chapter of chapters) {
-        const remoteHash = await hashPgn(chapter.pgn);
+        const hash = await hashPgn(chapter.pgn);
+        const remote: ParsedChapter = { chapter, hash, root: (await parsePGN(chapter.pgn)).root };
         const local = localById.get(chapter.chapterId);
         if (!local) {
-            if (!chapterId) toCreate.push({ chapter, hash: remoteHash });
+            if (!chapterId) toCreate.push(remote);
             continue;
         }
-        const storedHash = local.metadata.source.pgnHash;
-        if (storedHash === remoteHash) {
+        const { pgnHash: storedHash, treeHash: storedTreeHash } = local.metadata.source;
+        if (storedHash === hash) {
+            // The Lichess version is still the imported one, so its tree hash can be
+            // stored for chapters imported before tree hashes existed.
+            if (!storedTreeHash) await updateTreeHash(local, remote.root);
             result.unchanged.push(chapter.chapterName);
             continue;
         }
-        const localHash = await hashPgn(await readTextFile(local.path));
-        if (localHash === remoteHash) {
-            // Content is already identical, only refresh the stored hash.
-            toWrite.push({ local, chapter, hash: remoteHash });
-        } else if (storedHash && localHash === storedHash) {
-            toWrite.push({ local, chapter, hash: remoteHash });
+
+        const localText = await readTextFile(local.path);
+        const localTree = await parsePGN(localText);
+        const localStart = localTree.headers.start?.length
+            ? pathToSans(localTree.root, localTree.headers.start)
+            : null;
+        const localTreeHash = await hashTree(localTree.root);
+        const pending = { local, remote, localStart };
+
+        const unmodified = storedTreeHash
+            ? localTreeHash === storedTreeHash
+            : storedHash !== undefined && (await hashPgn(localText)) === storedHash;
+        if (unmodified || localTreeHash === (await hashTree(remote.root))) {
+            toWrite.push(pending);
         } else {
-            conflicts.push({ local, chapter, hash: remoteHash });
+            conflicts.push(pending);
         }
     }
 
     if (conflicts.length > 0) {
-        if (await confirmOverwrite(conflicts.map((c) => c.chapter.chapterName))) {
+        if (await confirmOverwrite(conflicts.map((c) => c.remote.chapter.chapterName))) {
             toWrite.push(...conflicts);
         } else {
-            result.skipped.push(...conflicts.map((c) => c.chapter.chapterName));
+            result.skipped.push(...conflicts.map((c) => c.remote.chapter.chapterName));
         }
     }
 
-    for (const { local, chapter, hash } of toWrite) {
-        await writeChapter(local, chapter, hash);
-        result.updated.push(chapter.chapterName);
+    for (const { local, remote, localStart } of toWrite) {
+        const { startLost } = await writeChapter(local, remote, localStart);
+        result.updated.push(remote.chapter.chapterName);
+        if (startLost) result.startLost.push(remote.chapter.chapterName);
     }
 
     if (toCreate.length > 0) {
@@ -169,7 +270,7 @@ export async function syncLichessStudy({
         if (!(await exists(dir))) {
             await mkdir(dir, { recursive: true });
         }
-        for (const { chapter, hash } of toCreate) {
+        for (const { chapter, hash, root } of toCreate) {
             const created = await createFile({
                 filename: sanitizeFilename(chapter.chapterName),
                 filetype: "repertoire",
@@ -181,6 +282,7 @@ export async function syncLichessStudy({
                     chapterId: chapter.chapterId,
                     importedAt: Date.now(),
                     pgnHash: hash,
+                    treeHash: await hashTree(root),
                 },
             });
             if (created.isErr) result.skipped.push(chapter.chapterName);

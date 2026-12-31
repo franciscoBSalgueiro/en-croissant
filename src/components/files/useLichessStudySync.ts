@@ -54,13 +54,18 @@ export function useLichessStudySync() {
                         }),
                     );
                 }
+                if (result.startLost.length > 0) {
+                    lines.push(`${t("Import.Study.StartLost")} ${result.startLost.join(", ")}`);
+                }
                 notifications.update({
                     id,
                     loading: false,
                     autoClose: 8000,
                     withCloseButton: true,
                     color:
-                        result.skipped.length || result.removedOnLichess.length
+                        result.skipped.length ||
+                        result.removedOnLichess.length ||
+                        result.startLost.length
                             ? "yellow"
                             : "green",
                     title: result.studyName,

@@ -459,6 +459,7 @@
     "Import.Study.NotLoggedIn": "Jedes Kapitel wird als eigenes Repertoire gespeichert. Melde dich bei Lichess an, um private Studien zu importieren.",
     "Import.Study.RemovedOnLichess_one": "{{count}} lokales Kapitel existiert nicht mehr auf Lichess und wurde behalten.",
     "Import.Study.RemovedOnLichess_other": "{{count}} lokale Kapitel existieren nicht mehr auf Lichess und wurden behalten.",
+    "Import.Study.StartLost": "Startposition entfernt, weil ihre Züge auf Lichess nicht mehr existieren:",
     "Import.Study.Syncing": "Lichess-Studie wird synchronisiert...",
     "Import.Study.SyncResult": "{{created}} neu, {{updated}} aktualisiert, {{unchanged}} unverändert, {{skipped}} übersprungen",
     "Import.Study.UpdateChapter": "Kapitel von Lichess aktualisieren",

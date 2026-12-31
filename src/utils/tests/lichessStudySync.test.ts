@@ -68,9 +68,27 @@ vi.mock("@/utils/files", () => ({
 
 vi.mock("@/state/atoms", () => ({ deckAtomFamily: () => "deck" }));
 
-vi.mock("@/utils/chess", () => ({
-    parsePGN: async () => ({ root: {}, headers: { orientation: "white" } }),
-}));
+vi.mock("@/utils/chess", async () => {
+    const { parsePgn } = await import("chessops/pgn");
+    type Node = { san: string | null; children: Node[] };
+    const convert = (n: { data?: { san: string }; children: unknown[] }): Node => ({
+        san: n.data?.san ?? null,
+        children: (n.children as (typeof n)[]).map(convert),
+    });
+    return {
+        parsePGN: async (pgn: string) => {
+            const game = parsePgn(pgn)[0];
+            const start = game.headers.get("Start");
+            return {
+                root: convert(game.moves as never),
+                headers: {
+                    orientation: game.headers.get("Orientation") ?? "white",
+                    start: start ? JSON.parse(start) : undefined,
+                },
+            };
+        },
+    };
+});
 
 vi.mock("@/components/files/opening", () => ({
     syncDeck: (positions: unknown[]) => ({ positions, added: 0, removed: 0 }),
@@ -199,5 +217,59 @@ describe("syncLichessStudy", () => {
         httpMock.body = `[Event "x"]\n[ChapterName "No URL"]\n\n1. e4 *\n`;
         await expect(sync()).rejects.toThrow(/ChapterURL/);
         expect(fsMock.files.size).toBe(0);
+    });
+
+    // Simulates En Croissant's autosave: own header set and formatting plus a Start header.
+    function savedByEnCroissant(moves: string, start: number[]) {
+        return `[Event "Rep: Italian"]\n[Site "?"]\n[Start "${JSON.stringify(start)}"]\n[Orientation "white"]\n\n${moves} *\n\n`;
+    }
+
+    test("keeps the start position by its moves when variations are reordered", async () => {
+        httpMock.body = study(chapter("Chap0001", "Italian", "1. e4 e5 (1... c5 2. Nf3) 2. Nf3"));
+        await sync();
+        // Start at 1. e4 c5 2. Nf3
+        fsMock.files.set(
+            "/docs/Rep/Italian.pgn",
+            savedByEnCroissant("1. e4 e5 ( 1... c5 2. Nf3 ) 2. Nf3", [0, 1, 0]),
+        );
+
+        httpMock.body = study(
+            chapter("Chap0001", "Italian", "1. e4 e6 (1... e5 2. Nf3) (1... c5 2. Nf3 d6)"),
+        );
+        const { result, confirmOverwrite } = await sync();
+        expect(confirmOverwrite).not.toHaveBeenCalled();
+        expect(result.updated).toEqual(["Italian"]);
+        expect(result.startLost).toEqual([]);
+        const pgn = fsMock.files.get("/docs/Rep/Italian.pgn")!;
+        expect(pgn).toContain('[Start "[0,2,0]"]');
+        expect(pgn).toContain("2. Nf3 d6");
+        expect(pgn.indexOf("[Start")).toBeLessThan(pgn.indexOf("1. e4"));
+    });
+
+    test("removes the start position if its moves no longer exist", async () => {
+        httpMock.body = study(chapter("Chap0001", "Italian", "1. e4 e5 (1... c5 2. Nf3) 2. Nf3"));
+        await sync();
+        fsMock.files.set(
+            "/docs/Rep/Italian.pgn",
+            savedByEnCroissant("1. e4 e5 ( 1... c5 2. Nf3 ) 2. Nf3", [0, 1, 0]),
+        );
+
+        httpMock.body = study(chapter("Chap0001", "Italian", "1. e4 e5 2. Nf3 Nc6"));
+        const { result } = await sync();
+        expect(result.startLost).toEqual(["Italian"]);
+        expect(fsMock.files.get("/docs/Rep/Italian.pgn")).not.toContain("[Start");
+    });
+
+    test("stores the tree hash for chapters imported without one", async () => {
+        const pgn = chapter("Chap0001", "Italian", "1. e4 e5");
+        httpMock.body = study(pgn);
+        await sync();
+        const infoPath = "/docs/Rep/Italian.info";
+        const info = JSON.parse(fsMock.files.get(infoPath)!);
+        delete info.source.treeHash;
+        fsMock.files.set(infoPath, JSON.stringify(info));
+
+        await sync();
+        expect(JSON.parse(fsMock.files.get(infoPath)!).source.treeHash).toBeTruthy();
     });
 });
