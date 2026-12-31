@@ -1,22 +1,14 @@
-import { Button, Checkbox, Group, Modal, NumberInput, Select, Stack } from "@mantine/core";
+import { Button, Group, Modal, Stack } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useAtom, useAtomValue } from "jotai";
-import { atomWithStorage } from "jotai/utils";
 import { memo, useContext, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import type { GoMode } from "@/bindings";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { enginesAtom, referenceDbAtom } from "@/state/atoms";
 import { runReport } from "@/state/store/reports";
 import type { LocalEngine } from "@/utils/engines";
-
-const reportSettingsAtom = atomWithStorage("report-settings", {
-  novelty: true,
-  reversed: true,
-  variations: true,
-  goMode: { t: "Time", c: 500 } as Exclude<GoMode, { t: "Infinite" }>,
-  engine: "",
-});
+import { ReportSettingsFields } from "./ReportSettingsFields";
+import { reportSettingsAtom, type ReportSettings } from "./reportSettings";
 
 function ReportModal({
   tab,
@@ -39,7 +31,7 @@ function ReportModal({
 
   const [reportSettings, setReportSettings] = useAtom(reportSettingsAtom);
 
-  const form = useForm({
+  const form = useForm<ReportSettings>({
     initialValues: reportSettings,
     validate: {
       engine: (value) => {
@@ -92,78 +84,7 @@ function ReportModal({
     >
       <form onSubmit={form.onSubmit(() => analyze())}>
         <Stack>
-          <Select
-            allowDeselect={false}
-            withAsterisk
-            label={t("Common.Engine")}
-            placeholder={t("Board.Analysis.SelectEngine")}
-            data={
-              localEngines.map((engine) => {
-                return {
-                  value: engine.id,
-                  label: engine.name,
-                };
-              }) ?? []
-            }
-            {...form.getInputProps("engine")}
-          />
-          <Group wrap="nowrap">
-            <Select
-              allowDeselect={false}
-              comboboxProps={{
-                position: "bottom",
-                middlewares: { flip: false, shift: false },
-              }}
-              data={[
-                { label: t("GoMode.Depth"), value: "Depth" },
-                { label: t("Board.Analysis.Time"), value: "Time" },
-                { label: t("GoMode.Nodes"), value: "Nodes" },
-              ]}
-              value={form.values.goMode.t}
-              onChange={(v) => {
-                if (v === form.values.goMode.t) return;
-                switch (v) {
-                  case "Depth":
-                    form.setFieldValue("goMode", { t: "Depth", c: 20 });
-                    break;
-                  case "Time":
-                    form.setFieldValue("goMode", { t: "Time", c: 500 });
-                    break;
-                  case "Nodes":
-                    form.setFieldValue("goMode", { t: "Nodes", c: 1000000 });
-                    break;
-                }
-              }}
-            />
-            <NumberInput
-              min={1}
-              value={form.values.goMode.c as number}
-              onChange={(v) =>
-                form.setFieldValue("goMode", {
-                  ...(form.values.goMode as any),
-                  c: (v || 1) as number,
-                })
-              }
-            />
-          </Group>
-
-          <Checkbox
-            label={t("Board.Analysis.Reversed")}
-            description={t("Board.Analysis.Reversed.Desc")}
-            {...form.getInputProps("reversed", { type: "checkbox" })}
-          />
-
-          <Checkbox
-            label={t("Board.Analysis.AnnotateNovelties")}
-            description={t("Board.Analysis.AnnotateNovelties.Desc")}
-            {...form.getInputProps("novelty", { type: "checkbox" })}
-          />
-
-          <Checkbox
-            label={t("Board.Analysis.ShowVariations")}
-            description={t("Board.Analysis.ShowVariations.Desc")}
-            {...form.getInputProps("variations", { type: "checkbox" })}
-          />
+          <ReportSettingsFields form={form} localEngines={localEngines} />
 
           <Group justify="right">
             <Button type="submit">{t("Board.Analysis.Analyze")}</Button>

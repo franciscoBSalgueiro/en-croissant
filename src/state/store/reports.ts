@@ -29,18 +29,27 @@ function matchesMainline(root: TreeNode, fens: string[]) {
     return !node;
 }
 
-interface ReportRequest {
+export interface ReportRequest {
     engine: string;
     goMode: GoMode;
     settings: Omit<AnalysisOptions, "fen" | "moves">;
     engineSettings: EngineOption[];
     showVariations: boolean;
+    onAnalysisId?: (id: string) => void;
 }
 
-export async function runReport(tab: string, store: TreeStore, request: ReportRequest) {
-    if (reports.has(tab)) return;
+export type ReportOutcome = "completed" | "cancelled" | "failed";
+
+export async function runReport(
+    tab: string,
+    store: TreeStore,
+    request: ReportRequest,
+): Promise<ReportOutcome> {
+    if (reports.has(tab)) return "failed";
     const { root, addAnalysis, setReportInProgress } = store.getState();
     const id = `report_${tab}_${crypto.randomUUID()}`;
+    request.onAnalysisId?.(id);
+    let cancelled = false;
     const mainlineFens: string[] = [];
     for (let node = root; node; node = node.children[0]) mainlineFens.push(node.fen);
     const options = { reportId: id, showVariations: request.showVariations, mainlineFens };
@@ -59,6 +68,7 @@ export async function runReport(tab: string, store: TreeStore, request: ReportRe
         if (store.getState().report.id === id) setReportInProgress(false);
     }
     function cancel() {
+        cancelled = true;
         finish();
         void commands.cancelAnalysis(id);
     }
@@ -73,6 +83,7 @@ export async function runReport(tab: string, store: TreeStore, request: ReportRe
     const run = { store, cancel };
     reports.set(tab, run);
 
+    let outcome: ReportOutcome = "completed";
     try {
         setReportInProgress(true, id);
         const analysis = await commands.analyzeGame(
@@ -83,11 +94,18 @@ export async function runReport(tab: string, store: TreeStore, request: ReportRe
             request.engineSettings,
             channel,
         );
-        if (analysis.status === "ok" && store.getState().report.id === id) {
+        if (cancelled) {
+            outcome = "cancelled";
+        } else if (analysis.status === "error") {
+            outcome = "failed";
+        } else if (store.getState().report.id === id) {
             addAnalysis(analysis.data, { ...options, streamed });
         }
+    } catch {
+        outcome = cancelled ? "cancelled" : "failed";
     } finally {
         finish();
         void commands.clearProgress(id);
     }
+    return outcome;
 }

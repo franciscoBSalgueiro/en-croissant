@@ -1,8 +1,18 @@
-import { ActionIcon, Badge, Box, Divider, Group, Stack, Text, Tooltip } from "@mantine/core";
+import {
+  ActionIcon,
+  Badge,
+  Box,
+  Button,
+  Divider,
+  Group,
+  Stack,
+  Text,
+  Tooltip,
+} from "@mantine/core";
 import { IconEdit, IconZoomCheck } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAtom, useSetAtom } from "jotai";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { commands } from "@/bindings";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
@@ -11,6 +21,7 @@ import { capitalize } from "@/utils/format";
 import { unwrap } from "@/utils/unwrap";
 import GamePreview from "../databases/GamePreview";
 import GameSelector from "../panels/info/GameSelector";
+import { BatchAnalysisModal } from "./BatchAnalysisModal";
 import type { FileMetadata } from "./file";
 
 function FileCard({
@@ -32,19 +43,20 @@ function FileCard({
 
   const [selectedGame, setSelectedGame] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  const [batchAnalysisOpen, setBatchAnalysisOpen] = useState(false);
 
   useEffect(() => {
     setPage(0);
   }, [selected]);
 
-  useEffect(() => {
-    async function loadGames() {
-      const data = unwrap(await commands.readGames(selected.path, page, page));
+  const loadGame = useCallback(async () => {
+    const data = unwrap(await commands.readGames(selected.path, page, page));
+    setSelectedGame(data[0]);
+  }, [selected.path, page]);
 
-      setSelectedGame(data[0]);
-    }
-    loadGames();
-  }, [selected, page]);
+  useEffect(() => {
+    void loadGame();
+  }, [loadGame]);
 
   async function openGame() {
     await openFile(selected, setTabs, setActiveTab, {
@@ -82,6 +94,24 @@ function FileCard({
         </Text>
         <div />
       </Group>
+
+      <Button
+        variant="light"
+        size="xs"
+        leftSection={<IconZoomCheck size="1rem" stroke={1.5} />}
+        disabled={selected.numGames === 0}
+        onClick={() => setBatchAnalysisOpen(true)}
+      >
+        {t("Files.AnalyzeAll", { count: selected.numGames })}
+      </Button>
+
+      {batchAnalysisOpen && (
+        <BatchAnalysisModal
+          file={selected}
+          onClose={() => setBatchAnalysisOpen(false)}
+          onCompleted={() => void loadGame()}
+        />
+      )}
 
       {selectedGame && (
         <>
