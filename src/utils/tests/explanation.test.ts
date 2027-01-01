@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { getMoveText, innerParsePGN } from "../chess";
 import { positionFromFen } from "../chessops";
 import {
+    buildLiveExplanationEvidence,
     buildMoveExplanation,
     extractExplanationEvidence,
     findThreats,
@@ -17,6 +18,8 @@ const evidence: ExplanationEvidence = {
     accuracy: 42.5,
     before: { type: "cp", value: 20 },
     after: { type: "cp", value: -130 },
+    line: ["d4", "d5"],
+    depth: 18,
 };
 
 test("explanation evidence survives a PGN comment round trip without hiding user comments", () => {
@@ -53,6 +56,8 @@ test("explanation evidence survives a PGN comment round trip without hiding user
     ]);
     expect(imported.root.children[0].explanation).toEqual(evidence);
     expect(imported.root.children[0].reviewBest).toBe("d4");
+    expect(imported.root.children[0].explanation?.line).toEqual(["d4", "d5"]);
+    expect(imported.root.children[0].explanation?.depth).toBe(18);
 });
 
 test("builds a readable explanation from stored engine evidence", () => {
@@ -69,6 +74,7 @@ test("builds a readable explanation from stored engine evidence", () => {
     expect(explanation!.text).toContain("about 1.5 pawns");
     expect(explanation!.text).toContain("Evaluation: +0.20 to -1.30.");
     expect(explanation!.text).toContain("Move accuracy: 42.5%.");
+    expect(explanation!.text).toContain("Engine continuation (depth 18): d4 d5.");
     expect(explanation!.arrows.some((arrow) => arrow.role === "best" && arrow.dest === "d4")).toBe(
         true,
     );
@@ -96,4 +102,46 @@ test("does not report castling onto a friendly rook as a capture threat", () => 
     expect(pos).not.toBeNull();
     const threats = findThreats(pos!);
     expect(threats).toEqual([]);
+});
+
+test("detects forks and promotion threats", () => {
+    const [forkPos] = positionFromFen("8/k1r5/8/8/8/2N5/8/7K w - - 0 1");
+    expect(forkPos).not.toBeNull();
+    const forks = findThreats(forkPos!);
+    expect(
+        forks.some(
+            (threat) =>
+                threat.kind === "fork" &&
+                threat.san === "Nb5+" &&
+                threat.message.includes("king on a7") &&
+                threat.message.includes("rook on c7"),
+        ),
+    ).toBe(true);
+
+    const [promotionPos] = positionFromFen("7k/P7/8/8/8/8/8/7K w - - 0 1");
+    expect(promotionPos).not.toBeNull();
+    const promotions = findThreats(promotionPos!);
+    expect(promotions.some((threat) => threat.kind === "promotion")).toBe(true);
+});
+
+test("builds live coaching evidence from parent and current engine lines", () => {
+    const tree = innerParsePGN([{ type: "San", value: "e4" }]);
+    const node = tree.root.children[0];
+    const evidence = buildLiveExplanationEvidence(
+        tree.root,
+        node,
+        { score: { type: "cp", value: 20 }, pv: ["d2d4", "d7d5"] },
+        { score: { type: "cp", value: -130 }, pv: ["e7e5"] },
+    );
+    expect(evidence).toMatchObject({
+        grade: "mistake",
+        best: "d4",
+        loss: 150,
+        before: { type: "cp", value: 20 },
+        after: { type: "cp", value: -130 },
+        line: ["d4", "d5"],
+    });
+    const explanation = buildMoveExplanation(tree.root, node, evidence);
+    expect(explanation?.text).toContain("The engine preferred d4.");
+    expect(explanation?.text).toContain("Engine continuation: d4 d5.");
 });

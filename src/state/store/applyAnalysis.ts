@@ -43,8 +43,14 @@ export function applyAnalysis(state: TreeState, analysis: Analysis, options?: Re
                 gradeMove(state.report, node, parent, analysis, ply, options?.showVariations);
             }
             const evidence = buildExplanationEvidence(parent, node);
-            if (evidence) node.explanation = evidence;
-            else delete node.explanation;
+            if (evidence) {
+                const preferredLine = parent ? analysis[ply - 1]?.best[0] : undefined;
+                if (preferredLine) {
+                    evidence.line = preferredLine.sanMoves.slice(0, 6);
+                    evidence.depth = preferredLine.depth;
+                }
+                node.explanation = evidence;
+            } else delete node.explanation;
             if (result.novelty && !state.report.manualNovelties?.[ply]) {
                 node.annotations.push("N");
             }

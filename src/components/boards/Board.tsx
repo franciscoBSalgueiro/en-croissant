@@ -35,6 +35,7 @@ import {
   forcedEnPassantAtom,
   is3dAtom,
   materialDisplayAtom,
+  mistakeTrainingPhaseAtom,
   moveHighlightAtom,
   moveInputAtom,
   practiceCardStartTimeAtom,
@@ -164,6 +165,7 @@ function Board({
   const showArrowEvaluations = useAtomValue(showArrowEvaluationsAtom);
   const arrowEvaluationSize = useAtomValue(arrowEvaluationSizeAtom);
   const showVisualExplanations = useAtomValue(showVisualExplanationsAtom);
+  const trainingPhase = useAtomValue(mistakeTrainingPhaseAtom);
   const showVariationArrows = useAtomValue(showVariationArrowsAtom);
   const showConsecutiveArrows = useAtomValue(showConsecutiveArrowsAtom);
   const eraseDrawablesOnClick = useAtomValue(eraseDrawablesOnClickAtom);
@@ -173,12 +175,28 @@ function Board({
   const materialDisplay = useAtomValue(materialDisplayAtom);
 
   const explanation = useMemo(() => {
-    if (!analysisMode || !showVisualExplanations || practicing || editingMode || !position.length) {
+    if (
+      !analysisMode ||
+      !showVisualExplanations ||
+      trainingPhase === "guess" ||
+      practicing ||
+      editingMode ||
+      !position.length
+    ) {
       return null;
     }
     const parent = getNodeAtPath(root, position.slice(0, -1));
     return buildMoveExplanation(parent, currentNode);
-  }, [analysisMode, showVisualExplanations, practicing, editingMode, position, root, currentNode]);
+  }, [
+    analysisMode,
+    showVisualExplanations,
+    trainingPhase,
+    practicing,
+    editingMode,
+    position,
+    root,
+    currentNode,
+  ]);
 
   let dests: Map<SquareName, SquareName[]> = pos ? chessgroundDests(pos) : new Map();
   if (forcedEP && pos) {

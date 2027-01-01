@@ -557,6 +557,8 @@ test("should handle addAnalysis", () => {
                         accuracy: 100,
                         before: { type: "cp", value: 10 },
                         after: { type: "cp", value: 20 },
+                        line: ["e4"],
+                        depth: 1,
                     },
                     score: {
                         value: {

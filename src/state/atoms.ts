@@ -215,6 +215,8 @@ export const showVisualExplanationsAtom = atomWithStorage<boolean>(
     true,
 );
 export const showThreatAlertsAtom = atomWithStorage<boolean>("show-threat-alerts", true);
+export type MistakeTrainingPhase = "idle" | "guess" | "revealed";
+export const mistakeTrainingPhaseAtom = atom<MistakeTrainingPhase>("idle");
 export const showConsecutiveArrowsAtom = atomWithStorage<boolean>("show-consecutive-arrows", false);
 export const showVariationArrowsAtom = atomWithStorage<boolean>("show-variation-arrows", false);
 export const eraseDrawablesOnClickAtom = atomWithStorage<boolean>(
