@@ -10,10 +10,16 @@ use crate::error::Error;
 
 #[derive(Debug, Clone)]
 struct Opening {
-    _eco: String,
+    eco: Option<String>,
     name: String,
     setup: Setup,
     pgn: Option<String>,
+}
+
+#[derive(Debug, Clone, Type, Serialize)]
+pub struct OpeningName {
+    eco: Option<String>,
+    name: String,
 }
 
 #[derive(Debug, Clone, Type, Serialize)]
@@ -47,7 +53,7 @@ struct FischerRandomRecord {
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_opening_from_fen(fen: &str) -> Result<String, Error> {
+pub fn get_opening_from_fen(fen: &str) -> Result<OpeningName, Error> {
     let fen: Fen = fen.parse()?;
     get_opening_from_setup(fen.into_setup())
 }
@@ -64,7 +70,7 @@ pub fn get_opening_from_name(name: &str) -> Result<String, Error> {
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_opening_from_fens(fens: Vec<String>) -> Result<String, Error> {
+pub fn get_opening_from_fens(fens: Vec<String>) -> Result<OpeningName, Error> {
     for fen in fens.into_iter().rev() {
         if let Ok(opening) = get_opening_from_fen(&fen) {
             return Ok(opening);
@@ -73,11 +79,14 @@ pub fn get_opening_from_fens(fens: Vec<String>) -> Result<String, Error> {
     Err(Error::NoOpeningFound)
 }
 
-pub fn get_opening_from_setup(setup: Setup) -> Result<String, Error> {
+pub fn get_opening_from_setup(setup: Setup) -> Result<OpeningName, Error> {
     OPENINGS
         .iter()
         .find(|o| o.setup == setup)
-        .map(|o| o.name.clone())
+        .map(|o| OpeningName {
+            eco: o.eco.clone(),
+            name: o.name.clone(),
+        })
         .ok_or_else(|| Error::NoOpeningFound)
 }
 
@@ -120,13 +129,13 @@ lazy_static! {
 
         let mut positions = vec![
             Opening {
-                _eco: "Extra".to_string(),
+                eco: None,
                 name: "Starting Position".to_string(),
                 setup: Setup::default(),
                 pgn: None,
             },
             Opening {
-                _eco: "Extra".to_string(),
+                eco: None,
                 name: "Empty Board".to_string(),
                 setup: Setup::empty(),
                 pgn: None,
@@ -144,7 +153,7 @@ lazy_static! {
                     }
                 }
                 positions.push(Opening {
-                    _eco: record.eco,
+                    eco: Some(record.eco),
                     name: record.name,
                     setup: pos.to_setup(EnPassantMode::Legal),
                     pgn: Some(record.pgn),
@@ -158,7 +167,7 @@ lazy_static! {
             let record: FischerRandomRecord = result.expect("Failed to deserialize opening");
             let fen: Fen = record.fen.parse().expect("Failed to parse fen");
             positions.push(Opening {
-                _eco: "FRC".to_string(),
+                eco: None,
                 name: record.name,
                 setup: fen.into_setup(),
                 pgn: None,
@@ -177,6 +186,14 @@ mod tests {
         let opening =
             get_opening_from_fen("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPPKPPP/RNBQ1BNR b kq - 1 2")
                 .unwrap();
-        assert_eq!(opening, "Bongcloud Attack");
+        assert_eq!(opening.name, "Bongcloud Attack");
+        assert_eq!(opening.eco.as_deref(), Some("C20"));
+    }
+
+    #[test]
+    fn test_positions_without_eco() {
+        let start = get_opening_from_setup(Setup::default()).unwrap();
+        assert_eq!(start.name, "Starting Position");
+        assert_eq!(start.eco, None);
     }
 }

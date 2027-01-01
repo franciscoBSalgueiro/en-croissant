@@ -375,7 +375,8 @@ export async function getOpening(root: TreeNode, position: number[]): Promise<st
 
     const res = await commands.getOpeningFromFens(fens);
     if (res.status !== "error") {
-        return res.data;
+        const { eco, name } = res.data;
+        return eco ? `${eco} ${name}` : name;
     }
 
     return "";

@@ -96,7 +96,7 @@ async searchOpeningName(query: string) : Promise<Result<OutOpening[], string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async getOpeningFromFen(fen: string) : Promise<Result<string, string>> {
+async getOpeningFromFen(fen: string) : Promise<Result<OpeningName, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_opening_from_fen", { fen }) };
 } catch (e) {
@@ -104,7 +104,7 @@ async getOpeningFromFen(fen: string) : Promise<Result<string, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async getOpeningFromFens(fens: string[]) : Promise<Result<string, string>> {
+async getOpeningFromFens(fens: string[]) : Promise<Result<OpeningName, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_opening_from_fens", { fens }) };
 } catch (e) {
@@ -544,6 +544,7 @@ export type GoMode = { t: "PlayersTime"; c: PlayersTime } | { t: "Depth"; c: num
 export type MoveAnalysis = { best: BestMoves[]; novelty: boolean; is_sacrifice: boolean }
 export type NormalizedGame = { id: number; fen: string; event: string; site: string; date?: string | null; time?: string | null; round?: string | null; white: string; white_elo?: number | null; black: string; black_elo?: number | null; result: Outcome; ply_count?: number | null; moves: string; time_control?: string | null; other?: Partial<{ [key in string]: string }> | null }
 export type OpeningBookConfig = { path: string; maxPly?: bigint }
+export type OpeningName = { eco: string | null; name: string }
 export type OutOpening = { name: string; fen: string }
 export type Outcome = "1-0" | "0-1" | "1/2-1/2" | "*"
 export type Player = { name: string | null; elo: number | null }
