@@ -14,14 +14,19 @@ export interface MistakeExercise {
     best?: string;
     bestUci?: string;
     grade: Grade;
+    side: "white" | "black";
     prompt: string;
     explanation: string;
 }
 
 const TRAINABLE_GRADES = new Set<Grade>(["inaccuracy", "mistake", "blunder"]);
+export type TrainingSide = "all" | "white" | "black";
 
 /** Collects the mainline mistakes that have enough evidence to quiz the user. */
-export function collectMistakeExercises(root: TreeNode): MistakeExercise[] {
+export function collectMistakeExercises(
+    root: TreeNode,
+    sideFilter: TrainingSide = "all",
+): MistakeExercise[] {
     const exercises: MistakeExercise[] = [];
     let parent = root;
     let node = root.children[0];
@@ -45,6 +50,7 @@ export function collectMistakeExercises(root: TreeNode): MistakeExercise[] {
                         best: evidence.best,
                         bestUci: makeUci(bestMove),
                         grade,
+                        side: position.turn,
                         prompt: `${Math.floor(parent.halfMoves / 2) + 1}${
                             parent.halfMoves % 2 === 0 ? "." : "..."
                         } ${position.turn === "white" ? "White" : "Black"} to play`,
@@ -57,7 +63,9 @@ export function collectMistakeExercises(root: TreeNode): MistakeExercise[] {
         node = node.children[0];
         path = [...path, 0];
     }
-    return exercises;
+    return sideFilter === "all"
+        ? exercises
+        : exercises.filter((exercise) => exercise.side === sideFilter);
 }
 
 export function isCorrectTrainingAnswer(

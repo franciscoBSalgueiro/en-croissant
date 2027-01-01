@@ -5,7 +5,6 @@ import { expect, test } from "vitest";
 import { TreeStateContext } from "@/components/common/TreeStateContext";
 import { createTreeStore } from "@/state/store/tree";
 import { innerParsePGN } from "@/utils/chess";
-import type { ExplanationEvidence } from "@/utils/explanation";
 import AnalysisCoach from "./AnalysisCoach";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -20,16 +19,6 @@ window.matchMedia ??= (query: string) =>
     removeEventListener: () => {},
     dispatchEvent: () => false,
   }) as MediaQueryList;
-
-const evidence: ExplanationEvidence = {
-  version: 1,
-  grade: "blunder",
-  best: "d4",
-  loss: 150,
-  accuracy: 42.5,
-  before: { type: "cp", value: 20 },
-  after: { type: "cp", value: -130 },
-};
 
 test("renders the three analysis toggles, explanation, and threat status", async () => {
   const tree = innerParsePGN([
@@ -110,10 +99,12 @@ test("mistake training moves the board and reveals a stored answer", async () =>
       item.textContent?.includes(text),
     )!;
 
-  expect(button("Train mistakes (1)")).toBeDefined();
-  await act(async () => button("Train mistakes (1)").click());
+  expect(button("Train White mistakes (1)")).toBeDefined();
+  expect(button("Train Black mistakes (0)")).toBeDefined();
+  await act(async () => button("Train White mistakes (1)").click());
   expect(store.getState().position).toEqual([]);
   expect(container.textContent).toContain("1. White to play. Find the better move.");
+  expect(container.textContent).toContain("Mistake training · White");
 
   await act(async () => button("Show answer").click());
   expect(store.getState().position).toEqual([0]);
@@ -123,7 +114,7 @@ test("mistake training moves the board and reveals a stored answer", async () =>
   expect(container.textContent).toContain("classified as a mistake");
 
   await act(async () => button("Finish").click());
-  expect(button("Train mistakes (1)")).toBeDefined();
+  expect(button("Train White mistakes (1)")).toBeDefined();
 
   await act(async () => root.unmount());
   container.remove();

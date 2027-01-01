@@ -23,13 +23,15 @@ export default function MistakeTrainer() {
   const [result, setResult] = useState<Result | null>(null);
   const [score, setScore] = useState({ correct: 0, answered: 0 });
 
-  const available = useMemo(() => collectMistakeExercises(root).length, [root]);
+  const available = useMemo(() => collectMistakeExercises(root), [root]);
+  const whiteCount = available.filter((item) => item.side === "white").length;
+  const blackCount = available.filter((item) => item.side === "black").length;
   const exercise = phase === "idle" ? undefined : exercises[index];
 
   useEffect(() => () => setPhase("idle"), [setPhase]);
 
-  const start = () => {
-    const list = collectMistakeExercises(root);
+  const start = (side: "white" | "black") => {
+    const list = available.filter((item) => item.side === side);
     setExercises(list);
     setIndex(0);
     setScore({ correct: 0, answered: 0 });
@@ -85,16 +87,27 @@ export default function MistakeTrainer() {
 
   if (phase === "idle") {
     return (
-      <Group gap="xs">
-        <Button size="xs" variant="light" disabled={!available} onClick={start}>
-          Train mistakes{available ? ` (${available})` : ""}
-        </Button>
+      <Stack gap={4}>
+        <Group gap="xs">
+          <Button size="xs" variant="light" disabled={!whiteCount} onClick={() => start("white")}>
+            Train White mistakes ({whiteCount})
+          </Button>
+          <Button
+            size="xs"
+            variant="light"
+            color="grape"
+            disabled={!blackCount}
+            onClick={() => start("black")}
+          >
+            Train Black mistakes ({blackCount})
+          </Button>
+        </Group>
         <Text size="xs" c="dimmed">
-          {available
-            ? "Practice finding the better move in your inaccuracies, mistakes, and blunders."
+          {whiteCount + blackCount
+            ? "Practice finding the better move in each side's inaccuracies, mistakes, and blunders."
             : "Generate a report to collect positions for mistake training."}
         </Text>
-      </Group>
+      </Stack>
     );
   }
 
@@ -106,7 +119,7 @@ export default function MistakeTrainer() {
         <Group gap="xs" justify="space-between">
           <Group gap="xs">
             <Badge size="sm" variant="light">
-              Mistake training
+              Mistake training · {exercise.side === "white" ? "White" : "Black"}
             </Badge>
             <Text size="sm" fw={600}>
               {index + 1} of {exercises.length}
