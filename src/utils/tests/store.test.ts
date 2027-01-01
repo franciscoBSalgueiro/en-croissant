@@ -548,6 +548,18 @@ test("should handle addAnalysis", () => {
             children: [
                 {
                     ...treeE4D5().root.children[0],
+                    reviewBest: "e4",
+                    explanation: {
+                        version: 1,
+                        grade: "best",
+                        best: "e4",
+                        loss: 0,
+                        accuracy: 100,
+                        before: { type: "cp", value: 10 },
+                        after: { type: "cp", value: 20 },
+                        line: ["e4"],
+                        depth: 1,
+                    },
                     score: {
                         value: {
                             type: "cp",

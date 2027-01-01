@@ -39,6 +39,7 @@ import { getVariationLine } from "@/utils/chess";
 import { getPiecesCount, hasCaptures, isOp1, positionFromFen } from "@/utils/chessops";
 import type { Engine } from "@/utils/engines";
 import { getInitials } from "@/utils/format";
+import AnalysisCoach from "./AnalysisCoach";
 import BestMoves, { arrowColors } from "./BestMoves";
 import EngineSelection from "./EngineSelection";
 import LogsPanel from "./LogsPanel";
@@ -87,6 +88,7 @@ function AnalysisPanel() {
 
   return (
     <Stack h="100%" pl="sm">
+      <AnalysisCoach />
       <Tabs
         h="100%"
         orientation="vertical"
@@ -95,6 +97,8 @@ function AnalysisPanel() {
         onChange={(v) => setTab(v!)}
         style={{
           display: "flex",
+          flex: 1,
+          minHeight: 0,
         }}
         keepMounted={false}
       >

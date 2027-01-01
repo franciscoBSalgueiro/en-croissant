@@ -1,0 +1,28 @@
+.arrowEvaluationLabel {
+  color: #1e3a8a;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
+  pointer-events: none;
+}
+
+.arrowEvaluationLabel[data-color="green"] {
+  color: #166534;
+}
+
+.arrowEvaluationLabel[data-color="red"] {
+  color: #991b1b;
+}
+
+.arrowEvaluationLabel[data-color="yellow"] {
+  color: #854d0e;
+}
+
+.arrowEvaluationLabel[data-emphasis="secondary"] {
+  color: #475569;
+}
+
+.arrowEvaluationLabel text {
+  fill: currentColor;
+  font-family: var(--mantine-font-family);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}

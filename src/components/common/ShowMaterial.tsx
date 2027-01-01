@@ -74,7 +74,13 @@ export default function ShowMaterial({
         {shouldShow(pieces.q) && <Group gap="0">{queens}</Group>}
       </Group>
       {compare(diff) && (
-        <Text fz="sm" lh={1}>
+        <Text
+          fz="sm"
+          fw={700}
+          lh={1}
+          title="Material advantage"
+          style={{ fontVariantNumeric: "tabular-nums" }}
+        >
           +{Math.abs(diff)}
         </Text>
       )}

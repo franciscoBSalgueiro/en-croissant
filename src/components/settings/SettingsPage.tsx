@@ -3,6 +3,7 @@ import {
   Card,
   Group,
   ScrollArea,
+  SegmentedControl,
   Select,
   Stack,
   Switch,
@@ -33,7 +34,9 @@ import { RESET } from "jotai/utils";
 import posthog from "posthog-js";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { ArrowEvaluationSize } from "@/components/boards/arrowEvaluationLabel";
 import {
+  arrowEvaluationSizeAtom,
   autoPromoteAtom,
   autoSaveAtom,
   defaultPanelTabAtom,
@@ -41,6 +44,8 @@ import {
   eraseDrawablesOnClickAtom,
   forcedEnPassantAtom,
   materialDisplayAtom,
+  clockWarningsAtom,
+  victoryEffectsAtom,
   moveHighlightAtom,
   moveInputAtom,
   moveMethodAtom,
@@ -51,6 +56,7 @@ import {
   previewBoardOnHoverAtom,
   flipBoardAfterMoveAtom,
   showArrowsAtom,
+  showArrowEvaluationsAtom,
   showConsecutiveArrowsAtom,
   showCoordinatesAtom,
   showDestsAtom,
@@ -185,6 +191,7 @@ export default function Page() {
   const [materialDisplay, setMaterialDisplay] = useAtom(materialDisplayAtom);
   const [defaultPanelTab, setDefaultPanelTab] = useAtom(defaultPanelTabAtom);
   const [practiceAutoDifficulty, setPracticeAutoDifficulty] = useAtom(practiceAutoDifficultyAtom);
+  const [arrowEvaluationSize, setArrowEvaluationSize] = useAtom(arrowEvaluationSizeAtom);
 
   const settings: SettingItem[] = useMemo(
     () => [
@@ -212,6 +219,32 @@ export default function Page() {
         description: t("Settings.Arrows.Desc"),
         keywords: ["arrows", "analysis"],
         render: () => <SettingsSwitch atom={showArrowsAtom} />,
+      },
+      {
+        id: "arrow-evaluations",
+        category: "board",
+        title: t("Settings.ArrowEvaluations"),
+        description: t("Settings.ArrowEvaluations.Desc"),
+        keywords: ["arrows", "evaluations", "scores", "labels", "analysis"],
+        render: () => <SettingsSwitch atom={showArrowEvaluationsAtom} />,
+      },
+      {
+        id: "arrow-evaluation-size",
+        category: "board",
+        title: t("Settings.ArrowEvaluationSize"),
+        description: t("Settings.ArrowEvaluationSize.Desc"),
+        keywords: ["arrows", "evaluations", "scores", "labels", "font", "size"],
+        render: () => (
+          <SegmentedControl
+            data={[
+              { label: t("Settings.ArrowEvaluationSize.Small"), value: "small" },
+              { label: t("Settings.ArrowEvaluationSize.Medium"), value: "medium" },
+              { label: t("Settings.ArrowEvaluationSize.Large"), value: "large" },
+            ]}
+            value={arrowEvaluationSize}
+            onChange={(value) => setArrowEvaluationSize(value as ArrowEvaluationSize)}
+          />
+        ),
       },
       {
         id: "variation-arrows",
@@ -258,6 +291,14 @@ export default function Page() {
             onChange={(val) => setMoveMethod(val as "drag" | "select" | "both")}
           />
         ),
+      },
+      {
+        id: "victory-effects",
+        category: "board",
+        title: "Victory confetti",
+        description: "Celebrate wins with a brief confetti animation.",
+        keywords: ["win", "confetti", "effects"],
+        render: () => <SettingsSwitch atom={victoryEffectsAtom} />,
       },
       {
         id: "piece-animation",
@@ -586,6 +627,14 @@ export default function Page() {
         render: () => <VolumeSlider />,
       },
       {
+        id: "clock-warning",
+        category: "sound",
+        title: "Low time sounds",
+        description: "Warn at ten seconds and tick for the last three seconds of a live game.",
+        keywords: ["timer", "clock", "warning"],
+        render: () => <SettingsSwitch atom={clockWarningsAtom} />,
+      },
+      {
         id: "sound-collection",
         category: "sound",
         title: t("Settings.Sound.Collection"),
@@ -711,6 +760,8 @@ export default function Page() {
       setDefaultPanelTab,
       practiceAutoDifficulty,
       setPracticeAutoDifficulty,
+      arrowEvaluationSize,
+      setArrowEvaluationSize,
     ],
   );
 

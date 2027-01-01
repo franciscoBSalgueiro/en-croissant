@@ -44,6 +44,8 @@ function Clock({
     .with("black", () => black.progress)
     .otherwise(() => 0);
 
+  const live = color === "white" ? whiteTime : blackTime;
+  const urgent = live !== undefined && live <= 10000 && turn === color;
   return (
     <Paper
       className={color === "black" ? classes.blackClock : classes.whiteClock}
@@ -51,7 +53,9 @@ function Clock({
         root: {
           opacity: turn !== color ? 0.5 : 1,
           visibility: clock !== undefined ? "visible" : "hidden",
-          transition: "opacity 0.15s",
+          transition: "opacity 0.15s, background-color 0.15s",
+          fontVariantNumeric: "tabular-nums",
+          ...(urgent ? { backgroundColor: "#a42b32", color: "white" } : {}),
         },
       }}
     >

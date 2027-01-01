@@ -142,6 +142,11 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     san.includes("+") || san.includes("#"),
                     san.startsWith("O-O"),
                     san.includes("#"),
+                    {
+                        san,
+                        side: node.fen.split(" ")[1] === "b" ? "black" : "white",
+                        home: state.headers.orientation,
+                    },
                 );
                 return {
                     ...state,
@@ -436,7 +441,11 @@ export const createTreeStore = (id?: string, initialTree?: TreeState) => {
                     state.dirty = true;
                     const node = getNodeAtPath(state.root, state.position);
                     if (node) {
-                        if (isBasicAnnotation(payload)) delete node.generatedGrade;
+                        if (isBasicAnnotation(payload)) {
+                            delete node.generatedGrade;
+                            delete node.reviewBest;
+                            delete node.explanation;
+                        }
                         if (
                             state.report.inProgress &&
                             state.position.every((index: number) => index === 0)
@@ -591,6 +600,11 @@ function makeMove({
             san.includes("+") || san.includes("#"),
             san.startsWith("O-O"),
             san.includes("#"),
+            {
+                san,
+                side: pos.turn === "white" ? "black" : "white",
+                home: state.headers.orientation,
+            },
         );
     }
     if (changeHeaders && pos.isEnd()) {

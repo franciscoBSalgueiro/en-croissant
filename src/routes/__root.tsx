@@ -1,3 +1,4 @@
+import { clearPracticeStorage, reportStorageError } from "@/state/practiceStorage";
 import { AppShell } from "@mantine/core";
 import { notifications } from "@mantine/notifications";
 import { createRootRouteWithContext, Outlet, useNavigate } from "@tanstack/react-router";
@@ -324,8 +325,14 @@ function RootLayout() {
             action: () => {
               ask("Are you sure you want to clear all saved data?", {
                 title: "Clear data",
-              }).then((res) => {
+              }).then(async (res) => {
                 if (res) {
+                  try {
+                    await clearPracticeStorage();
+                  } catch (error) {
+                    reportStorageError(error);
+                    return;
+                  }
                   localStorage.clear();
                   sessionStorage.clear();
                   location.reload();

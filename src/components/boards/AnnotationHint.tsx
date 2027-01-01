@@ -1,3 +1,4 @@
+import { grades, type Grade } from "@/utils/review";
 import { Box } from "@mantine/core";
 import type { Color, Square } from "chessops";
 import type { ReactNode } from "react";
@@ -5,15 +6,45 @@ import { ANNOTATION_INFO, type Annotation } from "@/utils/annotation";
 import { squareToCoordinates } from "@/utils/chessops";
 
 export default function AnnotationHint({
+  grade,
   square,
   annotation,
   orientation,
 }: {
+  grade?: Grade;
   square: Square;
   annotation: Annotation;
   orientation: Color;
 }) {
   const { file, rank } = squareToCoordinates(square, orientation);
+  if (grade) {
+    const { color, name, icon } = grades[grade];
+    return (
+      <div
+        role="img"
+        aria-label={name}
+        style={{
+          position: "absolute",
+          zIndex: 100,
+          pointerEvents: "none",
+          left: (file - 1) * 12.5 + 8 + "%",
+          bottom: (rank - 1) * 12.5 + 8 + "%",
+          display: "grid",
+          placeItems: "center",
+          width: "4.5%",
+          height: "4.5%",
+          borderRadius: "50%",
+          color: "white",
+          background: color,
+          fontWeight: 800,
+          fontSize: "clamp(10px, 2.6cqmin, 24px)",
+          boxShadow: "0 1px 4px #0005, 0 0 0 1.5px #fff",
+        }}
+      >
+        {icon}
+      </div>
+    );
+  }
   const color = ANNOTATION_INFO[annotation]?.color || "gray";
 
   return (

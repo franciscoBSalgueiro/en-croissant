@@ -5,6 +5,7 @@ import { makeSan } from "chessops/san";
 import type { MoveAnalysis } from "@/bindings";
 import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { positionFromFen } from "@/utils/chessops";
+import { buildExplanationEvidence } from "@/utils/explanation";
 import { getAnnotation } from "@/utils/score";
 import { createNode, type TreeNode, type TreeState } from "@/utils/treeReducer";
 
@@ -41,6 +42,15 @@ export function applyAnalysis(state: TreeState, analysis: Analysis, options?: Re
             if (!alreadyGraded && hasGradingContext(analysis, ply)) {
                 gradeMove(state.report, node, parent, analysis, ply, options?.showVariations);
             }
+            const evidence = buildExplanationEvidence(parent, node);
+            if (evidence) {
+                const preferredLine = parent ? analysis[ply - 1]?.best[0] : undefined;
+                if (preferredLine) {
+                    evidence.line = preferredLine.sanMoves.slice(0, 6);
+                    evidence.depth = preferredLine.depth;
+                }
+                node.explanation = evidence;
+            } else delete node.explanation;
             if (result.novelty && !state.report.manualNovelties?.[ply]) {
                 node.annotations.push("N");
             }
@@ -67,6 +77,11 @@ function gradeMove(
 ) {
     const result = analysis[ply]!;
     const previousMoves = analysis[ply - 1]?.best ?? [];
+    if (parent && previousMoves[0]?.sanMoves[0] && !report.manualGrades?.[ply]) {
+        node.reviewBest = previousMoves[0].sanMoves[0];
+    } else {
+        delete node.reviewBest;
+    }
     const grade = getAnnotation(
         analysis[ply - 2]?.best[0]?.score.value ?? null,
         previousMoves[0]?.score.value ?? null,

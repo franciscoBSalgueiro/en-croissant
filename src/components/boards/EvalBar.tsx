@@ -5,7 +5,15 @@ import type { Score } from "@/bindings";
 import { currentEvalBarDisplayAtom, currentEvalOpenAtom } from "@/state/atoms";
 import { formatScore, getWinChance } from "@/utils/score";
 
-function EvalBar({ score, orientation }: { score: Score | null; orientation: Color }) {
+function EvalBar({
+  score,
+  orientation,
+  mate,
+}: {
+  score: Score | null;
+  orientation: Color;
+  mate?: boolean;
+}) {
   const theme = useMantineTheme();
   const [evalDisplay, setEvalDisplay] = useAtom(currentEvalBarDisplayAtom);
   const [, setEvalOpen] = useAtom(currentEvalOpenAtom);
@@ -61,7 +69,7 @@ function EvalBar({ score, orientation }: { score: Score | null; orientation: Col
           style={{
             height: `${section.height}%`,
             backgroundColor: section.bg,
-            transition: "height 0.2s ease",
+            transition: "height 280ms cubic-bezier(.22,.7,.26,1)",
             display: "flex",
             flexDirection: "column",
             justifyContent: "center",
@@ -82,7 +90,7 @@ function EvalBar({ score, orientation }: { score: Score | null; orientation: Col
           style={{
             height: `${100 - progress}%`,
             backgroundColor: theme.colors.dark[4],
-            transition: "height 0.2s ease",
+            transition: "height 280ms cubic-bezier(.22,.7,.26,1)",
             display: "flex",
             flexDirection: "column",
           }}
@@ -94,7 +102,7 @@ function EvalBar({ score, orientation }: { score: Score | null; orientation: Col
             py={3}
             mt={orientation === "black" ? "auto" : undefined}
           >
-            {scoreValue.value <= 0 && formatScore(scoreValue, 1).replace(/\+|-/, "")}
+            {scoreValue.value <= 0 && (mate ? "#" : formatScore(scoreValue, 1).replace(/\+|-/, ""))}
           </Text>
         </Box>,
         <Box
@@ -102,7 +110,7 @@ function EvalBar({ score, orientation }: { score: Score | null; orientation: Col
           style={{
             height: `${progress}%`,
             backgroundColor: theme.colors.gray[2],
-            transition: "height 0.2s ease",
+            transition: "height 280ms cubic-bezier(.22,.7,.26,1)",
             display: "flex",
             flexDirection: "column",
           }}
@@ -114,7 +122,7 @@ function EvalBar({ score, orientation }: { score: Score | null; orientation: Col
             ta="center"
             mt={orientation === "white" ? "auto" : undefined}
           >
-            {scoreValue.value > 0 && formatScore(scoreValue, 1).slice(1)}
+            {scoreValue.value > 0 && (mate ? "#" : formatScore(scoreValue, 1).slice(1))}
           </Text>
         </Box>,
       ];
@@ -129,10 +137,22 @@ function EvalBar({ score, orientation }: { score: Score | null; orientation: Col
     <Tooltip
       position="right"
       color={score && score.value.value < 0 ? "dark" : undefined}
-      label={score ? formatScore(score.value) : undefined}
+      label={mate ? "Checkmate" : score ? formatScore(score.value) : undefined}
       disabled={!score}
     >
       <Box
+        className="live-eval"
+        role="button"
+        aria-label={
+          mate ? "Checkmate" : score ? "Evaluation " + formatScore(score.value) : "No engine score"
+        }
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            handleClick();
+          }
+        }}
         onClick={handleClick}
         onContextMenu={(e) => {
           setEvalOpen(false);
@@ -140,6 +160,11 @@ function EvalBar({ score, orientation }: { score: Score | null; orientation: Col
         }}
         style={{
           width: 25,
+          cursor: "pointer",
+          fontVariantNumeric: "tabular-nums",
+          background: score
+            ? undefined
+            : "linear-gradient(to bottom, #7773 49.8%, #8889 50%, #7773 50.2%)",
           height: "100%",
           borderRadius: "var(--mantine-radius-xs)",
           overflow: "hidden",

@@ -217,6 +217,7 @@ function BoardAnalysis() {
       <EvalListener />
       <Portal target="#left" style={{ height: "100%" }}>
         <Board
+          analysisMode
           practicing={practicing}
           editingMode={editingMode}
           boardRef={boardRef}
