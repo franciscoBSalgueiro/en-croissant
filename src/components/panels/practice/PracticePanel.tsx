@@ -319,7 +319,7 @@ function PracticePanel() {
           <Tabs.Tab value="build">{t("Board.Practice.Build")}</Tabs.Tab>
         </Tabs.List>
 
-        <Tabs.Panel value="train" style={{ overflow: "hidden" }}>
+        <Tabs.Panel value="train" style={{ overflow: "auto" }}>
           <Stack p="sm" gap="md">
             {stats.total === 0 && (
               <Alert icon={<IconInfoCircle />}>
