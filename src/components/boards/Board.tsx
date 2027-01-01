@@ -128,6 +128,7 @@ function Board({
   const clearShapes = useStore(store, (s) => s.clearShapes);
   const setShapes = useStore(store, (s) => s.setShapes);
   const setFen = useStore(store, (s) => s.setFen);
+  const setPracticePath = useStore(store, (s) => s.setPracticePath);
 
   const [pos, error] = positionFromFen(currentNode.fen);
   const [whiteFideOpen, setWhiteFideOpen] = useState(false);
@@ -212,6 +213,9 @@ function Board({
           message: t("Board.Practice.CorrectMoveWas", { move: c.answer }),
           color: "red",
         });
+        setPendingMove(null);
+        // goToNext stops at the end of the practice path, so extend it to show the correct move
+        setPracticePath([...store.getState().position, 0]);
         await new Promise((resolve) => setTimeout(resolve, 500));
         goToNext();
       } else {
@@ -327,7 +331,9 @@ function Board({
     !!headers.white_time_control ||
     !!headers.black_time_control;
 
-  const practiceLock = !!practicing && !deck.positions.find((c) => c.fen === currentNode.fen);
+  const practiceLock =
+    !!practicing &&
+    (practiceState.phase === "incorrect" || !deck.positions.find((c) => c.fen === currentNode.fen));
 
   const movableColor: "white" | "black" | "both" | undefined = useMemo(() => {
     return practiceLock
