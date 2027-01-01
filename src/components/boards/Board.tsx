@@ -82,6 +82,8 @@ import { usePendingPromotion } from "./usePendingPromotion";
 const LARGE_BRUSH = 11;
 const MEDIUM_BRUSH = 7.5;
 const SMALL_BRUSH = 4;
+// Larger arrowhead so the outlined evaluation text fits inside its centroid.
+const LABELLED_ARROW_BRUSH = 13;
 const BAR_HEIGHT = "1.9rem";
 
 function explanationBrush({ role, tone }: ExplanationArrow) {
@@ -333,6 +335,7 @@ function Board({
               .otherwise(() => SMALL_BRUSH);
 
             if (ii === 0 || (showConsecutiveArrows && j === 0 && ii % 2 === 0)) {
+              const labelledArrow = ii === 0 && showArrowEvaluations;
               if (
                 ii < 5 && // max 3 arrows
                 !shapes.find((s) => s.orig === from && s.dest === to) &&
@@ -343,22 +346,22 @@ function Board({
                   dest: to,
                   brush: j === 0 ? arrowColors[i].strong : arrowColors[i].pale,
                   modifiers: {
-                    lineWidth: brushSize,
+                    lineWidth: labelledArrow ? LABELLED_ARROW_BRUSH : brushSize,
                   },
-                  customSvg:
-                    ii === 0 && showArrowEvaluations
-                      ? {
-                          html: renderArrowEvaluationSvg({
-                            orig: from,
-                            dest: to,
-                            score,
-                            color: arrowColors[i].strong,
-                            orientation,
-                            size: arrowEvaluationSize,
-                          }),
-                          center: "orig",
-                        }
-                      : undefined,
+                  customSvg: labelledArrow
+                    ? {
+                        html: renderArrowEvaluationSvg({
+                          orig: from,
+                          dest: to,
+                          score,
+                          color: arrowColors[i].strong,
+                          orientation,
+                          size: arrowEvaluationSize,
+                          emphasis: j === 0 ? "primary" : "secondary",
+                        }),
+                        center: "orig",
+                      }
+                    : undefined,
                 });
                 prevSquare = to;
               } else {

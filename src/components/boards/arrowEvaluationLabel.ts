@@ -6,51 +6,29 @@ import classes from "./ArrowEvaluationLabel.module.css";
 
 export type ArrowEvaluationColor = "blue" | "green" | "red" | "yellow";
 export type ArrowEvaluationSize = "small" | "medium" | "large";
+export type ArrowEvaluationEmphasis = "primary" | "secondary";
 
 const LABEL_SPECS: Record<
     ArrowEvaluationSize,
     {
         fontSize: number;
-        height: number;
-        characterWidth: number;
-        horizontalPadding: number;
-        minWidth: number;
-        baseline: number;
-        strokeWidth: number;
+        maxWidth: number;
     }
 > = {
-    small: {
-        fontSize: 16,
-        height: 26,
-        characterWidth: 10,
-        horizontalPadding: 13,
-        minWidth: 44,
-        baseline: 5.5,
-        strokeWidth: 1.6,
-    },
-    medium: {
-        fontSize: 18,
-        height: 29,
-        characterWidth: 11,
-        horizontalPadding: 15,
-        minWidth: 48,
-        baseline: 6.5,
-        strokeWidth: 1.8,
-    },
-    large: {
-        fontSize: 20,
-        height: 32,
-        characterWidth: 12,
-        horizontalPadding: 16,
-        minWidth: 52,
-        baseline: 7,
-        strokeWidth: 2,
-    },
+    small: { fontSize: 13, maxWidth: 42 },
+    medium: { fontSize: 15, maxWidth: 46 },
+    large: { fontSize: 17, maxWidth: 51 },
 };
 
+// Distance from the tip to the centroid of the triangle produced by
+// LABELLED_ARROW_BRUSH = 13: (2 / 3) * (3 * 13 / 64 * 100).
+const ARROWHEAD_INSET = 40.625;
+const ESTIMATED_CHARACTER_WIDTH = 0.6;
+
 /**
- * Returns the arrow's midpoint in Chessground SVG units relative to its origin
- * square. One square is 100 x 100 units.
+ * Returns a point just inside the arrowhead in Chessground SVG units. One
+ * square is 100 x 100 units, and Chessground's custom-SVG origin is the
+ * top-left corner of the origin square (so square centers are offset by 50).
  */
 export function getArrowEvaluationAnchor(
     orig: SquareName,
@@ -61,12 +39,19 @@ export function getArrowEvaluationAnchor(
     const to = parseSquare(dest);
     const fileDirection = orientation === "white" ? 1 : -1;
     const rankDirection = orientation === "white" ? -1 : 1;
+    const dx = (squareFile(to) - squareFile(from)) * fileDirection;
+    const dy = (squareRank(to) - squareRank(from)) * rankDirection;
+    const length = Math.hypot(dx, dy);
+    if (length === 0) return { x: 0, y: 0 };
 
-    const x = (squareFile(to) - squareFile(from)) * fileDirection * 50;
-    const y = (squareRank(to) - squareRank(from)) * rankDirection * 50;
+    const x = dx * 100 - (dx / length) * ARROWHEAD_INSET;
+    const y = dy * 100 - (dy / length) * ARROWHEAD_INSET;
 
     // Avoid negative zero in the generated SVG transform.
-    return { x: x || 0, y: y || 0 };
+    return {
+        x: Math.round((x + 50) * 1000) / 1000 || 0,
+        y: Math.round((y + 50) * 1000) / 1000 || 0,
+    };
 }
 
 export function renderArrowEvaluationSvg({
@@ -76,6 +61,7 @@ export function renderArrowEvaluationSvg({
     color,
     orientation,
     size,
+    emphasis = "primary",
 }: {
     orig: SquareName;
     dest: SquareName;
@@ -83,19 +69,18 @@ export function renderArrowEvaluationSvg({
     color: ArrowEvaluationColor;
     orientation: Color;
     size: ArrowEvaluationSize;
+    emphasis?: ArrowEvaluationEmphasis;
 }): string {
     const { x, y } = getArrowEvaluationAnchor(orig, dest, orientation);
     const text = formatScore(score);
     const spec = LABEL_SPECS[size];
-    const width = Math.max(
-        spec.minWidth,
-        Math.ceil(text.length * spec.characterWidth + spec.horizontalPadding),
-    );
+    const fontSize =
+        Math.round(
+            Math.min(spec.fontSize, spec.maxWidth / (text.length * ESTIMATED_CHARACTER_WIDTH)) *
+                100,
+        ) / 100;
+    const outlineWidth = Math.round(fontSize * 0.16 * 100) / 100;
+    const baseline = Math.round(fontSize * 0.35 * 100) / 100;
 
-    return [
-        `<g class="${classes.arrowEvaluationLabel}" data-color="${color}" transform="translate(${x} ${y})">`,
-        `<rect x="${-width / 2}" y="${-spec.height / 2}" width="${width}" height="${spec.height}" rx="${spec.height / 2}" stroke-width="${spec.strokeWidth}" />`,
-        `<text x="0" y="${spec.baseline}" text-anchor="middle" font-size="${spec.fontSize}">${text}</text>`,
-        "</g>",
-    ].join("");
+    return `<g class="${classes.arrowEvaluationLabel}" data-color="${color}" data-emphasis="${emphasis}" transform="translate(${x} ${y})"><text x="0" y="${baseline}" text-anchor="middle" font-size="${fontSize}" font-weight="800" paint-order="stroke fill" stroke="#ffffff" stroke-width="${outlineWidth}" stroke-linejoin="round">${text}</text></g>`;
 }

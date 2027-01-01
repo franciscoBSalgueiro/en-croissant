@@ -1,11 +1,15 @@
 import { expect, test } from "vitest";
 import { getArrowEvaluationAnchor, renderArrowEvaluationSvg } from "./arrowEvaluationLabel";
 
-test("places the evaluation at the arrow midpoint for both board orientations", () => {
-    expect(getArrowEvaluationAnchor("e2", "e4", "white")).toEqual({ x: 0, y: -100 });
-    expect(getArrowEvaluationAnchor("e2", "e4", "black")).toEqual({ x: 0, y: 100 });
-    expect(getArrowEvaluationAnchor("d7", "f6", "white")).toEqual({ x: 100, y: 50 });
-    expect(getArrowEvaluationAnchor("d7", "f6", "black")).toEqual({ x: -100, y: -50 });
+test("places the evaluation inside the arrowhead for both board orientations", () => {
+    expect(getArrowEvaluationAnchor("e2", "e4", "white")).toEqual({ x: 50, y: -109.375 });
+    expect(getArrowEvaluationAnchor("e2", "e4", "black")).toEqual({ x: 50, y: 209.375 });
+    const white = getArrowEvaluationAnchor("d7", "f6", "white");
+    expect(white.x).toBeCloseTo(213.664, 2);
+    expect(white.y).toBeCloseTo(131.832, 2);
+    const black = getArrowEvaluationAnchor("d7", "f6", "black");
+    expect(black.x).toBeCloseTo(-113.664, 2);
+    expect(black.y).toBeCloseTo(-31.832, 2);
 });
 
 test("formats centipawn and mate evaluations like the analysis panel", () => {
@@ -23,6 +27,7 @@ test("formats centipawn and mate evaluations like the analysis panel", () => {
     });
     expect(positiveCp).toContain(">+0.26</text>");
     expect(positiveCp).toContain('data-color="blue"');
+    expect(positiveCp).toContain('data-emphasis="primary"');
 
     const negativeCp = renderArrowEvaluationSvg({
         ...base,
@@ -39,7 +44,7 @@ test("formats centipawn and mate evaluations like the analysis panel", () => {
     expect(mate).toContain(">+M5</text>");
 });
 
-test("moves the badge inward on a black-oriented board", () => {
+test("moves the outlined text with the arrowhead when the board is flipped", () => {
     const white = renderArrowEvaluationSvg({
         orig: "g4",
         dest: "f3",
@@ -55,14 +60,17 @@ test("moves the badge inward on a black-oriented board", () => {
         color: "green",
         orientation: "black",
         size: "small",
+        emphasis: "secondary",
     });
 
-    expect(white).toContain("translate(-50 50)");
-    expect(black).toContain("translate(50 -50)");
+    expect(white).toContain("translate(-21.274 121.274)");
+    expect(black).toContain("translate(121.274 -21.274)");
     expect(black).toContain('data-color="green"');
+    expect(black).toContain('data-emphasis="secondary"');
+    expect(white).not.toContain("<rect");
 });
 
-test("scales the badge, text, and border together for each size option", () => {
+test("offers three compact outlined text sizes that fit the arrowhead area", () => {
     const base = {
         orig: "e2" as const,
         dest: "e4" as const,
@@ -75,15 +83,26 @@ test("scales the badge, text, and border together for each size option", () => {
     const medium = renderArrowEvaluationSvg({ ...base, size: "medium" });
     const large = renderArrowEvaluationSvg({ ...base, size: "large" });
 
-    expect(small).toContain('width="63" height="26"');
-    expect(small).toContain('stroke-width="1.6"');
-    expect(small).toContain('font-size="16"');
+    expect(small).toContain('font-size="13"');
+    expect(small).toContain('stroke-width="2.08"');
+    expect(medium).toContain('font-size="15"');
+    expect(medium).toContain('stroke-width="2.4"');
+    expect(large).toContain('font-size="17"');
+    expect(large).toContain('stroke-width="2.72"');
+    expect(large).toContain('paint-order="stroke fill"');
+    expect(large).toContain('stroke="#ffffff"');
+});
 
-    expect(medium).toContain('width="70" height="29"');
-    expect(medium).toContain('stroke-width="1.8"');
-    expect(medium).toContain('font-size="18"');
+test("shrinks longer scores to prevent them spilling out of the label width budget", () => {
+    const base = {
+        orig: "e2" as const,
+        dest: "e4" as const,
+        score: { type: "cp" as const, value: -1234 },
+        color: "red" as const,
+        orientation: "white" as const,
+    };
 
-    expect(large).toContain('width="76" height="32"');
-    expect(large).toContain('stroke-width="2"');
-    expect(large).toContain('font-size="20"');
+    expect(renderArrowEvaluationSvg({ ...base, size: "small" })).toContain('font-size="11.67"');
+    expect(renderArrowEvaluationSvg({ ...base, size: "medium" })).toContain('font-size="12.78"');
+    expect(renderArrowEvaluationSvg({ ...base, size: "large" })).toContain('font-size="14.17"');
 });

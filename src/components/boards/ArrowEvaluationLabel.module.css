@@ -1,30 +1,28 @@
 .arrowEvaluationLabel {
-  color: light-dark(var(--mantine-color-blue-8), var(--mantine-color-blue-4));
+  color: #1e3a8a;
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 35%));
   pointer-events: none;
 }
 
 .arrowEvaluationLabel[data-color="green"] {
-  color: light-dark(var(--mantine-color-green-8), var(--mantine-color-green-4));
+  color: #166534;
 }
 
 .arrowEvaluationLabel[data-color="red"] {
-  color: light-dark(var(--mantine-color-red-8), var(--mantine-color-red-4));
+  color: #991b1b;
 }
 
 .arrowEvaluationLabel[data-color="yellow"] {
-  color: light-dark(var(--mantine-color-yellow-9), var(--mantine-color-yellow-4));
+  color: #854d0e;
 }
 
-.arrowEvaluationLabel rect {
-  fill: var(--mantine-color-body);
-  fill-opacity: 0.94;
-  stroke: currentColor;
+.arrowEvaluationLabel[data-emphasis="secondary"] {
+  color: #475569;
 }
 
 .arrowEvaluationLabel text {
   fill: currentColor;
-  font-family: var(--mantine-font-family-monospace);
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-family: var(--mantine-font-family);
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
