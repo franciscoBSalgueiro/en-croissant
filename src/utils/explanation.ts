@@ -3,6 +3,7 @@ import {
     type Chess,
     isNormal,
     makeSquare,
+    makeUci,
     type NormalMove,
     parseUci,
     type Role,
@@ -16,7 +17,14 @@ import type { Annotation } from "./annotation";
 import { isBasicAnnotation } from "./annotation";
 import { positionFromFen } from "./chessops";
 import { grades, reviewGrade, type Grade } from "./review";
-import { formatScore, getAccuracy, getCPLoss, resolveMateScore } from "./score";
+import {
+    formatScore,
+    getAccuracy,
+    getCPLoss,
+    getWinChance,
+    normalizeScore,
+    resolveMateScore,
+} from "./score";
 import type { TreeNode } from "./treeReducer";
 
 export type ExplanationTone = "good" | "bad" | "warning" | "info";
@@ -36,6 +44,7 @@ export interface ExplanationHighlight {
 
 export interface ThreatAlert {
     san: string;
+    uci: string;
     from: SquareName;
     to: SquareName;
     kind: "mate" | "capture" | "fork" | "promotion" | "discovered";
@@ -382,6 +391,7 @@ export function findThreats(pos: Chess): ThreatAlert[] {
         if (next.isCheckmate()) {
             threats.push({
                 san,
+                uci: makeUci(move),
                 from,
                 to,
                 kind: "mate",
@@ -410,6 +420,7 @@ export function findThreats(pos: Chess): ThreatAlert[] {
             const freePiece = defenderCount === 0;
             threats.push({
                 san,
+                uci: makeUci(move),
                 from,
                 to,
                 kind: "capture",
@@ -427,6 +438,7 @@ export function findThreats(pos: Chess): ThreatAlert[] {
             if (move.promotion !== "queen") continue;
             threats.push({
                 san,
+                uci: makeUci(move),
                 from,
                 to,
                 kind: "promotion",
@@ -446,8 +458,22 @@ export function findThreats(pos: Chess): ThreatAlert[] {
             }
         }
         if (forkTargets.length >= 2) {
+            const movedPiece = next.board.get(move.to);
+            const enemyColor = attacker.color === "white" ? "black" : "white";
+            const capturers = attackersOf(next, move.to, enemyColor)
+                .map((square) => next.board.get(square))
+                .filter((piece) => piece !== undefined);
+            const defended = attackersOf(next, move.to, attacker.color).length > 0;
+            const unsound =
+                movedPiece !== undefined &&
+                capturers.some(
+                    (capturer) => PIECE_VALUES[capturer.role] < PIECE_VALUES[movedPiece.role],
+                );
+            const hanging = capturers.length > 0 && !defended;
+            if (unsound || hanging) continue;
             threats.push({
                 san,
+                uci: makeUci(move),
                 from,
                 to: forkTargets[0].square,
                 kind: "fork",
@@ -470,6 +496,7 @@ export function findThreats(pos: Chess): ThreatAlert[] {
             if (!piece) continue;
             threats.push({
                 san,
+                uci: makeUci(move),
                 from: makeSquare(discoveredBy),
                 to: makeSquare(target),
                 kind: "discovered",
@@ -494,6 +521,30 @@ export function findThreats(pos: Chess): ThreatAlert[] {
 export function findThreatsForFen(fen: string): ThreatAlert[] {
     const [pos] = positionFromFen(fen);
     return pos ? findThreats(pos) : [];
+}
+
+/**
+ * When multiple engine lines are available, only keep suggested threats that
+ * appear in those lines and stay close to the engine's preferred evaluation.
+ * With only a single PV line (or no engine), the static tactical checks remain
+ * the fallback because the engine has not evaluated the alternative moves.
+ */
+export function validateThreatsWithEngine(
+    fen: string,
+    threats: ThreatAlert[],
+    candidates: LiveEngineCandidate[],
+): ThreatAlert[] {
+    if (candidates.length < 2) return threats;
+    const [pos] = positionFromFen(fen);
+    if (!pos || !candidates[0]) return threats;
+    const bestWinChance = getWinChance(normalizeScore(candidates[0].score, pos.turn));
+    const maxLoss = 5;
+    return threats.filter((threat) => {
+        const line = candidates.find((candidate) => candidate.pv[0] === threat.uci);
+        if (!line) return false;
+        const moveWinChance = getWinChance(normalizeScore(line.score, pos.turn));
+        return bestWinChance - moveWinChance <= maxLoss;
+    });
 }
 
 function arrowFromSan(pos: Chess, san: string): { orig: SquareName; dest: SquareName } | undefined {

@@ -6,6 +6,7 @@ import { TreeStateContext } from "@/components/common/TreeStateContext";
 import type { ScoreValue } from "@/bindings";
 import {
   bestMovesFamily,
+  engineLinesFamily,
   mistakeTrainingPhaseAtom,
   showMoveExplanationsAtom,
   showThreatAlertsAtom,
@@ -17,6 +18,7 @@ import {
   buildMoveExplanation,
   findThreatsForFen,
   type LiveEngineCandidate,
+  validateThreatsWithEngine,
 } from "@/utils/explanation";
 import { grades } from "@/utils/review";
 import { getNodeAtPath } from "@/utils/treeReducer";
@@ -28,6 +30,12 @@ function firstCandidate(
   return Array.from(moves.entries()).sort((a, b) => a[0] - b[0])[0]?.[1]?.[0];
 }
 
+function primaryCandidates(
+  moves: Map<number, { pv: string[]; score: ScoreValue }[]>,
+): LiveEngineCandidate[] {
+  return Array.from(moves.entries()).sort((a, b) => a[0] - b[0])[0]?.[1] ?? [];
+}
+
 function AnalysisCoach() {
   const store = useContext(TreeStateContext)!;
   const root = useStore(store, (s) => s.root);
@@ -36,6 +44,7 @@ function AnalysisCoach() {
   const parentMoves = useMemo(() => moves.slice(0, -1), [moves]);
   const liveCurrent = useAtomValue(bestMovesFamily({ fen: root.fen, gameMoves: moves }));
   const liveParent = useAtomValue(bestMovesFamily({ fen: root.fen, gameMoves: parentMoves }));
+  const rawCurrentLines = useAtomValue(engineLinesFamily({ fen: root.fen, gameMoves: moves }));
   const [showExplanations, setShowExplanations] = useAtom(showMoveExplanationsAtom);
   const [showVisuals, setShowVisuals] = useAtom(showVisualExplanationsAtom);
   const [showThreats, setShowThreats] = useAtom(showThreatAlertsAtom);
@@ -66,10 +75,11 @@ function AnalysisCoach() {
     }
     return stored;
   }, [showExplanations, trainingPhase, parentNode, currentNode, liveParent, liveCurrent]);
-  const threats = useMemo(
-    () => (showThreats && trainingPhase !== "guess" ? findThreatsForFen(currentNode.fen) : []),
-    [showThreats, trainingPhase, currentNode.fen],
-  );
+  const threats = useMemo(() => {
+    if (!showThreats || trainingPhase === "guess") return [];
+    const tactical = findThreatsForFen(currentNode.fen);
+    return validateThreatsWithEngine(currentNode.fen, tactical, primaryCandidates(rawCurrentLines));
+  }, [showThreats, trainingPhase, currentNode.fen, rawCurrentLines]);
 
   return (
     <Paper withBorder p="xs" pr="sm" style={{ flexShrink: 0 }}>

@@ -680,6 +680,33 @@ export const bestMovesFamily = atomFamily(
     (a, b) => a.fen === b.fen && equal(a.gameMoves, b.gameMoves),
 );
 
+// Raw engine lines for the actual position, including alternatives that fall
+// outside the best-move arrow threshold. Used to validate threat suggestions.
+export const engineLinesFamily = atomFamily(
+    ({ fen, gameMoves }: { fen: string; gameMoves: string[] }) =>
+        atom<Map<number, { pv: string[]; score: ScoreValue }[]>>((get) => {
+            const tab = get(activeTabAtom);
+            if (!tab) return new Map();
+            const engines = get(enginesAtom);
+            if (!engines) return new Map();
+            const lines = new Map<number, { pv: string[]; score: ScoreValue }[]>();
+            let n = 0;
+            for (const engine of engines.filter((e) => e.loaded)) {
+                const engineMoves = get(engineMovesFamily({ tab, engine: engine.id }));
+                const moves = engineMoves.get(`${fen}:${gameMoves.join(",")}`);
+                if (moves?.length) {
+                    lines.set(
+                        n,
+                        moves.map((move) => ({ pv: move.uciMoves, score: move.score.value })),
+                    );
+                }
+                n++;
+            }
+            return lines;
+        }),
+    (a, b) => a.fen === b.fen && equal(a.gameMoves, b.gameMoves),
+);
+
 export const firstEngineWithLinesFamily = atomFamily(
     ({ fen, gameMoves }: { fen: string; gameMoves: string[] }) =>
         atom<string | null>((get) => {

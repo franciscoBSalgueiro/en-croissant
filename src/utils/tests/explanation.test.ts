@@ -1,4 +1,6 @@
 import { expect, test } from "vitest";
+import { INITIAL_FEN } from "chessops/fen";
+import { parseSan } from "chessops/san";
 import { getMoveText, innerParsePGN } from "../chess";
 import { positionFromFen } from "../chessops";
 import {
@@ -7,7 +9,10 @@ import {
     extractExplanationEvidence,
     findThreats,
     serializeExplanationEvidence,
+    validateThreatsWithEngine,
     type ExplanationEvidence,
+    type LiveEngineCandidate,
+    type ThreatAlert,
 } from "../explanation";
 
 const evidence: ExplanationEvidence = {
@@ -144,4 +149,57 @@ test("builds live coaching evidence from parent and current engine lines", () =>
     const explanation = buildMoveExplanation(tree.root, node, evidence);
     expect(explanation?.text).toContain("The engine preferred d4.");
     expect(explanation?.text).toContain("Engine continuation: d4 d5.");
+});
+
+test("rejects the Qc2 fork when the f5 bishop can simply capture the queen", () => {
+    const [pos] = positionFromFen(INITIAL_FEN);
+    expect(pos).not.toBeNull();
+    for (const san of [
+        "d4",
+        "d5",
+        "Nd2",
+        "Nc6",
+        "Ngf3",
+        "Bf5",
+        "a3",
+        "Nf6",
+        "e3",
+        "a6",
+        "c4",
+        "e6",
+        "cxd5",
+        "exd5",
+        "b4",
+        "b5",
+    ]) {
+        const move = parseSan(pos!, san);
+        expect(move).toBeDefined();
+        pos!.play(move!);
+    }
+    const threats = findThreats(pos!);
+    expect(threats.some((threat) => threat.san === "Qc2")).toBe(false);
+});
+
+test("engine validation removes threats missing from MultiPV or rated significantly worse", () => {
+    const threat = (san: string, uci: string): ThreatAlert => ({
+        san,
+        uci,
+        from: uci.slice(0, 2) as ThreatAlert["from"],
+        to: uci.slice(2, 4) as ThreatAlert["to"],
+        kind: "fork",
+        message: san,
+        tone: "warning",
+    });
+    const threats = [threat("Qc2", "d1c2"), threat("d4", "d2d4"), threat("Nf3", "g1f3")];
+    const candidates: LiveEngineCandidate[] = [
+        { pv: ["e2e4", "e7e5"], score: { type: "cp", value: 30 } },
+        { pv: ["d2d4", "d7d5"], score: { type: "cp", value: 25 } },
+        { pv: ["g1f3", "d7d5"], score: { type: "cp", value: -30 } },
+    ];
+    const filtered = validateThreatsWithEngine(INITIAL_FEN, threats, candidates);
+    expect(filtered.map((item) => item.san)).toEqual(["d4"]);
+
+    expect(validateThreatsWithEngine(INITIAL_FEN, threats, candidates.slice(0, 1))).toEqual(
+        threats,
+    );
 });
