@@ -7,7 +7,9 @@ import { mistakeTrainingPhaseAtom } from "@/state/atoms";
 import {
   collectMistakeExercises,
   isCorrectTrainingAnswer,
+  MISTAKE_TRAINING_MOVE_EVENT,
   type MistakeExercise,
+  type MistakeTrainingMoveDetail,
 } from "@/utils/training";
 
 type Result = "correct" | "incorrect" | "revealed";
@@ -29,6 +31,25 @@ export default function MistakeTrainer() {
   const exercise = phase === "idle" ? undefined : exercises[index];
 
   useEffect(() => () => setPhase("idle"), [setPhase]);
+
+  useEffect(() => {
+    if (phase !== "guess" || !exercise?.bestUci) return;
+    const handleBoardMove = (event: Event) => {
+      const detail = (event as CustomEvent<MistakeTrainingMoveDetail>).detail;
+      if (!detail?.uci || !exercise.bestUci) return;
+      const correct = isCorrectTrainingAnswer(exercise.parent.fen, detail.uci, exercise.bestUci);
+      setScore((previous) => ({
+        correct: previous.correct + (correct ? 1 : 0),
+        answered: previous.answered + 1,
+      }));
+      setGuess(detail.san || detail.uci);
+      setResult(correct ? "correct" : "incorrect");
+      setPhase("revealed");
+      goToMove(exercise.position);
+    };
+    window.addEventListener(MISTAKE_TRAINING_MOVE_EVENT, handleBoardMove);
+    return () => window.removeEventListener(MISTAKE_TRAINING_MOVE_EVENT, handleBoardMove);
+  }, [phase, exercise, goToMove, setPhase]);
 
   const start = (side: "white" | "black") => {
     const list = available.filter((item) => item.side === side);

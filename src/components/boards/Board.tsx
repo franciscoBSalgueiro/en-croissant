@@ -69,6 +69,7 @@ import { arrowColors } from "../panels/analysis/BestMoves";
 import { reviewGrade } from "@/utils/review";
 import { buildMoveExplanation, type ExplanationArrow } from "@/utils/explanation";
 import { getNodeAtPath } from "@/utils/treeReducer";
+import { MISTAKE_TRAINING_MOVE_EVENT, type MistakeTrainingMoveDetail } from "@/utils/training";
 import AnnotationHint from "./AnnotationHint";
 import { renderArrowEvaluationSvg } from "./arrowEvaluationLabel";
 import { BoardBar } from "./BoardBar";
@@ -234,6 +235,15 @@ function Board({
   async function makeMove(move: NormalMove) {
     if (!pos) return;
     const san = makeSan(pos, move);
+    if (analysisMode && trainingPhase === "guess") {
+      window.dispatchEvent(
+        new CustomEvent<MistakeTrainingMoveDetail>(MISTAKE_TRAINING_MOVE_EVENT, {
+          detail: { uci: makeUci(move), san },
+        }),
+      );
+      setPendingMove(null);
+      return;
+    }
     if (practicing) {
       const c = deck.positions.find((c) => c.fen === currentNode.fen);
       if (!c) {

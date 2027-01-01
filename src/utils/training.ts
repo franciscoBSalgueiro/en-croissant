@@ -21,6 +21,12 @@ export interface MistakeExercise {
 
 const TRAINABLE_GRADES = new Set<Grade>(["inaccuracy", "mistake", "blunder"]);
 export type TrainingSide = "all" | "white" | "black";
+export const MISTAKE_TRAINING_MOVE_EVENT = "mistake-training-move";
+
+export interface MistakeTrainingMoveDetail {
+    uci: string;
+    san: string;
+}
 
 /** Collects the mainline mistakes that have enough evidence to quiz the user. */
 export function collectMistakeExercises(
