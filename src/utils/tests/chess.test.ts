@@ -1,14 +1,17 @@
 import { expect, test, vi } from "vitest";
 import { ANNOTATION_INFO, type Annotation, NAG_INFO } from "../annotation";
 import { parseSquare } from "chessops";
-import type { GameHeaders } from "../treeReducer";
-import { getMoveDestination, hasMorePriority, headersToPGN, parsePGN } from "../chess";
+import { defaultTree, type GameHeaders } from "../treeReducer";
+import { getMoveDestination, getOpening, hasMorePriority, headersToPGN, parsePGN } from "../chess";
 
-const { lexPgn } = vi.hoisted(() => ({
+type Commands = typeof import("@/bindings").commands;
+
+const { getOpeningFromFens, lexPgn } = vi.hoisted(() => ({
+    getOpeningFromFens: vi.fn<Commands["getOpeningFromFens"]>(),
     lexPgn: vi.fn<(pgn: string) => Promise<{ status: "ok"; data: unknown[] }>>(),
 }));
 
-vi.mock("@/bindings", () => ({ commands: { lexPgn } }));
+vi.mock("@/bindings", () => ({ commands: { getOpeningFromFens, lexPgn } }));
 
 type HeaderToken = {
     type: "Header";
@@ -33,6 +36,22 @@ test("NAGs are consistent", () => {
         const nag = ANNOTATION_INFO[k as Annotation].nag!;
         expect(NAG_INFO.get(`$${nag}`)).toBe(k);
     }
+});
+
+test("shows the ECO code before the opening name", async () => {
+    const { root } = defaultTree();
+
+    getOpeningFromFens.mockResolvedValue({
+        status: "ok",
+        data: { eco: "B20", name: "Sicilian Defense" },
+    });
+    expect(await getOpening(root, [])).toBe("B20 Sicilian Defense");
+
+    getOpeningFromFens.mockResolvedValue({
+        status: "ok",
+        data: { eco: null, name: "Starting Position" },
+    });
+    expect(await getOpening(root, [])).toBe("Starting Position");
 });
 
 test("priority comparison", () => {
